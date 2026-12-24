@@ -644,8 +644,8 @@
    "edits": [
     [
      "src/poster/PosterEditor.tsx",
-     "    const clone = canvas.cloneNode(true) as HTMLElement;\n    stripEditorChrome(clone);",
-     "    const clone = canvas.cloneNode(true) as HTMLElement;\n    clone.querySelectorAll('[data-postr-overlay]').forEach((el) => el.remove());"
+     "    const { sheet: clone, ready } = copySheet(canvas, doc, isPaid);\n    stripEditorChrome(clone);",
+     "    const { sheet: clone, ready } = copySheet(canvas, doc, isPaid);\n    clone.querySelectorAll('[data-postr-overlay]').forEach((el) => el.remove());"
     ]
    ]
   },

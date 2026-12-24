@@ -40,9 +40,12 @@ export const OWN_UNDO_ATTR = 'data-own-undo';
  * button, so the next key lands there (fix 12 review R3-F1: an arrow moved
  * the selected block and Backspace removed it, the redo lost). The same for
  * A− and A+ beside them (`TextSizeControl.tsx`, its group
- * `data-postr-text-size`; record 33), which keep the focus the same way.
+ * `data-postr-text-size`; record 33), which keep the focus the same way,
+ * and for the Glow up button and panel (docs/features/2026-12-24-glow-up.md):
+ * arrows move between their choices, and Delete takes a piece of the look off.
  */
 export function onHistoryButtons(target: EventTarget | null): boolean {
+  if (target instanceof Element && target.closest('[data-postr-glow-up]') !== null) return true;
   if (target instanceof Element && target.closest('[data-postr-text-size]') !== null) return true;
   return target instanceof Element && target.closest('[data-postr-history-buttons]') !== null;
 }

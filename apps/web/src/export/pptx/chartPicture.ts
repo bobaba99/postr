@@ -34,6 +34,7 @@
  */
 import type { Block, PosterDoc } from '@postr/shared';
 import { PX } from '@/poster/constants';
+import { drawPlainChart } from '@/glowup/save/plainChart';
 import type { ChartPicture, UnitBox } from './chartShape';
 import type { SvgRasterizer } from './rasterizeSvg';
 import { documentHasWebFont, embeddedFontCss } from './chartFont';
@@ -113,18 +114,20 @@ export const editorChartPicture: ChartDrawer = (block, doc) => {
   const text = svg.textContent ?? '';
 
   const px = picturePixels(box.w / PX, box.h / PX);
-  const copy = svg.cloneNode(true) as SVGSVGElement;
-  copy.setAttribute('xmlns', SVG_NS);
-  // The image's size: its width and height attributes (the copy's own
-  // style still says width: 100%, which an svg image does not size by:
-  // the same pictures without a style change in Chromium, Firefox and
-  // WebKit, record 31 §8).
-  copy.setAttribute('width', String(px.w));
-  copy.setAttribute('height', String(px.h));
+  const onSheet = svg.cloneNode(true) as SVGSVGElement;
   const webFont = documentHasWebFont(doc.fontFamily);
 
   // Nothing above awaits: the page is read. Below, nothing reads it.
   return async (rasterize) => {
+    // The slides keep the poster's own colors while the editor shows a look (docs/features/2026-12-24-glow-up.md).
+    const copy = doc.look && block.chartSpec ? await drawPlainChart(onSheet, block.chartSpec, doc) : onSheet;
+    copy.setAttribute('xmlns', SVG_NS);
+    // The image's size: its width and height attributes (the copy's own
+    // style still says width: 100%, which an svg image does not size by:
+    // the same pictures without a style change in Chromium, Firefox and
+    // WebKit, record 31 §8).
+    copy.setAttribute('width', String(px.w));
+    copy.setAttribute('height', String(px.h));
     let fontMissing = false;
     if (webFont) {
       const css = await embeddedFontCss(doc.fontFamily, text);
