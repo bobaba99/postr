@@ -13,10 +13,13 @@
  * Entitlement:
  *   - `term`   active while `plan_expires_at` is in the future.
  *   - `credits` a consumable count from the $9.99 pack.
- *   - `canExport` = active term OR credits > 0 → editable exports unlock
- *     and the watermark drops.
+ *   - `canExport` = active term OR credits > 0 → editable exports unlock,
+ *     without Postr's marks. It is about PowerPoint alone: a PDF with
+ *     Glow up needs the term, or a credit already spent on that poster
+ *     (glowup/save/usePaidAccess.ts).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { isAuthRetryableFetchError } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 
 export interface PlanState {
@@ -38,8 +41,9 @@ export interface PlanState {
   canReview: boolean;
   /**
    * True if the user may take a clean editable export right now — an
-   * active term (unlimited) or at least one credit. Drives both the
-   * export-button unlock and watermark removal.
+   * active term (unlimited) or at least one credit. Drives the export
+   * button's unlock and leaves Postr's marks out of the file. Not the test
+   * for a PDF with Glow up, which an unspent credit has yet to pay for.
    */
   canExport: boolean;
   /**
@@ -59,6 +63,13 @@ export interface PlanState {
    */
   subscriptionStatus: string | null;
   /**
+   * The last read got lost (no connection, or another tab held the
+   * session). What an earlier read said still stands; after a first read
+   * that got lost, the other fields only guess at a free guest, so nothing
+   * may be sold on them.
+   */
+  hasFailed: boolean;
+  /**
    * Re-read the billing row on demand (after a checkout return, a
    * refund, or any time the caller knows the server changed it).
    * Resolves with the fresh snapshot so a handler that already holds a
@@ -66,10 +77,11 @@ export interface PlanState {
    */
   refresh: () => Promise<PlanSnapshot>;
   /**
-   * Fold a server-returned credit balance into local state without a
-   * round-trip — the consume-credit route answers with the remaining
-   * count, so the Export tab can decrement immediately (H-8). Clamped at
-   * zero; canExport is re-derived so the paywall rises at 0.
+   * Fold a server-returned credit balance into the plan without a
+   * round-trip — the routes that take a credit answer with the remaining
+   * count, so the Export tab can decrement immediately (H-8). It holds for
+   * every `usePlan` on the page. Clamped at zero; canExport is re-derived
+   * so the paywall rises at 0.
    */
   applyCredits: (credits: number) => void;
 }
@@ -90,6 +102,7 @@ const INITIAL: PlanData = {
   canExport: false,
   isGuest: true,
   subscriptionStatus: null,
+  hasFailed: false,
 };
 
 interface BillingRow {
@@ -136,15 +149,15 @@ function derive(row: BillingRow | null): BillingDerived {
 
 /** Read the signed-in user's billing row and derive the plan data. */
 async function fetchPlan(): Promise<PlanData> {
-  const { data: auth } = await supabase.auth.getUser();
+  const { data: auth, error: authError } = await supabase.auth.getUser();
   if (!auth.user) {
     // No session at all — treated as a guest for paywall routing.
-    return { ...INITIAL, loading: false, isGuest: true };
+    return { ...INITIAL, loading: false, isGuest: true, hasFailed: isAuthRetryableFetchError(authError) };
   }
   const isGuest = auth.user.is_anonymous === true;
   // `plan` / `plan_expires_at` / `export_credits` are newer than the
   // generated Database type in some builds; cast the projection.
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('users')
     .select(
       'plan, plan_expires_at, export_credits, review_credits, review_addon, subscription_status' as never,
@@ -155,8 +168,16 @@ async function fetchPlan(): Promise<PlanData> {
     loading: false,
     ...derive(data as BillingRow | null),
     isGuest,
+    hasFailed: Boolean(error),
   };
 }
+
+/**
+ * Takes a new balance to every `usePlan` on the page. The Export tab and the
+ * save window of Glow up each read the plan for themselves, and a credit that
+ * one of them spent is gone for the other too.
+ */
+const takeBalance = new Set<(credits: number) => void>();
 
 export function usePlan(): PlanState {
   const [data, setData] = useState<PlanData>(INITIAL);
@@ -164,29 +185,43 @@ export function usePlan(): PlanState {
   const alive = useRef(true);
 
   const refresh = useCallback(async (): Promise<PlanSnapshot> => {
-    const next = await fetchPlan();
-    if (alive.current) setData(next);
-    return next;
+    try {
+      const next = await fetchPlan();
+      if (alive.current) setData((known) => (next.hasFailed && !known.loading ? { ...known, hasFailed: true } : next));
+      return next;
+    } catch (error) {
+      if (alive.current) setData((known) => ({ ...known, hasFailed: true }));
+      throw error;
+    }
   }, []);
 
   const applyCredits = useCallback((credits: number) => {
     const clamped = Math.max(0, Math.floor(credits));
-    setData((prev) => ({
-      ...prev,
-      credits: clamped,
-      canExport: prev.hasActiveTerm || clamped > 0,
-    }));
+    takeBalance.forEach((take) => take(clamped));
+  }, []);
+
+  useEffect(() => {
+    const take = (credits: number) =>
+      setData((prev) => ({ ...prev, credits, canExport: prev.hasActiveTerm || credits > 0 }));
+    takeBalance.add(take);
+    return () => void takeBalance.delete(take);
   }, []);
 
   useEffect(() => {
     alive.current = true;
-    void refresh();
+    const read = () => {
+      refresh().catch((error: unknown) => console.error('[plan] could not be read', error));
+    };
+    read();
 
     // Re-read on auth changes (sign-in after checkout, guest→permanent).
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(() => {
-      void refresh();
+    } = supabase.auth.onAuthStateChange((event) => {
+      // Says who is signed in at the start, which `read` just asked. Every
+      // read holds the session's lock for a round trip, and a request that
+      // waits 5 s for the lock breaks it, so none is made twice.
+      if (event !== 'INITIAL_SESSION') read();
     });
 
     return () => {

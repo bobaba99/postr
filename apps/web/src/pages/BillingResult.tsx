@@ -17,9 +17,12 @@
  * In English at /billing/success and /billing/cancel, and in French at
  * their /fr twins, where a checkout started from a French page returns
  * (fix 26): the copy is in i18n/billing.ts; each page links to its twin.
+ *
+ * A checkout started from a poster comes back with `?poster=<uuid>`: the
+ * main button of either page then opens that poster.
  */
 import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
 import { usePlan } from '@/hooks/usePlan';
 import { supabase } from '@/lib/supabase';
 import { BILLING_COPY, type BillingCopy } from '@/i18n/billing';
@@ -30,12 +33,37 @@ import { useDocumentMeta } from '@/seo/useDocumentMeta';
 
 type Outcome = 'success' | 'cancel';
 
+/** What both pages are given. `posterPath` is null without a poster to go back to. */
+interface ResultProps {
+  c: BillingCopy;
+  pricing: string;
+  posterPath: string | null;
+}
+
+/** A whole uuid and nothing around it: what every poster id is. */
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/**
+ * The editor's address of the poster named by `?poster=`. Anyone can write
+ * this address, so a uuid is all it may hold: the button can then open a
+ * poster and nothing else (the editor checks whose poster it is).
+ */
+function usePosterPath(): string | null {
+  const [params] = useSearchParams();
+  const id = params.get('poster') ?? '';
+  return UUID.test(id) ? `/p/${id}` : null;
+}
+
 export default function BillingResult({ outcome }: { outcome: Outcome }) {
   const lang = useLang();
   useDocumentMeta(APP_ROUTE_META[localizedPath(`/billing/${outcome}`, lang)] ?? null);
   const c = BILLING_COPY[lang];
-  const pricing = localizedPath('/pricing', lang);
-  return outcome === 'success' ? <Success c={c} pricing={pricing} /> : <Cancelled c={c} pricing={pricing} />;
+  const shared: ResultProps = {
+    c,
+    pricing: localizedPath('/pricing', lang),
+    posterPath: usePosterPath(),
+  };
+  return outcome === 'success' ? <Success {...shared} /> : <Cancelled {...shared} />;
 }
 
 /** The link to the page in the other language, under the page's links. */
@@ -47,7 +75,7 @@ function OtherLanguage() {
   );
 }
 
-function Success({ c, pricing }: { c: BillingCopy; pricing: string }) {
+function Success({ c, pricing, posterPath }: ResultProps) {
   const navigate = useNavigate();
   const plan = usePlan();
   // Re-read the plan for a short window: the webhook usually fulfills
@@ -111,10 +139,10 @@ function Success({ c, pricing }: { c: BillingCopy; pricing: string }) {
 
         <button
           type="button"
-          onClick={() => navigate('/dashboard')}
+          onClick={() => navigate(posterPath ?? '/dashboard')}
           className="mt-7 w-full rounded-lg bg-[#5641b8] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#4c39a6]"
         >
-          {c.backToPosters}
+          {posterPath ? c.backToPoster : c.backToPosters}
         </button>
 
         <Link
@@ -129,7 +157,8 @@ function Success({ c, pricing }: { c: BillingCopy; pricing: string }) {
   );
 }
 
-function Cancelled({ c, pricing }: { c: BillingCopy; pricing: string }) {
+function Cancelled({ c, pricing, posterPath }: ResultProps) {
+  const navigate = useNavigate();
   return (
     <main className="flex min-h-screen w-screen flex-col items-center justify-center bg-[#0a0a12] px-6 text-center text-[#c8cad0]">
       <div className="w-full max-w-md">
@@ -140,13 +169,14 @@ function Cancelled({ c, pricing }: { c: BillingCopy; pricing: string }) {
         {/* history.back() returns to the previous history entry. After a
             Stripe cancel that entry can be the Stripe Checkout page, and a
             buyer who came from /pricing has no editor behind it, so the
-            label promises only "Go back" (not run against real Stripe). */}
+            label promises only "Go back" (not run against real Stripe).
+            With a poster in the address there is a sure way back. */}
         <button
           type="button"
-          onClick={() => window.history.back()}
+          onClick={() => (posterPath ? navigate(posterPath) : window.history.back())}
           className="mt-7 w-full rounded-lg bg-[#5641b8] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#4c39a6]"
         >
-          {c.goBack}
+          {posterPath ? c.backToPoster : c.goBack}
         </button>
         <Link
           to={pricing}

@@ -1,6 +1,7 @@
 /**
  * The billing_refunds ledger — the single idempotency gate for applying a
- * refund's side effects (revoke term access / remove credits).
+ * refund's side effects (revoke term access / remove credits, and lock
+ * the posters again that they unlocked).
  *
  * UNIQUE(stripe_refund_id): if the ledger already has this refund (the
  * charge.refunded / refund.* webhook beat the self-serve button, or vice
@@ -27,7 +28,9 @@ export interface RefundRecord {
  * Stripe subscription — see billing/termCancel.ts), keeping
  * stripe_subscription_id so later events for that sub still reconcile
  * (and are refused by the terminal-status guard).
- * PACK: the refunded credits are removed atomically by the RPC.
+ * PACK: the refunded credits are removed atomically by the RPC. Those that
+ * were spent already are not there to remove: what they unlocked is locked
+ * again.
  *
  * Returns true when the side effects were applied, false when the refund
  * was already in the ledger.
@@ -63,11 +66,53 @@ export async function recordRefundAndRevoke(
   }
 
   if (r.creditsRevoked > 0) {
-    const { error } = await supabase.rpc(
+    const { data: removed, error } = await supabase.rpc(
       'revoke_export_credits' as never,
       { p_user_id: r.userId, p_amount: r.creditsRevoked } as never,
     );
     if (error) throw new Error(`pack refund revoke: ${error.message}`);
+    await lockPostersAgain(supabase, r, r.creditsRevoked - Number(removed));
   }
   return true;
+}
+
+/**
+ * Glow up is locked again on as many posters as refunded credits were
+ * spent: the last ones unlocked since this pack was bought. Earlier ones
+ * were paid with an earlier pack, and a PowerPoint export leaves nothing to
+ * take back. The rows stay without their poster, as the record of where the
+ * credits went.
+ *
+ * Our own button refunds unused packs only, but it asks Stripe in between,
+ * and a poster unlocked in that second would stay unlocked for good.
+ */
+async function lockPostersAgain(
+  supabase: SupabaseClient,
+  { userId, sessionId }: RefundRecord,
+  spentCredits: number,
+): Promise<void> {
+  if (!sessionId || spentCredits <= 0) return;
+  const { data: pack, error: packErr } = await supabase
+    .from('billing_fulfilled_sessions')
+    .select('fulfilled_at')
+    .eq('session_id', sessionId)
+    .maybeSingle();
+  if (packErr) throw new Error(`pack refund: session read: ${packErr.message}`);
+  if (!pack) return;
+
+  const { data: unlocks, error: readErr } = await supabase
+    .from('glow_up_unlocks')
+    .select('id')
+    .eq('user_id', userId)
+    .gte('unlocked_at', pack.fulfilled_at)
+    .order('unlocked_at', { ascending: false })
+    .limit(spentCredits);
+  if (readErr) throw new Error(`pack refund: unlocks read: ${readErr.message}`);
+  if (!unlocks?.length) return;
+
+  const { error: lockErr } = await supabase
+    .from('glow_up_unlocks')
+    .update({ poster_id: null })
+    .in('id', unlocks.map(({ id }) => id));
+  if (lockErr) throw new Error(`pack refund: lock posters: ${lockErr.message}`);
 }
