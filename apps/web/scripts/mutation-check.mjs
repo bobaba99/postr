@@ -111,7 +111,8 @@ for (const n of names) {
 }
 
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'mutation-check-'));
-function run(name) {
+/** `leftOut`: names of tests that the unmutated code skips too. They say nothing about a mutant. */
+function run(name, leftOut = new Set()) {
   const outFile = path.join(outDir, `${name.replace(/[^a-z0-9-]/gi, '_')}.json`);
   const child = spawnSync(process.execPath, [fileURLToPath(import.meta.url), '--child', name, specPath, outFile], {
     cwd: WEB,
@@ -122,32 +123,34 @@ function run(name) {
     return { error: (child.stderr || child.stdout || 'no output').split('\n').slice(-15).join('\n') };
   }
   const res = JSON.parse(fs.readFileSync(outFile, 'utf8'));
-  const failed = [];
-  for (const f of res.testResults) {
-    for (const t of f.assertionResults) if (t.status !== 'passed') failed.push(t.fullName);
-  }
+  const tests = res.testResults.flatMap((f) => f.assertionResults).filter((t) => t.status !== 'passed' && !leftOut.has(t.fullName));
+  const failed = tests.map((t) => t.fullName);
+  const skipped = tests.filter((t) => t.status !== 'failed').map((t) => t.fullName);
   // A test file that fails to load (the mutant does not compile) reports no
   // tests at all; that must never read as "no test noticed".
   const unloaded = res.testResults.filter((f) => f.status === 'failed' && f.assertionResults.length === 0);
-  return { total: res.numTotalTests, failed, unloaded: unloaded.map((f) => f.name) };
+  return { total: res.numTotalTests, failed, skipped, unloaded: unloaded.map((f) => f.name) };
 }
 
 const control = run('(control)');
-if (control.error || control.failed.length > 0 || control.total === 0) {
+// A switch in config/features.ts that is on leaves out the tests for when it is off.
+const leftOut = new Set(control.skipped);
+const broken = control.failed?.filter((t) => !leftOut.has(t)) ?? [];
+if (control.error || broken.length > 0 || control.total === leftOut.size) {
   process.stderr.write(
     `CONTROL FAILED — the unmutated code is not green, so no mutant result is meaningful.\n${
-      control.error ?? control.failed.join('\n')
+      control.error ?? broken.join('\n')
     }\n`,
   );
   process.exit(2);
 }
-console.log(`control: ${control.total}/${control.total} pass`);
+console.log(`control: ${control.total - leftOut.size}/${control.total} pass${leftOut.size ? `, ${leftOut.size} left out` : ''}`);
 
 let survived = 0;
 let blind = 0;
 let staleBlind = 0;
 for (const n of names) {
-  const r = run(n);
+  const r = run(n, leftOut);
   if (r.error) {
     console.log(`ERROR     ${n}\n${r.error}`);
     process.exit(2);
