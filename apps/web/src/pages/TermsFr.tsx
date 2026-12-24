@@ -22,7 +22,7 @@ import { PublicHeader } from '@/components/PublicHeader';
 import { STATIC_ROUTE_META } from '@/seo/siteMeta';
 import { useDocumentMeta } from '@/seo/useDocumentMeta';
 
-const LAST_UPDATED = '6 octobre 2026';
+const LAST_UPDATED = '24 décembre 2026';
 const CONTACT_EMAIL = 'support@resila.ai';
 
 export default function TermsFr() {
@@ -85,7 +85,7 @@ export default function TermsFr() {
             'Vous devez fournir des renseignements d’inscription exacts et garder vos identifiants de connexion confidentiels.',
             'Vous devez être âgé d’au moins 16 ans (ou avoir l’âge minimal du consentement numérique dans votre pays) pour créer un compte permanent.',
             'Vous êtes responsable de tout ce qui se produit sous votre compte.',
-            'Vous pouvez supprimer votre compte à tout moment depuis votre page Profil. La suppression est permanente et immédiate. Elle met aussi fin sur-le-champ à un forfait à terme payé, sans remboursement pour le reste de la période, et retire les crédits d’exportation inutilisés.',
+            'Vous pouvez supprimer votre compte à tout moment depuis votre page Profil. La suppression est permanente et immédiate. Elle met aussi fin sur-le-champ à un forfait à terme payé, sans remboursement pour le reste de la période, et retire les crédits d’exportation inutilisés et les déblocages de «\u00a0Glow up\u00a0» sur vos affiches.',
           ]}
         />
 
@@ -193,26 +193,31 @@ export default function TermsFr() {
 
         <SectionHeading n="6" title="Contenu et marques de commerce de Postr" />
         <Body>
-          Le logiciel Postr, l’image de marque, le logo, la palette et les modèles
-          intégrés nous appartiennent (ou sont utilisés sous licence). Les polices
-          offertes dans le menu des polices appartiennent à des tiers et sont
-          soumises à leurs propres licences. Vous ne pouvez utiliser nos éléments que dans la mesure
-          nécessaire pour créer, exporter et partager les affiches que vous réalisez
-          sur Postr. Vous ne pouvez pas réutiliser nos éléments de marque pour
-          d’autres produits ou services sans autorisation écrite.
+          Le logiciel Postr, l’image de marque, le logo, la palette, les modèles
+          intégrés et les dessins de «&nbsp;Glow up&nbsp;» nous appartiennent (ou sont utilisés
+          sous licence). Les polices offertes dans le menu des polices appartiennent à
+          des tiers et sont soumises à leurs propres licences. Vous ne pouvez utiliser
+          nos éléments que dans la mesure nécessaire pour créer, exporter et partager
+          les affiches que vous réalisez sur Postr; vous pouvez imprimer, présenter et
+          publier une affiche habillée avec «&nbsp;Glow up&nbsp;». Vous ne pouvez pas réutiliser
+          nos éléments de marque ni les dessins de «&nbsp;Glow up&nbsp;» pour d’autres produits ou
+          services sans autorisation écrite.
         </Body>
 
         <SectionHeading n="7" title="Frais, abonnements et remboursements" />
         <Body>
-          La création et la modification d’affiches, ainsi que l’exportation d’un PDF
-          prêt à imprimer, sont gratuites. Certaines fonctionnalités sont payantes. Les
-          prix sont en dollars canadiens (CAD) et avant taxes : les taxes applicables
-          sont ajoutées au moment du paiement.
+          La création et la modification d’affiches, l’essai de «&nbsp;Glow up&nbsp;» (notre
+          habillage en un clic selon le sujet) sur vos affiches et l’enregistrement
+          d’un PDF simple prêt à imprimer sont gratuits. Le PDF simple porte de petites
+          mentions de Postr, avec ou sans forfait payant. L’enregistrement d’un PDF
+          avec «&nbsp;Glow up&nbsp;» et l’exportation vers PowerPoint sont payants. Les prix sont
+          en dollars canadiens (CAD) et avant taxes : les taxes applicables sont
+          ajoutées au moment du paiement.
         </Body>
         <List
           items={[
-            'Forfait à terme — 18,99\u00a0$\u00a0CA plus les taxes applicables, facturés tous les 4 mois. Un abonnement récurrent qui débloque l’exportation illimitée vers PowerPoint, sans filigrane visible. Il se renouvelle automatiquement tous les 4 mois jusqu’à ce que vous l’annuliez.',
-            'Lot d’exportation — 9,99\u00a0$\u00a0CA plus les taxes applicables, une seule fois, pour 3 crédits d’exportation. Chaque exportation PowerPoint utilise un crédit. Les crédits n’expirent jamais.',
+            'Forfait à terme — 18,99\u00a0$\u00a0CA plus les taxes applicables, facturés tous les 4 mois. Un abonnement récurrent qui débloque, tant qu’il est actif, un nombre illimité de PDF avec «\u00a0Glow up\u00a0» et d’exportations vers PowerPoint, sans mention visible de Postr. Il se renouvelle automatiquement tous les 4 mois jusqu’à ce que vous l’annuliez.',
+            'Lot d’exportation — 9,99\u00a0$\u00a0CA plus les taxes applicables, une seule fois, pour 3 crédits d’exportation. Un crédit débloque «\u00a0Glow up\u00a0» sur une affiche pour de bon : vous pouvez enregistrer le PDF de cette affiche avec «\u00a0Glow up\u00a0» aussi souvent que vous voulez, sans mention visible de Postr. Une copie de l’affiche est une nouvelle affiche et demande son propre crédit, et un crédit reste utilisé si vous supprimez l’affiche. Chaque exportation PowerPoint utilise un crédit. Les fichiers PowerPoint ont le design simple. Les crédits n’expirent jamais.',
           ]}
         />
         <Body>
@@ -232,10 +237,11 @@ export default function TermsFr() {
           période que vous avez déjà payée : elle met fin au prochain renouvellement,
           et votre forfait demeure actif jusqu’à la fin de la période payée.
           L’annulation est sans frais et ne constitue pas un remboursement. La seule
-          exception est un forfait inutilisé : si vous n’avez pas effectué
-          d’exportation PowerPoint payante depuis la facturation, vous pouvez demander
-          un remboursement intégral dans les 14 jours suivant cette facturation, et le
-          forfait prend fin immédiatement (section 7.2).
+          exception est un forfait inutilisé : si vous n’avez effectué aucune
+          exportation payante (un PDF enregistré avec «&nbsp;Glow up&nbsp;» ou un fichier
+          PowerPoint) depuis la facturation, vous pouvez demander un remboursement
+          intégral dans les 14 jours suivant cette facturation, et le forfait prend
+          fin immédiatement (section 7.2).
         </Body>
 
         <SubHeading id="refunds">7.2 Remboursements</SubHeading>
@@ -244,14 +250,16 @@ export default function TermsFr() {
           <br />
           Si vous changez d’avis, nous rembourserons intégralement votre plus récente
           facturation de forfait dans les 14 jours suivant cette facturation, à
-          condition que vous n’ayez pas effectué d’exportation PowerPoint payante
-          depuis cette facturation. Le remboursement met fin au forfait
-          immédiatement, et avec lui à ses exportations PowerPoint.
-          Effectuer une exportation payante revient à utiliser le produit que vous
-          avez payé, de sorte que la garantie prend fin à ce moment-là. Après 14
-          jours, ou une fois que vous avez exporté, la garantie ne couvre plus cette
-          facturation. Vous pouvez toujours annuler à tout moment pour interrompre
-          les renouvellements futurs.
+          condition que vous n’ayez effectué aucune exportation payante depuis cette
+          facturation. Une exportation payante est un fichier PowerPoint ou un PDF
+          enregistré avec «&nbsp;Glow up&nbsp;», qui compte dès que sa fenêtre d’impression
+          s’ouvre; un PDF simple ne compte jamais. Le remboursement met fin au forfait
+          immédiatement, et avec lui à ses PDF avec «&nbsp;Glow up&nbsp;» et à ses exportations
+          PowerPoint. Effectuer une exportation payante revient à utiliser le produit
+          que vous avez payé, de sorte que la garantie prend fin à ce moment-là. Après
+          14 jours, ou une fois que vous avez effectué une exportation payante, la
+          garantie ne couvre plus cette facturation. Vous pouvez toujours annuler à
+          tout moment pour interrompre les renouvellements futurs.
         </CalloutBox>
         <CalloutBox>
           <strong className="text-[#e2e2e8]">Lot d’exportation — remboursable intégralement jusqu’à ce que vous utilisiez un crédit.</strong>
@@ -259,10 +267,12 @@ export default function TermsFr() {
           Si vous changez d’avis, nous rembourserons intégralement le montant payé pour
           votre plus récent lot (9,99&nbsp;$&nbsp;CA plus les taxes facturées), à condition
           qu’aucun de vos crédits d’exportation n’ait été utilisé, que ce soit de ce
-          lot ou d’un lot antérieur. Chaque crédit correspond à une exportation PowerPoint payée :
+          lot ou d’un lot antérieur. Chaque crédit paie une exportation PowerPoint ou
+          débloque «&nbsp;Glow up&nbsp;» sur une affiche :
           dès qu’un crédit a été utilisé, le lot n’est plus remboursable,
           même en partie. Le remboursement d’un lot retire ses 3 crédits de votre
-          compte.
+          compte. Si l’un d’eux avait débloqué «&nbsp;Glow up&nbsp;» sur une affiche, cette
+          affiche est de nouveau verrouillée.
         </CalloutBox>
         <Body>
           Vous pouvez demander un remboursement depuis la section « Subscription » de
@@ -278,8 +288,9 @@ export default function TermsFr() {
         <Body>
           <strong className="text-[#c8cad0]">Si vous êtes dans l’UE, l’EEE ou au Royaume-Uni :</strong>{' '}
           vous disposez d’un droit légal de rétractation de 14 jours pour un achat à
-          distance. Lorsque vous achetez depuis l’invite d’exportation de l’éditeur,
-          il vous est demandé de confirmer que vous voulez un accès immédiat et que
+          distance. Lorsque vous achetez dans l’éditeur, depuis l’invite d’exportation
+          ou depuis la fenêtre qui enregistre une affiche avec «&nbsp;Glow up&nbsp;», il vous
+          est demandé de confirmer que vous voulez un accès immédiat et que
           vous comprenez que vous perdez ce droit de rétractation de 14 jours dès que
           vous effectuez une exportation payante (pour le forfait à terme) ou utilisez
           un crédit (pour le lot). Un achat commencé depuis la page « Tarifs » ne

@@ -42,7 +42,7 @@ export function SubscriptionPanel({ plan }: { plan: PlanState }) {
       const amount = `CA$${(amountCents / 100).toFixed(2)}`;
       setRefundMsg(
         subscriptionCancelled
-          ? `Refunded ${amount}. It may take a few days to appear. Your term has been cancelled, so its unlimited PowerPoint exports have ended.`
+          ? `Refunded ${amount}. It may take a few days to appear. Your term has been cancelled, so its PDFs with Glow up and unlimited PowerPoint exports have ended.`
           : `Refunded ${amount}. It may take a few days to appear.`,
       );
       // The server just changed the billing row (term → free, or fewer
@@ -59,7 +59,7 @@ export function SubscriptionPanel({ plan }: { plan: PlanState }) {
         window_expired: 'The 14-day refund window has passed. You can cancel anytime to stop renewals.',
         already_used:
           kind === 'term'
-            ? 'This term isn’t refundable once you’ve taken a paid export.'
+            ? 'This term isn’t refundable once you’ve taken a paid export: a PDF saved with Glow up or a PowerPoint file.'
             : 'This pack isn’t refundable once an export credit has been used, not even in part.',
         no_pack_purchase: 'No refundable pack purchase found.',
       };
@@ -84,7 +84,8 @@ export function SubscriptionPanel({ plan }: { plan: PlanState }) {
     return (
       <div className="space-y-3">
         <p className="text-[14pt] text-[#c8cad0]">
-          Your term is active — PowerPoint export is unlocked, no watermark.
+          Your term is active — PowerPoint export and PDFs with Glow up are
+          unlocked, with no visible Postr marks.
           {plan.subscriptionStatus === 'past_due' && (
             <span className="text-[#fbbf24]">
               {' '}There’s a payment issue on your latest renewal — update your
@@ -120,7 +121,7 @@ export function SubscriptionPanel({ plan }: { plan: PlanState }) {
         </div>
         <p className="text-[13pt] text-[#8b8f99]">
           Refundable in full within 14 days of your charge if you haven’t
-          taken a paid export.
+          taken a paid export: a PDF saved with Glow up or a PowerPoint file.
         </p>
         {refundMsg && <p className="text-[13pt] text-[#a3a7b3]">{refundMsg}</p>}
       </div>
@@ -134,8 +135,8 @@ export function SubscriptionPanel({ plan }: { plan: PlanState }) {
   return (
     <div className="space-y-3">
       <p className="text-[14pt] text-[#c8cad0]">
-        You’re on the free plan — unlimited editing and print-ready PDF export,
-        with a “made with postr.sh” credit on the poster.
+        You’re on the free plan: unlimited editing, Glow up to try, and a plain
+        print-ready PDF with small “made with postr.sh” marks.
       </p>
 
       {/* Export-credit balance — shown even at 0 so the user always knows
@@ -149,7 +150,7 @@ export function SubscriptionPanel({ plan }: { plan: PlanState }) {
         </div>
         <p className="mt-1 text-[13pt] text-[#8b8f99]">
           {hasCredits
-            ? `${plan.credits} PowerPoint export${plan.credits === 1 ? '' : 's'} left — credits never expire.`
+            ? `${plan.credits} export credit${plan.credits === 1 ? '' : 's'} left. One unlocks Glow up on a poster for good, or saves one PowerPoint file. Credits never expire.`
             : 'From an export pack, CA$9.99 + applicable taxes. Credits never expire once purchased.'}
         </p>
         {refundMsg && !hasCredits && (
@@ -176,8 +177,8 @@ export function SubscriptionPanel({ plan }: { plan: PlanState }) {
       </div>
 
       <p className="text-[14pt] text-[#8b8f99]">
-        Unlock clean PowerPoint export with the term, or a one-time export
-        pack whose credits never expire.
+        Save PDFs with Glow up and PowerPoint files with the term, or with a
+        one-time export pack whose credits never expire.
       </p>
       <Link
         to="/pricing"

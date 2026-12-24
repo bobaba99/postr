@@ -41,7 +41,7 @@ import { PublicHeader } from '@/components/PublicHeader';
 import { STATIC_ROUTE_META } from '@/seo/siteMeta';
 import { useDocumentMeta } from '@/seo/useDocumentMeta';
 
-const LAST_UPDATED = 'October 6, 2026';
+const LAST_UPDATED = 'December 24, 2026';
 const CONTACT_EMAIL = 'support@resila.ai';
 
 export default function Cookies() {
@@ -121,9 +121,9 @@ export default function Cookies() {
               'Until you delete your account, the session ends, or you clear browser data',
             ],
             [
-              'postr.style-presets, postr.custom-palettes, postr.checklist-templates, postr.scratch-pad, postr.scratch-note',
+              'postr.style-presets, postr.custom-palettes, postr.glow-up-looks, postr.checklist-templates, postr.scratch-pad, postr.scratch-note',
               'localStorage',
-              'The style presets, colour palettes, checklist templates and Scratch Pad notes you save in the editor, so they are there on your next visit. The style-presets entry is created empty the first time you open the editor.',
+              'The style presets, colour palettes, Glow up looks, checklist templates and Scratch Pad notes you save in the editor, so they are there on your next visit. The style-presets entry is created empty the first time you open the editor.',
               'Until you delete them, delete your account in this browser, or clear browser data.',
             ],
             [
@@ -257,8 +257,8 @@ export default function Cookies() {
         <SectionHeading n="5" title="How to control cookies" />
         <Body>
           Deleting these entries signs you out. It also removes the presets,
-          palettes, templates, Scratch Pad notes, plotting scripts and profile
-          details that are kept only in your browser. The posters, feedback and
+          palettes, Glow up looks, templates, Scratch Pad notes, plotting scripts
+          and profile details that are kept only in your browser. The posters, feedback and
           settings saved with your account stay on our servers, and your posters
           and settings come back when you sign in again. If you use Postr as a
           guest, without an account, the sign-in session is the only key to your

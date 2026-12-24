@@ -44,11 +44,24 @@ Detail: `docs/legal/quebec-law-25.md` (internal, not legal advice) and record 24
   import" as an example of what the licence covers (record 29's review round 1).
   Counsel or you: leave it while they may return, or trim it.
 
+- **Glow up (2026-12-24), Terms §6 and §7.** §7 now says what the term and a credit
+  give for Glow up, that a PDF saved with it is a paid export, and what that means for
+  a refund, in English and French. §7.2 also says that a refunded pack locks the posters
+  again that its credits unlocked. Worth counsel's eyes: the sentences on the artwork in
+  §6 (Resila owns it; a poster that has it may be printed, presented and published; the
+  artwork may not be reused for other products), which also hold after a term ends.
+
 ## 2. Things only you can do
 
 - **Stripe Dashboard text.** Product names and descriptions shown on Stripe Checkout
   and on receipts come from your Stripe Dashboard, not the code. Check none of them
-  mentions LaTeX (hidden since fix 25) and that prices read as before tax.
+  mentions LaTeX (hidden since fix 25) and that prices read as before tax. Since Glow up
+  the term also covers PDFs with Glow up, and a pack credit unlocks it on one poster:
+  the two descriptions there should say so.
+- **Tell signed-in people about the changed Terms.** Terms §13 promises a message in the
+  app or by email before a change that matters takes effect. Postr has no such notice
+  yet, so for Glow up it is an email from you, or a decision that the change (more for
+  the same price, nothing taken away) does not call for one.
 - **Law 25 paperwork** (drafted for you in `docs/legal/quebec-law-25.md`):
   - who holds the Privacy Officer role inside Resila. By default it is whoever has
     the highest authority in the company unless delegated in writing; the published
@@ -116,6 +129,13 @@ Under your rule that only unclear or blocking legal issues come back to you:
   conference size lookups"; the About page lost its import and "Borrow a look you
   like" cards and the custom-palette, guidelines and citation-style sentences (each
   comes back with its switch).
+
+- **Glow up, choices made while building it (2026-12-24):** saved looks stay in the
+  browser they were made in; a credit is taken before the print window has the poster,
+  and a second save of the same poster never takes another; a credit used on a poster
+  that is deleted later is gone with it; a copy of an unlocked poster is locked again;
+  the PowerPoint file keeps the plain design; titles about grave illness, death or
+  violence open on Quiet, which has no drawing.
 
 ## 4. Later list items that will want your opinion
 

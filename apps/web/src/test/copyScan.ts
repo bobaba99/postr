@@ -32,8 +32,8 @@ import { readFileSync, realpathSync } from 'node:fs';
 import ts from 'typescript';
 
 export const LATEX_FLAG = 'LATEX_EXPORT_ENABLED';
-/** The switches whose hidden copy the inventory checks (fix 25: LaTeX; record 29: the minimal editor). */
-export const HIDE_FLAGS = [LATEX_FLAG, 'IMPORT_ENABLED', 'ADJUSTMENTS_ENABLED', 'EDITOR_EXTRAS_ENABLED'] as const;
+/** The switches whose hidden copy the inventory checks (fix 25: LaTeX; record 29: the minimal editor; Glow up). */
+export const HIDE_FLAGS = [LATEX_FLAG, 'IMPORT_ENABLED', 'ADJUSTMENTS_ENABLED', 'EDITOR_EXTRAS_ENABLED', 'GLOW_UP_ENABLED'] as const;
 export type HideFlag = (typeof HIDE_FLAGS)[number];
 
 export interface CopyText {

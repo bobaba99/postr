@@ -60,6 +60,7 @@ function planFor(who: Who): PlanState {
     canExport: false,
     isGuest: false,
     subscriptionStatus: null,
+    hasFailed: false,
     refresh: vi.fn(async () => base),
     applyCredits: vi.fn(),
   };

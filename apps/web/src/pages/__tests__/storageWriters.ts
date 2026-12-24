@@ -25,6 +25,7 @@ export const WRITERS: readonly Writer[] = [
   { stored: 'postr.style-presets', area: 'localStorage', file: 'poster/PosterEditor.tsx' },
   { stored: 'postr.style-presets', area: 'localStorage', file: 'components/PresetEditModal.tsx' },
   { stored: 'postr.custom-palettes', area: 'localStorage', file: 'poster/customPalettes.ts' },
+  { stored: 'postr.glow-up-looks', area: 'localStorage', file: 'glowup/savedLooks.ts' },
   { stored: 'postr.cb-random-pref', area: 'localStorage', file: 'components/PaletteDesigner.tsx' },
   { stored: 'postr.checklist-templates', area: 'localStorage', file: 'poster/GuidelinesPanel.tsx' },
   { stored: 'postr.scratch-pad', area: 'localStorage', file: 'poster/GuidelinesPanel.tsx' },

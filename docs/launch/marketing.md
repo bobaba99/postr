@@ -136,7 +136,7 @@ If you're designing a marketing poster, an event flyer, or a movie premiere anno
 
 ## Status
 
-Pre-launch. Live in production at [postr.sh](https://www.postr.sh): the editor, anonymous-first auth, autosave, references, authors, copy-a-design, PDF / image / PPTX import to editable blocks, the plot-code readability check, free watermarked PDF export, and paid PowerPoint / LaTeX export (term or export pack). Editing and PDF are free, no waitlist, no credit card.
+Pre-launch. Live in production at [postr.sh](https://www.postr.sh): the editor, anonymous-first auth, autosave, references, authors, copy-a-design, PDF / image / PPTX import to editable blocks, the plot-code readability check, Glow up (one-click looks by topic, free to try), a free plain PDF with small Postr marks, and paid exports: PDFs with Glow up and PowerPoint (term or export pack). Editing and the plain PDF are free, no waitlist, no credit card.
 
 Built but **deactivated** (switched off, not deleted — see `apps/web/src/routes.tsx`): the public gallery, the paper-to-poster and paper-to-slides flows, the presentation checker. Do not lead with any of them.
 

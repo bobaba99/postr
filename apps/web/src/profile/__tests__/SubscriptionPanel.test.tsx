@@ -40,6 +40,7 @@ function plan(over: Partial<PlanState> = {}): PlanState {
     canExport: true,
     isGuest: false,
     subscriptionStatus: 'active',
+    hasFailed: false,
     refresh: vi.fn(async () => ({}) as never),
     applyCredits: vi.fn(),
     ...over,

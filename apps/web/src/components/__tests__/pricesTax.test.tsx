@@ -44,6 +44,7 @@ const FREE_ACCOUNT: PlanState = {
   canExport: false,
   isGuest: false,
   subscriptionStatus: null,
+  hasFailed: false,
   refresh: vi.fn(async () => FREE_ACCOUNT),
   applyCredits: vi.fn(),
 };
