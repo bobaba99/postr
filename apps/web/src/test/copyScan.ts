@@ -285,15 +285,18 @@ export const TAX_NOTE_WITHIN = 40;
 
 /**
  * Each price in `text` (whitespace runs read as one space) with the
- * TAX_NOTE_WITHIN characters after it, and whether those say tax is extra.
+ * TAX_NOTE_WITHIN characters after it, up to the next price, and whether
+ * those say tax is extra. A note after the next price belongs to that price:
  * "CA$18.99 term or a CA$9.99 pack, each plus applicable taxes" has a tax
  * note for the second price only.
  */
 export function pricesWithTax(text: string): Array<{ price: string; after: string; taxed: boolean }> {
   const flat = text.replace(/\s+/g, ' ');
-  return [...flat.matchAll(new RegExp(PRICE.source, 'g'))].map((m) => {
+  const prices = [...flat.matchAll(new RegExp(PRICE.source, 'g'))];
+  return prices.map((m, i) => {
     const end = m.index + m[0].length;
-    const after = flat.slice(end, end + TAX_NOTE_WITHIN);
+    const next = prices[i + 1]?.index ?? flat.length;
+    const after = flat.slice(end, Math.min(end + TAX_NOTE_WITHIN, next));
     return { price: m[0], after, taxed: TAX_NOTE.test(after) };
   });
 }
