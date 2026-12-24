@@ -843,7 +843,7 @@ it gave them; not re-measured for this list, so UNVERIFIED here).
   and pack refunds are pooled.** `termRefundEligible` reads
   `first_paid_export_at`, stamped once ever, so an export taken after a
   renewal does not end that charge's refund (the code is more generous than
-  Terms §7.2); `packRefundEligible` refuses every pack once any credit of
+  Terms §7.2; since 2026-12-24 the same holds for a PDF saved with Glow up); `packRefundEligible` refuses every pack once any credit of
   any pack is spent, so a second pack bought after the first was used is not
   refundable before its own first export, and a pack holder with an active
   term has no self-serve pack refund (INSPECTED by the audit; claims
@@ -867,7 +867,8 @@ it gave them; not re-measured for this list, so UNVERIFIED here).
   (§9); a clean-up job would let it state periods.
 - **MEDIUM — extend "Download my data".** `export_my_data` returns the
   account snapshot, posters, gallery entries and feedback only: not versions,
-  logos, uploaded images, billing records or email choices (INSPECTED by the
+  logos, uploaded images, billing records, email choices or which posters a
+  credit unlocked for Glow up (`glow_up_unlocks`, 2026-12-24) (INSPECTED by the
   audit; claims g5-…-134, g7-…-58). The Privacy Policy offers the rest by
   email within 30 days (Law 25 s. 27 portability).
 - **LOW — paid exports name Postr in their file properties.** The PPTX's
