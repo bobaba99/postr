@@ -82,7 +82,7 @@ describe('EditableExportButtons — paywall', () => {
     planState.value = { loading: false, hasActiveTerm: false, credits: 2, canExport: true, isGuest: false, subscriptionStatus: null };
     renderInRouter(<EditableExportButtons citationStyle="APA 7" />);
     expect(screen.queryByText(/Keep editing in PowerPoint/i)).toBeNull();
-    expect(screen.getByText(/2 exports left in your pack/i)).toBeTruthy();
+    expect(screen.getByText(/2 export credits left in your pack/i)).toBeTruthy();
     const pptx = document.querySelector('[data-postr-export-pptx]') as HTMLButtonElement;
     expect(pptx.disabled).toBe(false);
   });

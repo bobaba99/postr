@@ -37,7 +37,7 @@ All paths are relative to `apps/web/src/` unless noted otherwise. All quoted str
 What changed in the repo since v1 was generated:
 
 - **Stripe billing shipped** — `apps/api/src/billing.ts` (checkout, webhook, consume-credit, mark-export, refund, portal), `pages/BillingResult.tsx` serving the new `/billing/success` + `/billing/cancel` routes, `talk_waitlist` table + `TalkWaitlistCallout` (inside `components/PricingSection.tsx`) on `/pricing`.
-- **`/pricing` page shipped** — `pages/Pricing.tsx` + `components/PricingSection.tsx` with three tiers: Free, Term **CA$18.99 / 4 months**, Export pack **CA$9.99 / 3 credits**.
+- **`/pricing` page shipped** — `pages/Pricing.tsx` + `components/PricingSection.tsx` with three tiers: Free, Term **CA$18.99 / 4 months**, Export pack **CA$9.99 / 3 credits**. Since Glow up (2026-12-24) the term covers PDFs with Glow up and PowerPoint, and one credit unlocks Glow up on one poster for good or saves one PowerPoint file.
 - **French legal page variants shipped** — `/privacy/fr`, `/cookies/fr`, `/terms/fr` (`pages/PrivacyFr.tsx`, `CookiesFr.tsx`, `TermsFr.tsx`), cross-linked from the EN pages.
 - **Always-visible `ConsentNotice`** mounted in `App.tsx:24` — bottom-left, non-dismissible, on every route. *(2026-10-06: no such component exists in the code or its git history; see §6.1.)*
 - **Persona-testing docs deleted** from `docs/`; **MCP / public-API plans ditched**; **business-model experiments archived** to `docs/archive/`.
@@ -79,7 +79,8 @@ Counts as reported by each inventory slice ("Files covered / Elements / Copy / G
 | Manuscript → Slides (§6.16) | 23 (10 wizard/UI + 9 deck/model + 4 export/api) | see §6.16 | see §6.16 | icon-library set (§6.16) |
 | Presentation Checker (§6.17) | 13 web (4 UI/client + 9 ingest logic) + 12 api | see §6.17 | see §6.17 | region overlay + chip set (§6.17) |
 | Stores + hooks + lib + analytics + config | 17 | 0 (+1 browser-native beforeunload dialog) | 17 | 0 (18 storage keys + 1 BroadcastChannel) |
-| **Totals** | **222** | **674+ (+1 native dialog; +§6.16, §6.17)** | **~1,539+ (+§6.16, §6.17)** | **185+ (+§6.16, §6.17)** |
+| Glow up (§6.18) | 118 | see §6.18 | see §6.18 | 17 topic drawings, 4 looks, the button's mark (§6.18) |
+| **Totals** | **222 (+§6.18)** | **674+ (+1 native dialog; +§6.16, §6.17)** | **~1,539+ (+§6.16, §6.17)** | **185+ (+§6.16, §6.17)** |
 
 All of `apps/web/src/` is covered (test files excluded by rule) — the earlier `CommentsPanel`/`VersionPanel`/`ReadabilityPanel` gap was closed by the gap-fill pass.
 
@@ -241,12 +242,14 @@ flowchart LR
   S_auth -->|"checkout plan intent: startCheckoutForPlan"| Stripe
   S_pricing -->|"Start free / Get the term / Get the pack"| R_auth
   S_bill -->|"Back to your posters"| R_dash
+  S_bill -->|"Back to your poster (the checkout began on one)"| R_edit
   S_bill -->|"View plans / See plans"| R_pricing
   S_home -->|"poster card / new poster / duplicate"| R_edit
   S_prof -->|"Get a subscription"| R_pricing
   S_prof -->|"account deleted"| R_auth
   S_admin -->|"not admin"| R_dash
   S_editor -->|"duplicate confirm: /p/:newId"| R_edit
+  S_editor -->|"Glow up save window: Get the term / Get the pack (§6.18)"| Stripe
   S_404 -->|"Back home"| R_dash
 
   AG -.->|"no session: navigate /auth"| R_auth
@@ -432,7 +435,7 @@ flowchart LR
   - [ ] "Start from the poster you already have" / "Already have a poster in PowerPoint, as a PDF, or as an image? Open it here and keep editing it, blocks and all — title, headings, body text and figures land where they were, each one still yours to move and rewrite." — `start-from-work` milestone — `About.tsx:63-66`. **Rewritten 2026-09-10** (paper-to-poster deactivated — see routes.tsx header): the manuscript sentence was dropped. Old copy, kept as the reactivation reference: ~~"Start from the work you already have" / "Paste a manuscript or drop a .docx and answer a few short questions about what to emphasise — you get a structured poster draft rather than a blank canvas. Already have a poster in PowerPoint? Open the .pptx here and keep editing it, blocks and all…"~~
   - [ ] "The right figure, drawn for print" / "Paste a table or answer three questions in the Figure tab and Postr ranks the chart forms that actually fit your data, drawn as journal-style panels with captions in methods voice. Pick several at once and insert them straight onto the poster." — `About.tsx` (rewritten 2026-09-10: names the editor's Figure tab instead of "the plot picker" and no longer promises SVG/PNG downloads — those lived on the deactivated standalone page)
   - [ ] "Borrow a look you like" / "Upload a poster you admire and Postr lifts its colours and type onto yours — the look, never the content. Print-safe clamping keeps the result legible on paper rather than only on screen." — `About.tsx:79-81`
-  - [ ] "Iterate, export, print" / "Undo and redo up to 100 steps. Save a PDF for free. PowerPoint exports are paid, and keep text, images and tables editable. Charts made in Postr are included as pictures." — `i18n/about.ts` `milestones` id `ship` (record 31; French « Les graphiques créés dans Postr y sont inclus sous forme d’images. »), rendered by `About.tsx` (the French entry: « Annulez et rétablissez jusqu’à 100 étapes. … »; the step count is `UNDO_HISTORY_LIMIT`, `stores/posterStore.ts:35`, pinned in both languages on the rendered page by `oneUndoHistory.test.tsx`; 50 before fix 12; the share-link sentence removed with sharing, fix 23; the LaTeX sentence removed with the LaTeX export, fix 25)
+  - [ ] "Iterate, export, print" / "Undo and redo up to 100 steps. Save a plain PDF for free. PDFs with Glow up are paid. PowerPoint exports are paid, and keep text, images and tables editable. Charts made in Postr are included as pictures." — `i18n/about.ts` `milestones` id `ship` (record 31; French « Les graphiques créés dans Postr y sont inclus sous forme d’images. »), rendered by `About.tsx` (the French entry: « Annulez et rétablissez jusqu’à 100 étapes. … »; the step count is `UNDO_HISTORY_LIMIT`, `stores/posterStore.ts:35`, pinned in both languages on the rendered page by `oneUndoHistory.test.tsx`; 50 before fix 12; the share-link sentence removed with sharing, fix 23; the LaTeX sentence removed with the LaTeX export, fix 25)
 - [ ] "Shape what ships next" — eyebrow — `About.tsx:180`
 - [ ] "Tell us what's missing." — h2 — `About.tsx:183`
 - [ ] "Every bug report and feature request lands in the developer's queue. The loudest feedback wins the most attention — so if something's broken, missing, or could be better, say so." — para — `About.tsx:185-189`
@@ -541,8 +544,8 @@ flowchart LR
 **Lifecycle guards — added 2026-09-11 (lifecycle audit, `docs/plans/2026-09-10-lifecycle-evaluation.md`).** The paid path is now guarded server-side; the client mirrors each rule:
 
 - **P0-1 term refund cancels the subscription.** `POST /billing/refund` (`apps/api/src/billing.ts` refundTerm → `billing/termCancel.ts` `cancelSubscriptionImmediately`, `prorate:false`) cancels the Stripe subscription immediately, and `billing/refundLedger.ts` writes `plan='free', plan_expires_at=now(), subscription_status='canceled'` in the same update (the sub id is kept for reconciliation). The response carries `subscription_cancelled: true`; `data/billing.ts requestRefund` returns `{ amountCents, subscriptionCancelled }` and `profile/SubscriptionPanel.tsx` shows "Refunded CA$… — … Your term has been cancelled, so its unlimited PowerPoint exports have ended." (fix 25) then `plan.refresh()`es into the free state.
-- **Refund rule (owner decision, 2026-09-11): no refund after ANY paid export — both SKUs.** Term: unchanged (`termRefundEligible` — within 14 days of the last charge AND `first_paid_export_at` not since it; the window stays because the Terms state it). Pack: `billing/packRefund.ts packRefundEligible` — eligible only while `users.export_credits` still covers the total `credits_granted` of the buyer's unrefunded `billing_fulfilled_sessions` (one pack → `export_credits = 3`); then the MOST RECENT unrefunded pack is refunded in FULL (`refunds.create({ payment_intent })`, no `amount`, key `pack-refund:{session_id}`), ledgered `kind='pack', credits_revoked = credits_granted, session_id`, and exactly that pack's credits are revoked (`revoke_export_credits`). Any consumed credit → `409 already_used` (no Stripe call, no ledger row). The per-unused-credit CA$3.33 proration (`packRefundAmountCents`) is gone; `billing/constants.ts packCreditsForRefundAmount` survives only so `refundReconcile.ts` can attribute an EXTERNAL partial refund to credits (external refunds are reconciled, not gated). Client: `profile/SubscriptionPanel.tsx` button "Refund export pack" + "A pack is refundable in full (CA$9.99) only if you haven't taken a paid export. Refunding removes its 3 credits from your account."; `already_used` is mapped per kind ("This pack isn't refundable once you've taken a paid export — not even in part."); `no_unused_credits` is no longer emitted. Terms §7.2 EN/FR restated (`LAST_UPDATED` bumped to 2026-09-11).
-- **Refund rule in front of the buyer BEFORE purchase (owner rule, 2026-09-11).** One wording source, `data/refundCopy.ts`: `REFUND_LINE.term` "Full refund within 14 days of a charge if you haven’t taken a paid export.", `REFUND_LINE.pack` "Full refund until your first export. No refund after, even in part.", `REFUND_LINE_BOTH` "Term: full refund within 14 days of a charge if you haven’t taken a paid export. Pack: full refund until your first export, none after — even in part." (the paywall, which offers both CTAs), `REFUND_TERMS_PATH` = `/terms#refunds`, `refundLineFor(plan)` (null for the dormant review SKUs) — numbers/conditions mirror Terms §7.2 + `SubscriptionPanel`. Surfaces: `PricingSection` (`PricingTier.refund` rendered right under each paid CTA — `:229`, kept for an active term holder — plus the section fine print "A term is refundable in full within 14 days of a charge, a pack until its first export; taking a paid export ends either refund. Full details in the refund terms." → `/terms#refunds`, `:156-160`), `EditableExportButtons` paywall (`REFUND_LINE_BOTH` directly above the buy buttons, `:353`), `Auth` `?plan=` banner (`refundLineFor(checkoutPlan)` under the plan label, `:451`), and the `/pricing` crawler copy (`seo/routes.json`). **Stripe-hosted page: none** — `custom_text.submit` is refused together with `managed_payments` (sandbox 2026-09-11, `StripeInvalidRequestError` "You cannot use custom_text with Managed Payments."), and `consent_collection.terms_of_service='required'` is refused with AND without MoR until a Terms URL is set in Dashboard → Public business details (not enabled in code; `billing.guard.test.ts` pins both absent). Tests: `PricingSection.test.tsx`, `EditableExportButtons.credits.test.tsx`, `Auth.audit.test.tsx`, `siteMeta.test.ts`.
+- **Refund rule (owner decision, 2026-09-11): no refund after ANY paid export — both SKUs.** Term: unchanged (`termRefundEligible` — within 14 days of the last charge AND `first_paid_export_at` not since it; the window stays because the Terms state it). Pack: `billing/packRefund.ts packRefundEligible` — eligible only while `users.export_credits` still covers the total `credits_granted` of the buyer's unrefunded `billing_fulfilled_sessions` (one pack → `export_credits = 3`); then the MOST RECENT unrefunded pack is refunded in FULL (`refunds.create({ payment_intent })`, no `amount`, key `pack-refund:{session_id}`), ledgered `kind='pack', credits_revoked = credits_granted, session_id`, and exactly that pack's credits are revoked (`revoke_export_credits`). Any consumed credit → `409 already_used` (no Stripe call, no ledger row). The per-unused-credit CA$3.33 proration (`packRefundAmountCents`) is gone; `billing/constants.ts packCreditsForRefundAmount` survives only so `refundReconcile.ts` can attribute an EXTERNAL partial refund to credits (external refunds are reconciled, not gated). Client: `profile/SubscriptionPanel.tsx` button "Refund export pack" + "A pack is refundable in full only while none of your export credits has been used. Refunding removes its 3 credits from your account."; `already_used` is mapped per kind (term: "This term isn’t refundable once you’ve taken a paid export: a PDF saved with Glow up or a PowerPoint file."; pack: "This pack isn’t refundable once an export credit has been used, not even in part."); `no_unused_credits` is no longer emitted. Terms §7.2 EN/FR restated (`LAST_UPDATED` bumped to 2026-09-11).
+- **Refund rule in front of the buyer BEFORE purchase (owner rule, 2026-09-11).** One wording source, `data/refundCopy.ts`: `REFUND_LINE.term` "Full refund within 14 days of a charge, before any Glow up or PowerPoint export.", `REFUND_LINE.pack` "Full refund until you use an export credit. No refund after, even in part.", `REFUND_LINE_BOTH` "Term: full refund within 14 days of a charge, before any Glow up or PowerPoint export. Pack: full refund until you use an export credit, none after, even in part." (the PowerPoint paywall and the Glow up save window, which offer both CTAs), `ACCESS_NOW_LINE` (the box both of them have a buyer tick), `REFUND_TERMS_PATH` = `/terms#refunds`, `refundLineFor(plan)` (null for the dormant review SKUs) — numbers/conditions mirror Terms §7.2 + `SubscriptionPanel`. Surfaces: `PricingSection` (`PricingTier.refund` rendered right under each paid CTA — `:229`, kept for an active term holder — plus the section fine print "A term is refundable in full within 14 days of a charge if you haven’t taken a paid export: a PDF saved with Glow up or a PowerPoint file. A pack is refundable in full until you use an export credit. Full details in the refund terms." → `/terms#refunds`, `:156-160`), `EditableExportButtons` paywall (`REFUND_LINE_BOTH` directly above the buy buttons, `:353`), `Auth` `?plan=` banner (`refundLineFor(checkoutPlan)` under the plan label, `:451`), and the `/pricing` crawler copy (`seo/routes.json`). **Stripe-hosted page: none** — `custom_text.submit` is refused together with `managed_payments` (sandbox 2026-09-11, `StripeInvalidRequestError` "You cannot use custom_text with Managed Payments."), and `consent_collection.terms_of_service='required'` is refused with AND without MoR until a Terms URL is set in Dashboard → Public business details (not enabled in code; `billing.guard.test.ts` pins both absent). Tests: `PricingSection.test.tsx`, `EditableExportButtons.credits.test.tsx`, `Auth.audit.test.tsx`, `siteMeta.test.ts`.
 - **P0-2 one term per user.** `POST /billing/create-checkout` refuses `sku:'term'` with `409 already_subscribed` when `billing/subscriptionGuard.ts hasActiveTerm(row)` — `plan='term'` with a future expiry, OR a live `subscription_status` (active/trialing/past_due) whose `plan_expires_at` is absent or still in the future (a status stuck past a lapsed expiry is logged, not enforced, so a missed terminal webhook can never dead-end a repurchase). Checkout passes the stored `stripe_customer_id` as `customer` (one Stripe customer per account — partial unique index `users_stripe_customer_id_unique_idx`, `20260911000100`). Client: `data/billing.ts` throws `AlreadySubscribedError`; `EditableExportButtons.startCheckout` and `Auth.proceedToCheckout` re-read the plan (`usePlan().refresh()` resolves the fresh snapshot) and show "You already have an active term — PowerPoint export is unlocked…" ONLY when the fresh row agrees, else the generic failure; `PricingSection` / `/auth?plan=term` hide the term CTA when `hasActiveTerm`.
 - **P0-2 subscription-id-scoped webhooks.** `handleSubscriptionChange` revokes only when the event's sub id IS the stored one (`canRevokeTerm`); `advanceTermAccess` re-grants the same sub unless its stored status is irreversibly terminal (`canceled` / `incomplete_expired` — `unpaid` is recoverable: paying the dunning invoice re-activates the SAME sub), refuses a DIFFERENT sub while the stored one is live (duplicate term, operator-logged), and logs a refused `skip_terminal`.
 - **P0-3 deleted accounts.** `POST /account/delete` (`apps/api/src/account.ts`, client `data/account.ts` + `profile/accountDeletion.ts`) cancels every live sub, deletes the Stripe customer, removes Storage objects (`storageCleanup.ts`), writes `public.account_deletions`, THEN `auth.admin.deleteUser`. Nothing is deleted client-side first. A later webhook resolving that user id (`billing/termRow.ts readTermRow`) is acknowledged (200, no write) when an `account_deletions` row exists, and is an operator-visible 500 (`UserRowMissingError`) when none does — a genuine orphan.
@@ -557,7 +560,7 @@ flowchart LR
 **Copy**
 - [ ] "Pricing" — eyebrow — `Pricing.tsx:30`
 - [ ] "Free to build." + "Pay only to take it further." — h1 — `Pricing.tsx:33-35`
-- [ ] "Build and print free. Pay only for editable PowerPoint exports." — lede — `Pricing.tsx` (fix 25: no LaTeX)
+- [ ] "Build and print free. Pay to save a PDF with Glow up, our one-click design by topic, or an editable PowerPoint file." — lede — `i18n/pricing.ts`, rendered by `Pricing.tsx` (Glow up, 2026-12-24)
 
 **Graphics** — none.
 
@@ -566,15 +569,16 @@ flowchart LR
 **Elements**
 - [ ] `Back to your posters` — button — `BillingResult.tsx:86-92` — `navigate('/dashboard')` (success)
 - [ ] `View plans` — router link — `BillingResult.tsx:94-99` — `/pricing` (success)
-- [ ] `Back to editing` — button — `BillingResult.tsx:114-120` — `window.history.back()` (cancel)
+- [ ] `Go back` — button — `BillingResult.tsx`, `Cancelled` — `window.history.back()` (cancel)
 - [ ] `See plans` — router link — `BillingResult.tsx:121-126` — `/pricing` (cancel)
 
 **Copy**
-- [ ] "You're all set" — success h1 — `BillingResult.tsx:73`
-- [ ] "Your term is active. Editable PowerPoint exports are unlocked — no watermark." — status para — `BillingResult.tsx` (fix 25: no LaTeX)
-- [ ] "Your export pack is ready — {credits} export{s} to use whenever. Credits never expire." — status para — `BillingResult.tsx:80`
-- [ ] "Payment received — finalizing your account. This takes just a moment." — status para (≤6s grace) — `BillingResult.tsx:82`
-- [ ] "Payment received. Your access will appear shortly — head back in and it'll be ready." — status para — `BillingResult.tsx:83`
+- [ ] "Checkout complete" — success h1 — `i18n/billing.ts`
+- [ ] "Your term is active. Editable PowerPoint exports and PDFs with Glow up are unlocked, with no visible Postr marks." — status para — `i18n/billing.ts` (Glow up, 2026-12-24)
+- [ ] "You have {n} export credit{s} to use whenever. One credit unlocks Glow up on a poster for good, or saves one PowerPoint file. Credits never expire." — status para — `i18n/billing.ts` (Glow up, 2026-12-24)
+- [ ] "Back to your poster" — the main button on both pages when the checkout began on a poster, in place of "Back to your posters" (success) and "Go back" (cancel): both result pages carry its id (`?poster=`, `createCheckout(sku, lang, posterId)`) (Glow up, 2026-12-24)
+- [ ] "Checking your account for the purchase." — status para (≤6s grace) — `i18n/billing.ts`
+- [ ] "Your purchase hasn’t reached your account yet. It appears once Stripe confirms the payment. Check your profile page to see it." — status para — `i18n/billing.ts`
 - [ ] "Checkout cancelled" — cancel h1 — `BillingResult.tsx:109`
 - [ ] "No charge was made. Your poster is exactly as you left it — you can keep editing for free, or pick up checkout again anytime." — cancel para — `BillingResult.tsx:110-113`
 
@@ -598,19 +602,19 @@ flowchart LR
 - [ ] "Free" / "$0" / "always" — tier 1 name/price/cadence (constant `TIERS :66-69`)
 - [ ] "Everything you need to build and print a poster." — tier 1 tagline — `:70`
 - [ ] "Making a poster and printing or presenting it." — tier 1 forWho — `:73`
-- [ ] "Unlimited editing, every tool" / "PDF export — print-ready" / "Paper to poster" / "Unlimited editing and every design tool" / "A small “made with postr.sh” mark on the PDF" — tier 1 features — `:74-80`
+- [ ] "Unlimited editing with every design tool, and Glow up free to try." / "Plain print-ready PDF, saved from your browser." — tier 1 features; "The plain PDF carries small “made with postr.sh” marks." — tier 1 condition — `i18n/pricing.ts` (Glow up, 2026-12-24)
 - [ ] "Term" / "CA$18.99" / "every 4 months" / "+ applicable taxes" — tier 2 name, price, cadence and tax note (`PricingTier.taxNote`, rendered right under the price; fix 25: Stripe prices are before tax) — `PRICING_TIERS`
 - [ ] "The full workflow, all term. About CA$4.75 a month, cancel anytime." — tier 2 tagline — `:87`
 - [ ] "Presenting through the term, or making several posters." — tier 2 forWho — `:91`
-- [ ] "PowerPoint exports with no watermark." / "No export limit while your term is active." — tier 2 features — `PRICING_TIERS` (fix 25: no LaTeX)
-- [ ] "Export pack" / "CA$9.99" / "one-time · 3 exports" / "+ applicable taxes" — tier 3 name, price, cadence and tax note — `PRICING_TIERS`
+- [ ] "PDFs with Glow up for every poster, with no visible Postr marks." / "Editable PowerPoint files in the plain design, with no visible Postr marks." — tier 2 features; "For unlimited Glow up PDFs and PowerPoint files while your term runs." — tier 2 forWho — `i18n/pricing.ts` (Glow up, 2026-12-24)
+- [ ] "Export pack" / "CA$9.99" / "one-time · 3 credits" / "+ applicable taxes" — tier 3 name, price, cadence and tax note — `i18n/pricing.ts` (Glow up, 2026-12-24)
 - [ ] "Just need a couple of clean exports? Pay only for those — credits never expire." — tier 3 tagline — `:108`
 - [ ] "A one-off export, without committing to a term." — tier 3 forWho — `:111`
-- [ ] "Three PowerPoint exports." / "Purchased exports have no watermark." — tier 3 features — `PRICING_TIERS` (fix 25: no LaTeX)
+- [ ] "1 credit unlocks Glow up on one poster for good." / "Or 1 credit saves one PowerPoint file, in the plain design." — tier 3 features; "For a few posters with no visible Postr marks and no subscription." — tier 3 forWho — `i18n/pricing.ts` (Glow up, 2026-12-24)
 - [ ] "Recommended" — featured badge — `PricingSection.tsx:177`
-- [ ] "Full refund within 14 days of a charge if you haven’t taken a paid export." — term card refund line, right under the CTA (`PricingTier.refund`, `data/refundCopy.ts REFUND_LINE.term`) — `PricingSection.tsx:107` / rendered `:229` (2026-09-11)
-- [ ] "Full refund until your first export. No refund after, even in part." — pack card refund line — `PricingSection.tsx:122` / rendered `:229` (2026-09-11)
-- [ ] "A term is refundable in full within 14 days of a charge, a pack until its first export; taking a paid export ends either refund. Full details in the refund terms." — section fine print under the grid ("refund terms" links `/terms#refunds`) — `PricingSection.tsx:156-160` (2026-09-11)
+- [ ] "Full refund within 14 days of a charge, before any Glow up or PowerPoint export." — term card refund line, right under the CTA (`PricingTier.refund`, `data/refundCopy.ts REFUND_LINE.term`) — `PricingSection.tsx:107` / rendered `:229` (2026-09-11)
+- [ ] "Full refund until you use an export credit. No refund after, even in part." — pack card refund line — `PricingSection.tsx:122` / rendered `:229` (2026-09-11)
+- [ ] "A term is refundable in full within 14 days of a charge if you haven’t taken a paid export: a PDF saved with Glow up or a PowerPoint file. A pack is refundable in full until you use an export credit. Full details in the refund terms." — section fine print under the grid ("refund terms" links `/terms#refunds`) — `PricingSection.tsx:156-160` (2026-09-11)
 - [ ] "Coming soon" — badge — `PricingSection.tsx:182` (**dead**: no tier currently sets `comingSoon`; clock-icon variant at `:223-227` equally unreachable)
 - [ ] "**Which should I pick?** Just printing a poster? Free covers it. Need one or two clean exports? Grab the pack. Exporting through the term, or making several? The term pays for itself after two." — helper line — `PricingSection.tsx:149-153`
 - [ ] "Coming soon" — waitlist eyebrow — `PricingSection.tsx:285`
@@ -623,7 +627,7 @@ flowchart LR
 
 #### `hooks/usePlan.ts` — billing entitlement reader (term / credits / canExport / isGuest / subscriptionStatus)
 
-No UI itself. Consumers: `poster/sidebar/EditableExportButtons.tsx` (export-button unlock + paywall), `pages/Profile.tsx`, `pages/BillingResult.tsx`, `pages/Auth.tsx` (the `?plan=term` resume waits for it and skips checkout for a term holder). Drives watermark removal + paywall routing (guests → account creation, not Stripe — `:36-40`). Exposes `refresh()` (re-reads the row, resolves the fresh `PlanSnapshot`) and `applyCredits(n)` (H-8) since 2026-09-11.
+No UI itself. Consumers: `poster/sidebar/EditableExportButtons.tsx` (export-button unlock + paywall), `pages/Profile.tsx`, `pages/BillingResult.tsx`, `pages/Auth.tsx` (the `?plan=term` resume waits for it and skips checkout for a term holder), and since Glow up `glowup/save/usePaidAccess.ts` and `glowup/panel/usePlanLine.ts`. `canExport` is about PowerPoint: anybody with an unspent credit has it. What pays for a PDF with Glow up is `hasActiveTerm`, or this poster's own unlock (`data/glowUp.ts isGlowUpUnlocked`). Drives watermark removal + paywall routing (guests → account creation, not Stripe — `:36-40`). Exposes `refresh()` (re-reads the row, resolves the fresh `PlanSnapshot`) and `applyCredits(n)` (H-8) since 2026-09-11.
 **Elements** — none. **Copy** — none. **Graphics** — none.
 
 #### `data/billing.ts` — billing API wrappers — no UI, logic only
@@ -632,14 +636,15 @@ No UI itself. Consumers: `poster/sidebar/EditableExportButtons.tsx` (export-butt
 - [ ] "checkout session returned no url" — thrown error — `billing.ts:21`
 - [ ] "https://link.com" — `LINK_MANAGE_URL`, subscription-management fallback navigated to by callers — `billing.ts:67`
 
-Calls (`postJson`, §6.14 `lib/apiClient.ts`): `/billing/create-checkout` (:17), `/billing/consume-credit` (:33), `/billing/mark-export` (:46), `/billing/refund` (:59), `/billing/portal` — see §9. Typed errors (2026-09-11): `AlreadySubscribedError` (409 `already_subscribed` from create-checkout) and `NoExportCreditError` (409 `no_credit` from consume-credit); `requestRefund` returns `{ amountCents, subscriptionCancelled }`.
+Calls (`postJson`, §6.14 `lib/apiClient.ts`): `/billing/create-checkout` (:17; its third argument, the poster the person comes back to, is Glow up's), `/billing/consume-credit` (:33), `/billing/mark-export` (:46; a term holder's PDF with Glow up calls it too), `/billing/refund` (:59), `/billing/portal` — see §9. `data/glowUp.ts` calls `/billing/glow-up/unlock` and reads `glow_up_unlocks` (§6.18). Typed errors (2026-09-11): `AlreadySubscribedError` (409 `already_subscribed` from create-checkout) and `NoExportCreditError` (409 `no_credit` from consume-credit); `requestRefund` returns `{ amountCents, subscriptionCancelled }`.
 
 #### `data/refundCopy.ts` — pre-purchase refund lines — no UI, constants only (2026-09-11)
 
-**Copy** (rendered by `PricingSection`, `EditableExportButtons`, `Auth` — see the §6.3 "Refund rule in front of the buyer" bullet)
-- [ ] "Full refund within 14 days of a charge if you haven’t taken a paid export." — `REFUND_LINE.term`
-- [ ] "Full refund until your first export. No refund after, even in part." — `REFUND_LINE.pack`
-- [ ] "Term: full refund within 14 days of a charge if you haven’t taken a paid export. Pack: full refund until your first export, none after — even in part." — `REFUND_LINE_BOTH`
+**Copy** (rendered by `PricingSection`, `EditableExportButtons`, `Auth`, the Glow up save window — see the §6.3 "Refund rule in front of the buyer" bullet)
+- [ ] "Full refund within 14 days of a charge, before any Glow up or PowerPoint export." — `REFUND_LINE.term`
+- [ ] "Full refund until you use an export credit. No refund after, even in part." — `REFUND_LINE.pack`
+- [ ] "Term: full refund within 14 days of a charge, before any Glow up or PowerPoint export. Pack: full refund until you use an export credit, none after, even in part." — `REFUND_LINE_BOTH`
+- [ ] "I want access right away and understand I lose my 14-day refund right once I take a paid export or use a credit." — `ACCESS_NOW_LINE`, the box to tick before the buy buttons in the editor
 - [ ] `/terms#refunds` — `REFUND_TERMS_PATH`
 
 #### `data/checkoutIntent.ts` — checkout-plan stash across auth detour — no UI, logic only
@@ -675,7 +680,7 @@ flowchart LR
 
 #### `pages/Privacy.tsx` — /privacy (EN) · `pages/PrivacyFr.tsx` — /privacy/fr (FR)
 
-`LAST_UPDATED` `Privacy.tsx:32` ('October 6, 2026') · `PrivacyFr.tsx:21` ('6 octobre 2026'). The FR page's label is « Juridique » (`PrivacyFr.tsx:34`). An intro paragraph (`:54-64`; Law 25 + PIPEDA first; sections 15–16 for EU/UK and US), then 18 sections (EN line · FR line):
+`LAST_UPDATED` `Privacy.tsx:32` ('December 24, 2026') · `PrivacyFr.tsx:21` ('24 décembre 2026'). The FR page's label is « Juridique » (`PrivacyFr.tsx:34`). An intro paragraph (`:54-64`; Law 25 + PIPEDA first; sections 15–16 for EU/UK and US), then 18 sections (EN line · FR line):
 - [ ] §1 Who is responsible — Resila, incorporated in Quebec; callout with the Privacy Officer role + mailto — `:66` · `:58`
 - [ ] §2 What we collect, and how — table When / What / How, and is it needed? (10 rows: every visit, page counting, guest account, sign-up, profile details (browser only), posters, the four language-model features, buying a plan, feedback (console log only if ticked), technical records) + sensitive-data paragraph — `:88` · `:80`
 - [ ] §3 Why we use it — table Purpose / Information used (FR « Finalité »; 9 rows) + no sale, no ads, no training — `:155` · `:149`
@@ -744,8 +749,8 @@ flowchart LR
 
 **Copy**
 - [ ] "Postr" — wordmark next to logo — `Auth.tsx:370`
-- [ ] "Term · CA$18.99 every 4 months + applicable taxes" or "Export pack · CA$9.99 + applicable taxes" — paid-intent banner label — `Auth.tsx` (fix 25: the price says tax is extra); the already-subscribed notice reads "You already have an active term — PowerPoint export is unlocked."
-- [ ] "Full refund within 14 days of a charge if you haven’t taken a paid export." / "Full refund until your first export. No refund after, even in part." — plan-specific refund line under the banner label (`refundLineFor(checkoutPlan)`, `data/refundCopy.ts`) — `Auth.tsx:451` (2026-09-11)
+- [ ] "Term · CA$18.99 every 4 months + applicable taxes" or "Export pack · CA$9.99 + applicable taxes" — paid-intent banner label — `Auth.tsx` (fix 25: the price says tax is extra); the already-subscribed notice reads "You already have an active term — PowerPoint export is unlocked, and so are PDFs with Glow up."
+- [ ] "Full refund within 14 days of a charge, before any Glow up or PowerPoint export." / "Full refund until you use an export credit. No refund after, even in part." — plan-specific refund line under the banner label (`refundLineFor(checkoutPlan)`, `data/refundCopy.ts`) — `Auth.tsx:451` (2026-09-11)
 - [ ] "Continuing to secure checkout…" / "Create your account below to continue to secure checkout." — banner body — `Auth.tsx:382-384`
 - [ ] "Jump straight into the editor as a guest. Your work saves in this browser. Link an account anytime to sync across devices." — guest pitch — `Auth.tsx:396-399`
 - [ ] "Sign in" / "Create your account" / "Or create an account" — card h2 variants — `Auth.tsx:406-410`
@@ -906,8 +911,8 @@ flowchart LR
 - [ ] "Preferences" section — `:402`; "🎨 Saved style presets" — `:405`; "{n} preset{s} saved locally." — `:407`; "Create new presets from the Style tab inside the editor — use the "Save as style preset" row to name your font + palette + typography combo." — `:409-411`; "Onboarding tour" + "Click-through tutorial of the editor interface" — `:436-439`; "Product-research emails" + "Let us occasionally email you to invite you to a short interview or survey about Postr. Turn it on or off anytime. It never affects your access." — `:463-468`; "Product-update emails" + "Occasional emails about new Postr features and updates. Turn it on or off anytime; unsubscribe links are in every email too." — `:493-498`; "Checklist templates" + "Custom templates you saved from the Scratch Pad. Built-in templates cannot be deleted." — `:524-527`; "{t.name} (built-in)" + "{n} items" — `:537-540`; empty "No custom templates yet. Use "Save as..." in the editor's Scratch Pad to create one." — `:558-560` · **Hidden while `ADJUSTMENTS_ENABLED` is off (record 29).**
 - [ ] "Gallery submissions" section — `:572` (rendered when flag on OR entries exist); flag-on body "Posters you have published to the public gallery. You can retract any entry at any time — it disappears from the public listing immediately." — `:574-581`; flag-off body "Posters you published while the gallery was open. The gallery is currently offline, but you can still retract any entry at any time — the entry row and stored image are deleted." — `:583-587`; empty states "You haven't published anything yet. Use the Publish button on a poster card, the Publish button in the editor, or the upload button above." (`:601-603`) / "You haven't published anything to the gallery." (`:613`); row meta "Published {date} · {conference} · {year}" — `:828-830`; badge "Retracted by moderator" — `:811`; "Moderator note: {reason}" — `:834`
 - [ ] "Feedback" section + body "Found a bug? Have an idea? Send it in — everything lands in the developer's queue and shapes what ships next." — `:633-637`; "Your submissions" — `:652-654`; kind badges "Bug"/"Feature"/"Other" — `:873`; status labels FEEDBACK_STATUS_LABEL `:851-857`: "Received", "Triaged", "In progress", "Shipped", "Declined"
-- [ ] "Subscription" section — `:668`; "Loading your plan…" — `:1105`; term-active body "Your term is active — PowerPoint export is unlocked, no watermark." (fix 25) + past-due "There's a payment issue on your latest renewal — update your card to keep your term." — `:1111-1119`; "The term renews every 4 months. Manage it — update your card, see receipts, or cancel — through Stripe, which handles billing for Postr." — `:1121-1124`; "Refundable in full within 14 days of your charge if you haven't taken a paid export." — `:1143-1146`; refund outcomes "Refunded CA${amount}. It may take a few days to appear." (:1088), "The 14-day refund window has passed. You can cancel anytime to stop renewals." (:1093), "This term isn't refundable once you've taken a paid export." / pack: "This pack isn't refundable once you've taken a paid export — not even in part." (`already_used`, per kind — `profile/SubscriptionPanel.tsx`), "No refundable pack purchase found." (:1096) — each of these refusals, and any other 409 from `/billing/refund` ("This purchase can’t be refunded here."), followed by "This answer was given automatically. To have a person review it, email support@resila.ai." (`AUTOMATED_DECISION_NOTE`, Law 25 s. 12.1, Privacy §7; 2026-10-06), "We couldn't process that refund. Please try again or contact support." (:1098)
-- [ ] Free-state body "You're on the free plan — unlimited editing and print-ready PDF export, with a small "made with postr.sh" mark." — `:1158-1161`; "Export credits" + "{n}" — `:1167-1170`; "{n} PowerPoint export{s} left — credits never expire." / "From an export pack, CA$9.99 + applicable taxes. Credits never expire once purchased." (fix 25) — `:1173-1175`; "A pack is refundable in full (CA$9.99) only if you haven't taken a paid export. Refunding removes its 3 credits from your account." — `profile/SubscriptionPanel.tsx`; "Unlock clean PowerPoint export with the term, or a one-time export pack whose credits never expire." (fix 25) — `:1195-1198`
+- [ ] "Subscription" section — `:668`; "Loading your plan…" — `:1105`; term-active body "Your term is active — PowerPoint export and PDFs with Glow up are unlocked, with no visible Postr marks." + past-due "There's a payment issue on your latest renewal — update your card to keep your term." — `:1111-1119`; "The term renews every 4 months. Manage it — update your card, see receipts, or cancel — through Stripe, which handles billing for Postr." — `:1121-1124`; "Refundable in full within 14 days of your charge if you haven't taken a paid export." — `:1143-1146`; refund outcomes "Refunded CA${amount}. It may take a few days to appear." (:1088), "The 14-day refund window has passed. You can cancel anytime to stop renewals." (:1093), "This term isn't refundable once you've taken a paid export." / pack: "This pack isn't refundable once you've taken a paid export — not even in part." (`already_used`, per kind — `profile/SubscriptionPanel.tsx`), "No refundable pack purchase found." (:1096) — each of these refusals, and any other 409 from `/billing/refund` ("This purchase can’t be refunded here."), followed by "This answer was given automatically. To have a person review it, email support@resila.ai." (`AUTOMATED_DECISION_NOTE`, Law 25 s. 12.1, Privacy §7; 2026-10-06), "We couldn't process that refund. Please try again or contact support." (:1098)
+- [ ] Free-state body "You’re on the free plan: unlimited editing, Glow up to try, and a plain print-ready PDF with small “made with postr.sh” marks." — `:1158-1161`; "Export credits" + "{n}" — `:1167-1170`; "{n} export credit{s} left. One unlocks Glow up on a poster for good, or saves one PowerPoint file. Credits never expire." / "From an export pack, CA$9.99 + applicable taxes. Credits never expire once purchased." (fix 25) — `:1173-1175`; "A pack is refundable in full (CA$9.99) only if you haven't taken a paid export. Refunding removes its 3 credits from your account." — `profile/SubscriptionPanel.tsx`; "Unlock clean PowerPoint export with the term, or a one-time export pack whose credits never expire." (fix 25) — `:1195-1198`
 - [ ] "Your data" section + body "Download everything Postr has stored for your account as a single JSON file — your posters (with full contents), gallery submissions, feedback you've sent, and your profile. Useful for backups, or to comply with GDPR Art. 15 / 20 right-of-access requests." — `:673-681`
 - [ ] "Danger Zone" — `:702`; "Delete all posters" + "Permanently delete all {n} poster(s). This cannot be undone." — `:705-706`; "Delete account" + "Permanently delete your account and all associated data. You will be signed out and a new guest account will be created." — `:713-714`
 - [ ] ConfirmModal strings `confirmModalTitle/Message/Label` — `:747-771`: "Retract from gallery" / "Remove "{title}" from the public gallery? The entry row and stored image will be deleted. Third parties may still have cached copies." / "Retract" · "Delete account" / "This will permanently delete your account, all posters, and all preferences. You will be signed out. This action cannot be undone." / "Delete my account" · "Delete all posters" / "Permanently delete all {n} poster(s)? This cannot be undone." / "Delete all"
@@ -1063,6 +1068,8 @@ flowchart LR
 
 #### `poster/blocks.tsx` — Block renderers (Logo/Image/Table/Authors/Refs/Caption) + BlockFrame selection chrome + block context menu
 
+A look (Glow up, §6.18) draws under every block and hands the blocks their colors as a prop (`BlockColors`, `glowup/blockColors.ts`); fonts, sizes and places are the document's own. The credit at the end of the references carries `data-postr-ack-reference`, by which a paid PDF leaves it out.
+
 **Elements**
 - [ ] `+ Logo` (empty-logo click target) — div button — `blocks.tsx:228-253` — opens `LogoPicker` modal
 - [ ] `LogoPicker` (filled state) — modal — `blocks.tsx:216-220` — pick → `onUpdate({ imageSrc })`
@@ -1127,7 +1134,7 @@ flowchart LR
 - [ ] "†Corresponding author" — footnote marker line — `blocks.tsx:1441`
 - [ ] "Add references in Refs tab →" — empty state — `blocks.tsx:1464` — editor only (`data-postr-editor-ui`, record 31); the PowerPoint file writes nothing for an empty references block
 - [ ] "References" — refs-block heading — `blocks.tsx:1485`
-- [ ] `Poster made with postr.sh https://postr.sh` — injected last reference entry (rawText from `@/export/attribution.ts:276`; bold via `ACK_REFERENCE_ID` check at `blocks.tsx:1496`)
+- [ ] `Poster made with postr.sh https://postr.sh` — injected last reference entry; a PDF saved with Glow up leaves it out (`data-postr-ack-reference`, `export/stripPostrMarks.ts`) (rawText from `@/export/attribution.ts:276`; bold via `ACK_REFERENCE_ID` check at `blocks.tsx:1496`)
 - [ ] `Figure {N}.` / `Table {N}.` — auto caption prefix — `blocks.tsx:1627` — reading order, down each column (record 28; it was top edge then left edge, across the columns); charts share the figures' sequence in the editor and the exports; Export › Preview poster shows them too (it showed no caption before record 28)
 - [ ] `{b.type}` (e.g. "image", "table") — block-type pill on selection chrome — `blocks.tsx:2507` — only on a block 120 px wide or more on screen (plan item 19); its width, read on each render (`selectionRoom.ts`), counts in the handle row's (review F3)
 - [ ] `{rotation}°` — rotation readout in pill — `blocks.tsx:2510`
@@ -1299,7 +1306,7 @@ flowchart LR
 
 **Elements**
 - [ ] `Back to Editor` — button (preview mode) — `PosterPreviewOverlay.tsx:196` — calls `onExit`
-- [ ] `Print / Save PDF` — button (preview mode) — `PosterPreviewOverlay.tsx` — calls `onPrint` = the one print function `printPoster` (record 30), which leaves Preview itself and measures the shown sheet before copying it (it used to copy the hidden sheet, whose title measured 0 tall: the title ran into the authors, OF-07). Preview's own drawing gets the title's shift measured before it opened
+- [ ] `Print / Save PDF` — button (preview mode) — `PosterPreviewOverlay.tsx` — a poster with a look nobody has paid for gets the save window first (§6.18); else calls `onPrint` = the one print function `printPoster` (record 30), which leaves Preview itself and measures the shown sheet before copying it (it used to copy the hidden sheet, whose title measured 0 tall: the title ran into the authors, OF-07). Preview's own drawing gets the title's shift measured before it opened
 - [ ] Preview overlay — render site — `PosterEditor.tsx:3216` — `{previewMode && <PosterPreviewOverlay …/>}`, rendered from the editor's SINGLE return. Preview **hides** the editor tree (`display:none` + `inert`) and never unmounts it — `printPoster` clones `#poster-canvas` live, and four subscriptions hold its nodes. Rewritten 2026-09-13; see `PosterPreviewOverlay.tsx`'s header and `docs/stress-test/TRIAGE.md`.
 - [ ] `Duplicated` ConfirmModal — modal — `PosterEditor.tsx:2304-2316` — confirm navigates to `/p/{newId}`
 - [ ] `Dismiss` — button on duplicate-error toast — `PosterEditor.tsx:2425-2437` — clears error
@@ -1325,7 +1332,8 @@ flowchart LR
 - [ ] `⌘Z` / `Ctrl+Z` (undo) and `⌘⇧Z` / `Ctrl+Shift+Z` / `⌘Y` / `Ctrl+Y` (redo) — keyboard, one history (fix 12) — `useEditorHistory.ts:84-95` (keydown, capture, on window; installed in preview too), routed by `editorHistory.ts:103` `routeHistoryKey`: from anywhere that edits the poster (canvas text blocks, table cells, the Content box, number fields, sliders, selects, caption, note, authors, buttons, the page) the key is cancelled and the store's history runs (`runEditorHistory`, `PosterEditor.tsx:706`: toast "Undo"/"Redo" only when a step was applied; after a text step its block is selected and its editor takes the caret with the restored text selected, `useEditableHistory.ts:130`, except after a button pressed from the keyboard, which changes neither the focus nor the selection, fix 12 review R3-F1); in a text field inside `[data-own-undo]` (the Figure tab, the poster name, the version name, the paste boxes, References' manual entry, the preset name, the guidelines panel) or in a dialog, the browser's own undo for that field; with a dialog or the preview open and the focus elsewhere, cancelled and nothing else. The letter is matched without case, and by `code` only when the layout types a letter that is not Latin there (Cyrillic, Greek; not Dvorak's ";"); Alt (AltGr) is not the shortcut (`editorHistory.ts:56`). The browser's own `beforeinput` historyUndo/historyRedo is cancelled wherever it would change the poster and routed to the store when it comes from the Edit menu with the focus in the poster (`useEditorHistory.ts:97-106`, `editorHistory.ts:132`); an `input` of those types (the browser applied its undo with no `beforeinput` first) is never stored: the text editors refuse it and put themselves back (`useEditableHistory.ts:154`), and for a sidebar field the document's `input` listener notes it (`useEditorHistory.ts:108`), the store stores nothing in that task, and React puts the controlled field back (fix 12 review R1-F3)
 - [ ] `⌘V` / `Ctrl+V` with nothing in edit mode (record 34) — clipboard — a document `paste` listener, `poster/useCanvasPaste.ts`, off while read-only, previewing, reviewing, while a dialog is open (`modalDialogOpen`, which since record 36's review round calls `editorHistory.ts` `dialogOpen`: an `aria-modal` dialog or the shared modal markup, R36-4; the feedback dialog is marked `aria-modal` since record 34's review round, R34-7) or while a table shows cells selected by dragging (`cellRangeShown`, the table's `data-postr-cell-range`; R34-3: Chromium made a stray block beside the table); a paste whose target or focused element is a field, a menu or editable text (`isEditing`) is the field's — table B by `readCanvasPaste` (`poster/canvasPaste.ts`): an HTML `<table>` (and no text around it) → a new table block (`tableFromRows`: record 32's `htmlTableGrid` poured into an empty APA table, Insert's 155 × 140 units); an image file and no text ("text" is what a paste into a text block would insert, `pastedWords`: an HTML `<img>` alone or a style sheet is not text, nor an `<img>` with the image's address as plain text beside it, which pasted nothing before the review round, R34-2) → a new image block once its file is stored (`imageFile.ts`: Insert › Image's box with the image's shape) or, when the one selected block is an EMPTY image block, that block filled; any other text, tabs included → a new text block holding `sanitizeTyped(pastedHtml(…))`, record 32's cleaned paste; anything else (an `<img>` alone, a PDF, spaces) → nothing. Placed by `centredIn` (the part of the sheet the canvas shows, through the zoom), snapped to the ½ in grid and kept on the sheet; put in by `commitPastedBlocks` (`PosterEditor.tsx`: the poster as it is by then, one `setBlocks`, one undo step, selected; nothing when another poster was opened while the image was stored). Order 1 (Postr's own copied blocks, record 35): HTML carrying a `data-postr-blocks` payload (`blockClipboard.ts` `readClip`) goes to `useBlockClipboard.ts` `pasteBlocks`, whatever else the clipboard holds; one that fails validation pastes nothing (toast "These blocks can't be pasted."). MEASURED in Chromium, Firefox and WebKit by `scripts/canvas-paste-check.mjs` (record 34 §8; record 35 §8)
 - [ ] files dropped on the canvas (record 34) — drag and drop — the workspace's `onDragOver` (cancelled when the drag carries files, so the browser fires `drop` and does not open the file in the tab) and `onDrop` (`useCanvasPaste.ts`): files that are not images, or over 10 MB, named in the upload's message (`imageFileProblem`); one image dropped on an image block goes into it (`putFileIntoImageBlock`); otherwise one new image block per image, the first centred on the drop point in sheet units through the zoom, each next 1 in down and right (`dropPositions`), snapped and kept on the sheet, all in one undo step. A drag with no files (text, a block) is left to the browser; a file dropped outside the workspace (the sidebar, the top bar) is the browser's. MEASURED by `canvas-paste-check.mjs` DR, DM, DI, DX, TEN (record 34 §8)
-- [ ] `Save PDF` — button at the right end of the editor's top bar (`EditorTopBar.tsx`, `data-postr-topbar-print`; owner decision D2, record 30) — title "Save PDF (⌘P)" ("Ctrl+P" off a Mac) — calls `printPoster`, the same as the Export tab's "⎙ Save PDF"; 30 px tall, centred in the 44 px bar, 12 px from its right end; not drawn for read-only viewers (no bar)
+- [ ] `Save PDF` — button at the right end of the editor's top bar (`EditorTopBar.tsx`, `data-postr-topbar-print`; owner decision D2, record 30) — title "Save PDF (⌘P)" ("Ctrl+P" off a Mac) — calls `printPoster`, the same as the Export tab's "⎙ Save PDF"; 30 px tall, centred in the 44 px bar, 12 px from its right end; not drawn for read-only viewers (no bar). On a poster with a look nobody has paid for it opens "Save this poster" (§6.18)
+- [ ] `Glow up` — button in the editor's top bar, 8 px after the text size (`glowup/GlowUpButton.tsx`, `data-postr-glow-up`; `GLOW_UP_ENABLED`; §6.18) — title "Glow up: a finished look for your poster" — dresses a plain poster and opens the panel in the Style tab; on a dressed one it opens and closes the panel. Its label goes at 519 px of window width and below, the whole button at 439 px and below (`index.css`)
 - [ ] `Decrease text size` / `Increase text size` (`A−` / `A+`) and the label "Body {n} pt" — the group `[data-postr-text-size]` in the editor's top bar, 8 px after the History group (86 px from the left, 138 px with the sidebar hidden, MEASURED by `text-size-check.mjs` FIT; `TextSizeControl.tsx`, `EditorTopBar.tsx`; record 33, the MVP design doc §3.7) — the label is the body's size in whole pt (no "Custom" state; `aria-live="polite"`); a press moves the body to the next of 28 · 32 · 36 · 40 · 44 · 48 pt above or below its own and multiplies title, heading and authors by the same ratio, unrounded (`poster/textSize.ts` `stepTextSize`), as one undo step; titles "Increase text size (body to {n} pt)" / "Decrease text size (body to {n} pt)", at a bound "Largest text size: the body is 48 pt or more" / "Smallest text size: the body is 28 pt or less" with the button greyed and `aria-disabled` (still focusable; a press does nothing); a body that is not a size (the Style tab's Body field cleared stores 0; null, a string or a negative number stored) reads "Body – pt", A+ "Increase text size (body to 28 pt)" sets the body to 28 pt and leaves the other levels, A− greyed "No body size: A+ sets the body to 28 pt" (`textSize.ts` rows 7 and 8, `bodyTarget`; review round 1); a mouse press keeps the caret in the text (mousedown cancelled); a press from the keyboard keeps the focus on the button, and the delete / nudge / duplicate keys and the table's Delete / Backspace do not act from the group (`onHistoryButtons`); ⌘⇧> and ⌘⇧< are left unbound (out of scope); not drawn for read-only viewers (no bar). In page order after Redo, before Save PDF
 - [ ] `⌘P` (Mac) / `Ctrl+P` (elsewhere) — keyboard, in the editor and in Preview — `poster/usePrintShortcut.ts` (keydown, capture, on window) — calls `printPoster` (the current one: after a size change it prints the new size); the browser's own print (of the editor page) is prevented; no Shift, no Alt (⇧⌘P, ⌥⌘P are the browser's); Ctrl+P on a Mac is left to the system's text keys; with a dialog open (other than Preview) prints nothing, still prevented; a dialog already answered and fading out does not hold it; a held key prints once; inside an input method's composition prints nothing, the browser's own print still prevented (review round 2, R2-F3: its default was left to run there); listens before any handler on the page, so a key handler that stops the key cannot hand it back to the browser's print; under Firefox's popup blocker its window opens (MEASURED, `print-path-check.mjs` blocker; Playwright's Chromium and WebKit open even a window no user asked for, so Chrome and Safari are UNVERIFIED) (record 30). Installed for read-only viewers too (the hook runs whatever `readOnly` is, while the top bar is not drawn for them): no viewer reaches the editor today (the share link goes to /, fix 23); whether a viewer's ⌘P opens Postr's print window or the browser's own print is the owner's call when sharing returns (record 30 §10)
 - [ ] `Undo` / `Redo` — buttons in the editor's top bar (`EditorTopBar.tsx`: a 44 px row across the whole editor, above the sidebar and the workspace, mounted `PosterEditor.tsx:2412-2415`, the root a column since; the group `HistoryButtons.tsx`, left 12 px, 64 px when the sidebar is hidden, clear of its Show button, which is centred in the bar), disabled with nothing to undo/redo, not drawn, nor the bar, for read-only viewers (the phone share view is read-only); outside the scrolling workspace, so nothing on the sheet is drawn under them at any zoom or scroll (fix 12 merge review F2, owner decision 5: over the workspace's top gutter they had covered a top-left block's move button at the fit, 8 of 624 selections in three engines; `undo-history-check.mjs` B4 0 since; the bar costs 44 px of the workspace's height, e.g. a 48 × 48 in poster's fit at 1280 × 800 1.392 → 1.308); titles "Undo (⌘Z)" and "Redo (⌘⇧Z)" (Ctrl+Z / Ctrl+Y off a Mac). A mouse or touch press puts the caret back in the text the step changed (decision 4); a press from the keyboard or by assistive technology (a click with `detail` 0) leaves the focus on the button and selects nothing, neither text nor a block, so pressing again undoes again instead of typing into the poster (`runHistory`'s `keepFocus`, `editorHistory.ts:162`; fix 12 review R2-F2; the block not selected since review R3-F1). Other keys pressed on the buttons are theirs: the delete / nudge / duplicate keys and the table's Delete / Backspace do not act from the group `[data-postr-history-buttons]` (`onHistoryButtons`, `editorHistory.ts:43`; fix 12 review R3-F1: an arrow had moved the selected block and Backspace removed it, the redo lost). First in the page's Tab order since they moved to the bar: Shift+Tab from the workspace or the text reaches them, Tab from the page's start; on a poster with a table forward Tab from the workspace stops in the table's last cell (`blocks.tsx` `onCellKeyDown`, older than fix 12, PLAN's Later list)
@@ -1376,7 +1384,7 @@ flowchart LR
 - [ ] new-block default contents (`PosterEditor.tsx:1706`): "Section Title" (heading), "Enter your text here." (text)
 - [ ] `Table {N}` — poster-table chip label for chart chooser (Figure tab, sidebar) — `PosterEditor.tsx:1393`
 - [ ] posterIssues strings (defined here, rendered in sidebar Issues tab; `PosterEditor.tsx:1411-1524`): `{blockType} out of bounds` (category); "Past the bottom margin" / `The columns run {X} in² past the bottom margin, 1 in from the bottom edge. Shorten some text or make a figure smaller.` (warning, from 0.05 in²; per column, the widest block reaching past the margin times how far the lowest reaches, as drawn: `pastMarginArea`, `autoLayout.ts`; right after Auto-Arrange it is the plan's O; record 28); "Empty figure" / "Image block has no file attached — it will export as a dashed placeholder."; "Default title" / "Poster title is still the default placeholder."; "Empty block" / "Empty block: type in it or delete it." (info, an empty heading or text block); "Template text" / "This block still has the template's text." (info: the block holds a template prompt or Insert's old "Enter your text here." / "Section Title", so older posters are covered); "Sample numbers" / "This table still has the sample numbers." (warning: every cell still the old sample) — all three from `startingTextIssues` (`poster/startingText.ts`, record 29; the old "Placeholder text" row went); "Long title" / `Poster title is {N} characters — may wrap to 3+ lines at typical poster sizes.`; "Missing authors" / "No authors have been added yet. Use the Authors tab to add them."; "Missing institutions" / "Authors are listed but no institution affiliations are set."; "Empty references" / "References block is on the canvas but the Refs tab is empty."; "Reference missing title" / `Reference "{author} {year}" has no title.`; "Reference missing authors" / `Reference "{title}" has no authors listed.`
-- [ ] "Postr is free — this credit stays on the poster." — locked-block refusal toast (constant `@/export/blockLock.ts:33`) — shown via `PosterEditor.tsx:1562,2097`
+- [ ] `LOCKED_BLOCK_REFUSAL` — locked-block refusal toast (constant in `@/export/blockLock.ts`) — shown via `PosterEditor.tsx:1562,2097`
 - [ ] `Postr` — publish flow fallback handled at `PosterEditor.tsx:1217` (see above); `Poster` — print-document title fallback — `PosterEditor.tsx:2162`
 
 **Graphics**
@@ -1519,7 +1527,7 @@ flowchart LR
 
 #### Adjunct constants whose strings render inside this slice
 
-- [ ] `@/export/blockLock.ts:33` — "Postr is free — this credit stays on the poster." (locked-delete refusal toast; render `PosterEditor.tsx:1563,2098`)
+- [ ] `@/export/blockLock.ts` `LOCKED_BLOCK_REFUSAL` (locked-delete refusal toast; render `PosterEditor.tsx:1563,2098`)
 - [ ] `@/export/attribution.ts:42,52,276` — "Poster made with postr.sh" + "https://postr.sh" (last References entry on canvas; render `blocks.tsx:1471-1491`)
 - [ ] `@/export/ackBlock.ts` — locked logo-type ack mark (`__postr_ack_mark__`, `ackMarkDataUri` image) injected onto canvas; undeletable, movable — renders as a normal LogoBlock
 
@@ -1706,6 +1714,8 @@ Mounted from: imported `sidebar/FigureTab.tsx:25`, rendered `FigureTab.tsx:182-1
 
 #### `poster/Sidebar.tsx` — editor control panel, 10 tabs plus comments behind SHARING_ENABLED: tab rail + per-tab panels (layout/style/authors/insert/edit/refs/figure/issues/versions/export; comments only with the flag on)
 
+While the Glow up panel is open it takes the place of the Style tab's content (`glowup/GlowUpSection.tsx`, §6.18).
+
 **Elements**
 
 *Chrome (always visible)*
@@ -1745,7 +1755,7 @@ Mounted from: imported `sidebar/FigureTab.tsx:25`, rendered `FigureTab.tsx:182-1
 *Export tab (`ExportTab`, :1146-1247)*
 - [ ] `👁 Preview poster` — button — `Sidebar.tsx:1192-1194` — calls `onPreview`; the preview (`PosterPreviewOverlay.tsx`) draws the blocks outside `#poster-canvas`, so it shows no grey prompts, as the poster prints (record 29 review round 1); the editor's hints in empty authors, image and references blocks show there and print (older, PLAN's Later list)
 - [ ] `⎙ Save PDF` — button (accent style) — `Sidebar.tsx` `ExportTab` — calls `onPrint` = `printPoster` (record 30: the same function as the top bar's Save PDF, Preview's Print and ⌘P)
-- [ ] "Your browser’s print window opens. Choose Save as PDF." — the one line under it (record 30; the print window holds the dialog's steps) — `Sidebar.tsx` `ExportTab`
+- [ ] "When your browser’s print window opens, choose Save as PDF." — the one line under it (record 30; the print window holds the dialog's steps) — `Sidebar.tsx` `ExportTab`
 - [ ] `EditableExportButtons` — panel render site — `Sidebar.tsx:1205` — see `sidebar/EditableExportButtons.tsx`
 - [ ] `PostrExportButton` — render site — `Sidebar.tsx:1169` — see `sidebar/PostrExportButton.tsx` · **Hidden while `IMPORT_ENABLED` is off (record 29).**
 - [ ] `🏪 Email to Staples kiosk` — button (red outline) — `Sidebar.tsx:1172-1181` — calls `onPrintAtStaples` · **Hidden while `EDITOR_EXTRAS_ENABLED` is off (record 29).**
@@ -2053,14 +2063,14 @@ Mounted from: imported `Sidebar.tsx:64`, rendered `Sidebar.tsx:796-802` under `t
 
 **Copy**
 - [ ] "Keep editing in PowerPoint" — paywall heading (fix 25)
-- [ ] "Your PDF export is free. Unlock clean PowerPoint export with the term at CA$18.99 + applicable taxes (renews every 4 months, cancel anytime), or a 3-export pack at CA$9.99 + applicable taxes (its credits never expire)." — paywall body (fix 25: no LaTeX; each price says tax is extra, `components/__tests__/pricesTax.test.tsx`)
-- [ ] "I want access right away and understand I lose my 14-day refund right once I take a paid export. Refund terms." — checkbox label — `EditableExportButtons.tsx:271-277`
-- [ ] "Term: full refund within 14 days of a charge if you haven’t taken a paid export. Pack: full refund until your first export, none after — even in part." — refund rule directly above the buy buttons (`REFUND_LINE_BOTH`, `data/refundCopy.ts`) — `EditableExportButtons.tsx:353` (2026-09-11)
+- [ ] "Your plain PDF is free. Unlock PowerPoint and Glow up PDFs with the term at CA$18.99 + applicable taxes (renews every 4 months, cancel anytime), or a 3-credit pack at CA$9.99 + applicable taxes (its credits never expire). One credit saves one PowerPoint file, or unlocks Glow up on a poster for good." — paywall body (Glow up, 2026-12-24; each price says tax is extra, `components/__tests__/pricesTax.test.tsx`)
+- [ ] "I want access right away and understand I lose my 14-day refund right once I take a paid export or use a credit. Refund terms." — checkbox label (`ACCESS_NOW_LINE`, `data/refundCopy.ts`; the Glow up save window shows the same box, §6.18)
+- [ ] "Term: full refund within 14 days of a charge, before any Glow up or PowerPoint export. Pack: full refund until you use an export credit, none after, even in part." — refund rule directly above the buy buttons (`REFUND_LINE_BOTH`, `data/refundCopy.ts`) — `EditableExportButtons.tsx:353` (2026-09-11)
 - [ ] "You're working as a guest — you'll create a free account (or sign in with Google) first, so your purchase and posters stay yours across devices." — guest note — `EditableExportButtons.tsx:319-323`
-- [ ] "{n} export{s} left in your pack — each PowerPoint export uses one. Credits never expire." — credits hint (fix 25)
+- [ ] "{n} export credit{s} left in your pack — each PowerPoint export uses one. Credits never expire." — credits hint (Glow up, 2026-12-24)
 - [ ] "This poster is {w}×{h} in — too large for PowerPoint even at half size (its limit is {PPTX_MAX_DIMENSION_IN} in per side). Save a PDF instead." — over-2×-ceiling error (fix 25: no LaTeX, and no size-limit claim for the PDF)
 - [ ] "Your poster is {w}×{h} in. PowerPoint's limit is {n} in per side, so this file will be exactly half size ({w/2}×{h/2} in) — print at 200%. The note is also written inside the file." — over-ceiling warning; its "For a full-size editable export, use LaTeX below." is behind `LATEX_EXPORT_ENABLED` (fix 25)
-- [ ] "One editable slide. Text, images and tables become PowerPoint text boxes, pictures and tables. Charts made in Postr become pictures." — pptx hint — `EditableExportButtons.tsx` (record 31: it ended "Charts made in Postr are not included."; the listing here had an older text)
+- [ ] "One editable slide. Text, images and tables become PowerPoint text boxes, pictures and tables. Charts made in Postr become pictures. The file has the plain design." — pptx hint — `EditableExportButtons.tsx` (record 31: it ended "Charts made in Postr are not included."; the listing here had an older text)
 - [ ] "A poster.tex for XeLaTeX or LuaLaTeX, with your images and, when the poster has references, a references.bib. Each block keeps its position. Charts made in Postr are not included. Full size at any poster dimension." — latex hint — not rendered while `LATEX_EXPORT_ENABLED` is false
 - [ ] "{note/warning strings from the pptx/latex writers}" — dynamic notes list items — `EditableExportButtons.tsx:410-424`
 - [ ] "Something went wrong. Try again, or use Send Feedback so we can look into it." — export error (role=alert) — `EditableExportButtons.tsx:426-429`
@@ -2790,7 +2800,7 @@ No UI — logic only. Constructs `Block` with `imageSrc: ackMarkDataUri()`, `loc
 #### `export/blockLock.ts` — locked-block delete guard shared by all six editor delete paths
 
 **Copy**
-- [ ] `Postr is free — this credit stays on the poster.` — toast copy (`LOCKED_BLOCK_REFUSAL`) returned to callers for surfacing in the editor toast — `blockLock.ts:33`
+- [ ] `LOCKED_BLOCK_REFUSAL` — toast copy returned to callers for surfacing in the editor toast — `blockLock.ts:33`
 
 #### `export/latex/bib.ts` — references.bib generator for the LaTeX bundle
 
@@ -2944,7 +2954,7 @@ No UI. Moved unchanged from `writer.ts`: `Ctx`, `rect`, `pt`, `hex`, rich-text r
 
 #### `export/stripEditorChrome.ts` — no UI, logic only
 
-Takes the editor's own marks out of a copy of `#poster-canvas` before it leaves the editor: resize handles (`[data-postr-resize-handle]`), the selection's controls (`[data-postr-selection-ui]`), the in-sheet grid and comment overlays (`[data-postr-overlay]`; the workspace rulers are outside `#poster-canvas`, so no copy holds them, fix 04), a block's own editing controls inside its content (`[data-postr-editor-ui]`: the table's strips, grips, hover "+" bars and active-cell bands; record 30's review round 2, R2-F1; since record 31 also the editor's hints and prompts inside blocks — an empty figure's and logo's buttons, "Add authors in sidebar →", "Add references in Refs tab →", a chart's loading and failure overlay — so an empty block prints no prompt; its numbering, a heading's "1." or a figure's "Figure N.", still prints: record 31's R2-F3), and a selected or out-of-bounds frame's 1.5 px border, set back to the unselected 1 px transparent one. Used by `PosterEditor` `printPoster` ("⎙ Save PDF", Preview's Print) and by `data/thumbnails.ts`. Fix 13c review round 1 (Q-R5, Q-R7): the print path stripped only the overlays, so a selected block (a block just inserted is) printed its handles, and a chart in a selected frame printed 0.94 % smaller than drawn.
+Takes the editor's own marks out of a copy of `#poster-canvas` before it leaves the editor: (a PDF with Glow up goes through `glowup/save/copySheet.ts` first, §6.18) resize handles (`[data-postr-resize-handle]`), the selection's controls (`[data-postr-selection-ui]`), the in-sheet grid and comment overlays (`[data-postr-overlay]`; the workspace rulers are outside `#poster-canvas`, so no copy holds them, fix 04), a block's own editing controls inside its content (`[data-postr-editor-ui]`: the table's strips, grips, hover "+" bars and active-cell bands; record 30's review round 2, R2-F1; since record 31 also the editor's hints and prompts inside blocks — an empty figure's and logo's buttons, "Add authors in sidebar →", "Add references in Refs tab →", a chart's loading and failure overlay — so an empty block prints no prompt; its numbering, a heading's "1." or a figure's "Figure N.", still prints: record 31's R2-F3), and a selected or out-of-bounds frame's 1.5 px border, set back to the unselected 1 px transparent one. Used by `PosterEditor` `printPoster` ("⎙ Save PDF", Preview's Print) and by `data/thumbnails.ts`. Fix 13c review round 1 (Q-R5, Q-R7): the print path stripped only the overlays, so a selected block (a block just inserted is) printed its handles, and a chart in a selected frame printed 0.94 % smaller than drawn.
 
 #### `export/printDocument.ts` — print-window HTML shell (editor print/PDF flow)
 
@@ -2959,7 +2969,7 @@ Since record 30: `@page` at the poster's size, no margin (unchanged); `print-col
 - [ ] `{title}` — toolbar title (`.print-toolbar-title`) — `printDocument.ts:208`
 - [ ] `{w} × {h} in` — toolbar size line — `printDocument.ts:209`
 - [ ] "In your browser’s print window:" then a numbered list: "Destination or printer: **Save as PDF** (in Firefox, Save to PDF; in Safari, the PDF menu at the bottom › Save as PDF).", "Margins, if it shows them: **None**.", "Paper size, if it shows one: **{w} × {h} in**.", "**Save**."; then "Your browser’s print window opens by itself once the poster’s fonts have loaded. Closed it? Press Print / Save as PDF above." — the steps under the toolbar (`printDialogSteps`, record 30; the only list of them: the Export tab says one line). Chromium's dialog offers no paper size once `@page` is set and its default margins give none (MEASURED); Firefox's dialog calls its PDF printer "Save to PDF" (its own strings, MEASURED by `print-dialog-check.mjs` LABEL); Firefox's and Safari's dialogs themselves UNVERIFIED, hence "if it shows". Before: "Before printing: … Paper size to {w} × {h} in, Margins = None, and enable Background graphics." 
-- [ ] `made with postr.sh` — colophon line pinned bottom-RIGHT of the sheet, in the margin band (from attribution.ts `acknowledgementPrintHtml`, inside a `postr-attribution-page` layer the sheet's size; in print that layer is laid out at the page's own scale, 96 px per inch, and scaled back, so the mark prints at `colophonGeometry()`'s size: record 30's review round 2, R2-F2) — `printDocument.ts` (`#poster-print-root`)
+- [ ] `made with postr.sh` — colophon line pinned bottom-RIGHT of the sheet, in the margin band, on every plain PDF; a PDF saved with Glow up has none (§6.18) (from attribution.ts `acknowledgementPrintHtml`, inside a `postr-attribution-page` layer the sheet's size; in print that layer is laid out at the page's own scale, 96 px per inch, and scaled back, so the mark prints at `colophonGeometry()`'s size: record 30's review round 2, R2-F2) — `printDocument.ts` (`#poster-print-root`)
 
 **Graphics**
 - [ ] `🖨` — emoji in print button label — `printDocument.ts:212`
@@ -2984,19 +2994,19 @@ No UI — logic only. Paragraph boundaries: `<br>`, a newline, `<li>`, and since
 
 **Copy** (paywall panel, shown when `!plan.loading && !canExport`)
 - [ ] `Keep editing in PowerPoint` — paywall heading (fix 25) — `EditableExportButtons.tsx`
-- [ ] `Your PDF export is free. Unlock clean PowerPoint export with the term at CA$18.99 + applicable taxes (renews every 4 months, cancel anytime), or a 3-export pack at CA$9.99 + applicable taxes (its credits never expire).` — paywall body (fix 25: no LaTeX; a tax note beside each price) — `EditableExportButtons.tsx`
-- [ ] `I want access right away and understand I lose my 14-day refund right once I take a paid export.` — checkbox label (followed by Refund terms link + `.`) — `EditableExportButtons.tsx:271-276`
-- [ ] `Term: full refund within 14 days of a charge if you haven’t taken a paid export. Pack: full refund until your first export, none after — even in part.` — refund rule directly above the buy buttons (`REFUND_LINE_BOTH`) — `EditableExportButtons.tsx:353` (2026-09-11)
+- [ ] `Your plain PDF is free. Unlock PowerPoint and Glow up PDFs with the term at CA$18.99 + applicable taxes (renews every 4 months, cancel anytime), or a 3-credit pack at CA$9.99 + applicable taxes (its credits never expire). One credit saves one PowerPoint file, or unlocks Glow up on a poster for good.` — paywall body (a tax note beside each price) — `EditableExportButtons.tsx`
+- [ ] `I want access right away and understand I lose my 14-day refund right once I take a paid export or use a credit.` — checkbox label, `ACCESS_NOW_LINE` (followed by Refund terms link + `.`) — `EditableExportButtons.tsx:271-276`
+- [ ] `Term: full refund within 14 days of a charge, before any Glow up or PowerPoint export. Pack: full refund until you use an export credit, none after, even in part.` — refund rule directly above the buy buttons (`REFUND_LINE_BOTH`) — `EditableExportButtons.tsx:353` (2026-09-11)
 - [ ] `You're working as a guest — you'll create a free account (or sign in with Google) first, so your purchase and posters stay yours across devices.` — guest note (plan.isGuest only) — `EditableExportButtons.tsx:320-322`
 
 **Copy** (export area)
-- [ ] `{plan.credits} export{s} left in your pack — each PowerPoint export uses one. Credits never expire.` — credit-holder reassurance (usesCredit only; fix 25) — `EditableExportButtons.tsx`
+- [ ] `{plan.credits} export credit{s} left in your pack — each PowerPoint export uses one. Credits never expire.` — credit-holder reassurance (usesCredit only) — `EditableExportButtons.tsx`
 - [ ] `✓ Saved` — transient done label on both buttons (2.5 s) — `EditableExportButtons.tsx:347,396`
 - [ ] `Building slides…` — BusyIndicator label during PPTX export — `EditableExportButtons.tsx:352`
 - [ ] `Writing LaTeX…` — BusyIndicator label during LaTeX export — only with `LATEX_EXPORT_ENABLED` (off since fix 25)
 - [ ] `This poster is {w}×{h} in — too large for PowerPoint even at half size (its limit is 56 in per side). Save a PDF instead.` — red hint, beyond-half (>112 in; fix 25) — `EditableExportButtons.tsx`
 - [ ] `Your poster is {w}×{h} in. PowerPoint's limit is 56 in per side, so this file will be exactly half size ({w/2}×{h/2} in) — print at 200%. The note is also written inside the file.` — yellow hint, over the ceiling; its ` For a full-size editable export, use LaTeX below.` only with `LATEX_EXPORT_ENABLED` (fix 25) — `EditableExportButtons.tsx`
-- [ ] `One editable slide. Text, images and tables become PowerPoint text boxes, pictures and tables. Charts made in Postr become pictures.` — PPTX hint (hidden when beyond-half) — `EditableExportButtons.tsx` (record 31)
+- [ ] `One editable slide. Text, images and tables become PowerPoint text boxes, pictures and tables. Charts made in Postr become pictures. The file has the plain design.` — PPTX hint (hidden when beyond-half) — `EditableExportButtons.tsx` (record 31)
 - [ ] `A poster.tex for XeLaTeX or LuaLaTeX, with your images and, when the poster has references, a references.bib. …` — LaTeX hint — only with `LATEX_EXPORT_ENABLED` (off since fix 25)
 - [ ] `Something went wrong. Try again, or use Send Feedback so we can look into it.` — `role="alert"` failure line — `EditableExportButtons.tsx:427-429`
 - [ ] `PowerPoint file saved` / `LaTeX source saved` — sr-only `role="status"` aria-live announcement — `EditableExportButtons.tsx:432-434`
@@ -3011,9 +3021,9 @@ No UI — logic only. Paragraph boundaries: `<br>`, a newline, `<li>`, and since
 #### Flag notes for refactoring (export slice)
 
 - [ ] `ATTRIBUTION_TEXT` + 7 back-compat aliases (`attributionPrintHtml`, …) are deprecated-compat surface — `attribution.ts:49,345-351`.
-- [ ] `paidPlan` seam in `AttributionOptions` was written pre-billing; EditableExportButtons now passes `{ paidPlan: canExport }`, so paid users' exports drop the ack mark. Comment in attribution.ts ("no paid tier today") is stale relative to the paywall in EditableExportButtons (§10).
+- [ ] `paidPlan` seam in `AttributionOptions` was written pre-billing; EditableExportButtons passes `{ paidPlan: canExport }`, so paid users' PowerPoint files drop the ack mark, and `PosterEditor` passes `{ paidPlan: true }` for a PDF saved with Glow up (§6.18). Everything else passes nothing and carries it.
 - [ ] `figureCheck.ts` pass-message is dead UI by design (filtered at PaperToPoster.tsx:268).
-- [ ] No feature flags in this slice; nothing commented-out.
+- [ ] No feature flags in this slice but Glow up's own (§6.18); nothing commented-out.
 
 ---
 
@@ -4069,7 +4079,7 @@ flowchart LR
 
 #### `components/AutosaveStatusPill.tsx` — non-interactive save-state pill (top-right overlay)
 
-**Elements** — none (`pointerEvents: 'none'`; informational `role="status"` only)
+**Elements** — none (`pointerEvents: 'none'`; informational `role="status"` only). `PosterEditor.tsx` places it, in a row at the top right with `Glow up preview` (§6.18)
 
 **Copy**
 - [ ] "Saving…" — status label — `AutosaveStatusPill.tsx:44`
@@ -4780,6 +4790,7 @@ flowchart LR
 
 - [ ] Step rules (fix 12, `stores/historySteps.ts`, `textEdit` `:361`): a text field (a block's content, one table cell, the caption, the note, one string of a keyed sidebar edit such as an author's name) is grouped BY WORD: a non-space character typed where the character before the caret is a space (or at the start) starts a new step; consecutive single-character deletions are one step; a paste, a drop, a cut, a deleted selection, Enter, a format change are steps of their own, even of one character; a character typed over a selection starts one. A composition (an input method, a dead key, a phone keyboard composing a word) is typed as one unit: every update and its commit join one step, a new one when it starts after a space, at the start of the field, after a Han, Hiragana or Katakana character, or over a selection, otherwise continuing the word being typed (`inputHint.ts` `noteCompositionStart` `:111`, `compositionEditNow` `:121`, noted by `useEditorHistory.ts`'s `compositionstart` listener; fix 12 review R2-F1: each update had been a step, "にほんご" 10 ⌘Z). What the browser said in that task decides first (`stores/inputHint.ts`, noted by `useEditorHistory.ts`'s document listeners: `beforeinput`, `paste`, and `cut`, since record 39's correction 1, for the cut the text editor takes and deletes itself with no `beforeinput`), the text diff second. A keyed sidebar string is text only when the browser reported typing, deleting or a paste (`textEditOfDocPatch` `:342`): a colour input fires no `beforeinput`, so a colour drag, even one hex digit at a time, is not typing (fix 12 review R1-F1). No pause splits a word. Other keyed edits (number fields, sliders, colours) keep the 600 ms / 5 s windows. A held drag is ONE step from pointerdown to pointerup, whatever it edits and however long it is held still: `beginDragStep` / `endDragStep` (`:193`, `:198`) give every push meanwhile one key with no time window (`pushUndo` `:237`), and `breakUndoCoalescing` (`:175`) does not end it (Firefox moves the focus to a slider after its first value); called through `poster/dragStep.ts` `holdDragStep` (a primary press only; ended at the window's pointerup, pointercancel or blur, or when the browser's own context menu opens, not a menu the page shows itself) by the crop edges, a table column's width grip and the two Edit-block sliders (fix 12, the merge review's F1: a crop drag had been one step per move). Move, resize and rotate drags reach the same result their own way (`useBlockDrag`: silent updates, one commit on release); a group's drag is item 6. Nothing is stored in a task where the browser's own undo or redo changed a field (`withUndo` `:287`). `updateBlock` adds no step for a patch that changes nothing; `undo()` / `redo()` return whether a step was applied.
 
+- [ ] A poster's look (Glow up, §6.18) is `doc.look`, changed with `patchDoc` like every other setting: one undo step a click, one for a whole color drag (`beginDragStep` / `endDragStep`). What is measured and drawn on the sheet lives in `glowup/glowUpStore.ts`, outside the document.
 - [ ] State fields: `posterId: string | null` (`:47`), `posterOwnerId: string | null` (`:49`, fix 23), `posterTitle: string` (`:50`), `doc: PosterDoc | null` (`:51`), `canUndo: boolean` (`:54`), `canRedo: boolean` (`:55`). Module-level (non-reactive): `undoStack`/`redoStack` (`:101-102`), `lockedBaseline` (`:120`).
 - [ ] `posterOwnerId` (fix 23) — the poster's owner as the editor checked it when it opened the poster; initial `null` (`:299`); set by `setPoster` from `options.ownerId`, kept when the same poster is loaded again without one (Import over the open poster, `ImportPosterModal.tsx:296`), else cleared (`:375`); a version restore does not go through `setPoster` since fix 12 (`restoreVersion`), so it leaves the owner as it is. Readers: `poster/PosterEditor.tsx:650` (the `userId` image blocks upload under), `components/ImportPosterModal.tsx:174-175` (Import over the open poster puts its images in the owner's folder).
 - [ ] `setPoster(posterId, doc, title?, options?)` — loads a poster; resets undo history + locked baseline; opt-in ack seeding (`seedAcknowledgement`) for editing entries only (impl `:305`). Options (`SetPosterOptions`, `:22-44`): `seedAcknowledgement`, `sizeFallback`, and `ownerId` (`:43`, fix 23: the owner whose storage folder receives the poster's images). Callers: `pages/Editor.tsx:296` (editing; passes `ownerId: row.user_id`), `pages/Share.tsx:72` (read-only view; unrouted since fix 23), `components/ImportPosterModal.tsx:296` (post-import). A version restore no longer loads through it (fix 12): `restoreVersion(doc, { sizeFallback })` (`:413`) puts the version in place as one undoable step, keeping the history, the display name and the locked credit mark (as undo does, `restoreFromHistory`); caller `poster/PosterEditor.tsx:1209`
@@ -4912,13 +4923,14 @@ Imported by 28 files (all `data/*`, auth components, import modules, pages, `hoo
 - [ ] "Missing Supabase env vars: VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY must be set in apps/web/.env" — module-load throw — `supabase.ts:15-17`
 **Graphics** — none.
 
-#### `config/features.ts` — product feature switches (seven flags, all off)
+#### `config/features.ts` — product feature switches (`RULERS_ENABLED` and `GLOW_UP_ENABLED` on, the others off)
 
 No UI — logic only. 8 non-test files import it (grep, 2026-09-30).
 - `GALLERY_PUBLIC_ENABLED = false` (`features.ts:21`) — **the public gallery is OFF**; flag hides all publish/browse entry points. Importers: `pages/Profile.tsx`, `pages/Home.tsx`, `profile/HistoryRows.tsx`, `poster/PosterEditor.tsx`, `poster/Sidebar.tsx`, `components/OnboardingTour.tsx`. `components/PosterCard.tsx` no longer imports it; only its comment at `PosterCard.tsx:281` names the file (this list was stale before fix 23). Reactivation checklist (routes.tsx redirects, vercel.json noindex, sitemap, deleted api/shell files, PosterCard "Publish" action deleted-not-gated) documented in the header comment `features.ts:4-19`.
 - `SHARING_ENABLED = false` (`features.ts:53`, added 2026-09-30, fix 23) — **share links and comments are OFF**. Importers: `routes.tsx` (`/s/:slug` redirects to `/`, `:294`), `poster/Sidebar.tsx` (no comments tab `:643`; panel not rendered `:806`), `poster/FloatingFormatToolbar.tsx` (no "Comment on selection", `:377`), `poster/PosterEditor.tsx` (ignores `postr:comment-text` and `postr:comment-area`, `:782`, `:814`). The header comment `features.ts:23-52` lists what is switched off and summarises the database hardening needed before it returns; the full list is `docs/fixes/23-new-poster-owner-only.md` §10 ("Before sharing is turned back on").
 - `RULERS_ENABLED = true` (`features.ts:76`; false from 2026-09-30, true again since 2026-10-16) — **the workspace rulers** (hidden by the owner on 2026-09-30 when they were off the sheet by up to 30 in, PLAN.md item 4; shown again with fix 04, `docs/fixes/04-rulers-match-sheet.md`). Importers: `poster/PosterEditor.tsx` (the rulers drawn when on, `showRulerEffective` `:809`), `poster/Sidebar.tsx` (the "Show ruler" toggle, `:1134`). Off, `poster/__tests__/rulersHidden.test.tsx` checks what it hides.
 - `IMPORT_ENABLED = false`, `ADJUSTMENTS_ENABLED = false`, `EDITOR_EXTRAS_ENABLED = false` (added 2026-10-07, record 29; owner decisions D3, D4) — **the minimal editor**: import and the `.postr` backup; the per-element adjustments; the guidelines panel, the Staples help and the editor's Duplicate. Importers: `poster/Sidebar.tsx`, `poster/blocks.tsx`, `poster/PosterEditor.tsx`, `poster/FloatingFormatToolbar.tsx`, `poster/ReadabilityPanel.tsx`, `components/NewPosterButton.tsx`, `components/OnboardingTour.tsx`, `components/PosterClosedPage.tsx`, `pages/Home.tsx`, `pages/Profile.tsx`, `i18n/about.ts`. Each header comment lists what is off, what stays, the value each hidden control stays at and what turning it back on needs. `poster/__tests__/mvpHidden.test.tsx` (off) and `mvpShown.test.tsx` (on), `src/__tests__/mvpHiddenPages.test.tsx` and the copy inventory's record-29 rules lock it.
+- `GLOW_UP_ENABLED = true` (added 2026-12-24) — **Glow up** (§6.18): the button, the look on the sheet, the panel, the save window. Off, a poster that wears a look is shown and printed plain and keeps the look in its document (`glowup/__tests__/glowUpHidden.test.tsx`). The prices, help and legal pages name Glow up in their own texts, so switching it off for good means changing those too.
 - `LATEX_EXPORT_ENABLED = false` (added 2026-10-06, fix 25) — **the LaTeX export is hidden** (owner: "unnecessary for now"). Importer: `poster/sidebar/EditableExportButtons.tsx` (no LaTeX button or hint, the half-size note's LaTeX sentence, the "LaTeX source saved" status and `handleLatex`'s writer import are all behind it). Every other LaTeX claim was taken out of the copy; `src/__tests__/copyInventory.test.ts` fails if one comes back while it is off. Before it returns: `docs/stress-test/PLAN.md`, "LaTeX export: before it is switched back on".
 **Elements** — none. **Copy** — none. **Graphics** — none.
 
@@ -4950,7 +4962,7 @@ No UI directly; all values below are user-visible (tab titles, search snippets, 
 - [ ] "/" — title "Academic Poster Maker for Researchers | Postr", description, h1 "Academic posters, without the hassle.", 4 crawler copy lines — `routes.json:8-19`
 - [ ] "/about" — title "How Postr Works: Features for Academic Posters", description, h1 "About Postr", 4 copy lines — `:20-31` (note: h1 "About Postr" does NOT match the live About h1 "Everything you need to ship a great poster." — parity drift, §10)
 - [ ] "/why-posters" — title "Why Poster Sessions Matter: Skills That Outlast Them", description, h1 "Why poster sessions matter", 5 copy lines — `:32-44` (h1 matches eyebrow, not live h1)
-- [ ] "/pricing" — title "Postr Pricing: Free PDF Export, Paid PowerPoint Export", description "Editing and PDF export are free. PowerPoint exports need the 4-month term, CA$18.99 + applicable taxes, or a pack of 3, CA$9.99 + applicable taxes.", h1 "Free to build. Pay only to take it further.", 5 copy lines (fix 25: no LaTeX; a tax note beside each price; "Prices are shown in Canadian dollars, before applicable taxes") — `routes.json`
+- [ ] "/pricing" — title: see `routes.json`, description: see `routes.json` (it names Glow up since 2026-12-24), h1 "Free to build. Pay only to take it further.", 5 copy lines (fix 25: no LaTeX; a tax note beside each price; "Prices are shown in Canadian dollars, before applicable taxes") — `routes.json`
 - [ ] ~~"/chart-chooser" — title "Chart Chooser: Which Chart Fits Your Data? | Postr", description, h1 "Which chart fits your data?", 4 copy lines — `:57-68`~~ — **record DELETED 2026-09-10** (deactivated)
 - [ ] "/tools/figure-readability" — title "Figure Font Size Checker for Posters — R & Python | Postr", description "Paste ggplot2 or matplotlib code. Get the printed point size of every label at your poster size, and the exact base_size to fix it. Free, no signup.", h1 "Will your figure labels be readable at poster size?", 4 copy lines (copy[0] = the page lede verbatim) — added 2026-09-11 (§6.10)
 - [ ] "/privacy" — title "Privacy Policy | Postr", description, h1 "Privacy Policy", 1 copy line — `:69-77`
@@ -4992,6 +5004,90 @@ No UI — logic only. `globalPrivacyControlOn()` is true only when `navigator.gl
 
 ---
 
+### 6.18 Glow up (one-click looks; added 2026-12-24)
+
+One click dresses a poster: a banner, scenery and a drawing for the poster's topic, heading lines and icons, a bottom border and matching colors. Everything a person made stays in its place: the look is one SVG layer under the blocks, and a few colors change. Every look is free to try; a PDF with the look takes the term or one pack credit for that poster. Feature document: `docs/features/2026-12-24-glow-up.md`. Switch: `GLOW_UP_ENABLED` (`config/features.ts`); off, the button, the look and the save window are gone and a saved look stays in the document. English only, as the rest of the editor.
+
+```mermaid
+flowchart LR
+  BTN["Glow up button (top bar)"] -->|"plain poster: wears the first look, one undo step"| DOC["PosterDoc.look (posterStore)"]
+  BTN -->|opens| PANEL["GlowUpPanel in the Style tab: Look / Pieces"]
+  PANEL -->|"wear / recolor"| DOC
+  OVER["LookEditing on the sheet: click, drag, resize, remove a piece"] -->|"wear"| DOC
+  DOC --> DRESS["dress(sheet): measure the blocks → draw → glowUpStore"]
+  DRESS --> LAYER["LookLayer: the SVG under the blocks (editor, Preview, print)"]
+  DRESS --> COLORS["blockColors: title, names, headings, references, charts"]
+  TITLE["poster title"] -->|"topicFromTitle, after 700 ms of rest"| DRESS
+  SAVE["Save PDF (sidebar, top bar, Preview, ⌘P)"] --> ASK{"wears a look?"}
+  ASK -->|no| PRINT["print window, with Postr's marks"]
+  ASK -->|"term, or this poster is unlocked"| PAID["print window, with the look and without Postr's marks"]
+  ASK -->|"neither"| WIN["SaveWindow: With Glow up / Plain"]
+  WIN -->|"Use 1 credit and save"| UNLOCK["POST /billing/glow-up/unlock → unlock_glow_up()"]
+  UNLOCK --> PAID
+  WIN -->|"Get the term / Get the pack"| CHECKOUT["createCheckout(sku, lang, posterId) → Stripe → back to this poster"]
+  WIN -->|"Save the plain PDF"| PRINT
+```
+
+#### `glowup/GlowUpButton.tsx` — the button in the editor's top bar, after the text size
+
+**Elements**
+- [ ] `Glow up` — button (`data-postr-glow-up`, `aria-expanded`, title "Glow up: a finished look for your poster") — dresses a plain poster with `firstLook()` and opens the panel; on a dressed poster it opens and closes the panel. Pointing at it loads the drawings. A picture alone from 440 to 519 px, hidden at 439 px and below (`index.css`)
+**Graphics**
+- [ ] A small poster with a banner — inline SVG `Mark`
+
+#### `glowup/GlowUpSection.tsx`, `glowup/panel/*` — the panel, in the place of the Style tab while it is open
+
+**Elements**
+- [ ] `Close Glow up` (✕) and `Reset my changes` (only while something was changed) — `panel/GlowUpPanel.tsx`
+- [ ] `Look` / `Pieces` — two tabs (`data-postr-glow-tab`)
+- [ ] TOPIC — button with the topic and "from your title" / "your choice"; opens the menu of 17 topics (arrows, Home, End, Escape) — `panel/TopicMenu.tsx`
+- [ ] LOOK — tiles `Original`, `Day`, `Night`, `Close-up`, `Quiet`, then the person's own, each a small picture of this poster; `Save as mine` — `panel/LookTiles.tsx`, `panel/LookPicture.tsx`
+- [ ] `Name of this look` — text field (`data-own-undo`) and `Delete`, for a saved look that is on — `panel/SavedLookFields.tsx`
+- [ ] COLORS — the topic's set and Postr's palettes; `Main`, `Dark`, `Charts` with seven swatches each and `Any color` — `panel/ColorsSection.tsx`, `Swatches.tsx`, `AnyColor.tsx`
+- [ ] Pieces — a row per piece with its name, its color dot (`Change color`) and a switch: Banner (Title line in Close-up), Scenery, Drawing, Heading lines, Heading icons, Bottom border, Chart colors; the open row shows swatches, for the drawing `Left`/`Right` (a side where the words leave no room is off: "No room on this side") and `S`/`M`/`L`, and the topics to take the piece from — `panel/PiecesTab.tsx`, `PieceChoices.tsx`
+- [ ] `Undo` in the message after a delete — `panel/PanelMessage.tsx`
+**Copy**
+- [ ] "Click a piece on the poster to change it." / "Your poster is plain now. Switch on a single piece, or pick a look." / "needs the banner"
+- [ ] "Try everything free. Saving with Glow up takes the term (CA$18.99 every 4 months + applicable taxes) or 1 of the 3 credits in a pack (CA$9.99 + applicable taxes)." / "Try everything free. Saving with Glow up uses your 1 credit." / "Included in your term." / "This poster is unlocked. {n} credits left." — `panel/usePlanLine.ts`
+- [ ] "Saved as {name}. The drawing follows each poster’s topic." / "Saved as {name}, with the pieces you picked." / "You have 24 saved looks. Delete one to save another." / "{name} deleted. The poster keeps its colors." / "This look could not be saved in this browser." / "This look could not be deleted in this browser."
+- [ ] "Loading Glow up…" / "Glow up did not load. Check your connection." + `Try again` — `GlowUpSection.tsx`
+
+#### `glowup/LookEditingSlot.tsx`, `glowup/editing/*` — the pieces on the sheet, while the panel is open
+
+**Elements**
+- [ ] Every piece takes a click (its name shows beside a resting pointer); words, figures, tables and logos keep their own clicks (`editing/wordHoles.ts`)
+- [ ] A picked piece has a frame, its name and `Remove this piece` (title "Remove (Delete key)"); Delete and Backspace take it off, Escape lets it go — `editing/PickedPiece.tsx`, `usePickedPiece.ts`
+- [ ] The drawing can be dragged to the other side and resized at `Drag to change the size`; one drag is one undo step — `editing/useDrawingDrag.ts`
+
+#### `glowup/save/*` — what Save PDF does with a dressed poster
+
+**Elements**
+- [ ] `Save this poster` — dialog with a picture of each way to save; Escape, ✕ and a click beside it close it — `save/SaveWindow.tsx`, `SaveWindowFrame.tsx`
+- [ ] `Save with Glow up` (term, or unlocked) · `Use 1 credit and save` ("{n} credits left after this") · `Get the term` / `Get the pack`, both off until the box is ticked, and both read the plan once more: a purchase that has arrived in the meantime is shown, and no second one starts — `save/GlowUpSide.tsx`, `CreditOffer.tsx`, `BuyOffer.tsx`, `useCheckout.ts`
+- [ ] The box (`ACCESS_NOW_LINE`), unticked at every opening, and `Refund terms` → `/terms#refunds`
+- [ ] `Save the plain PDF` ("Free") — `save/PlainSide.tsx`
+- [ ] A guest gets the account window first (`SecureWorkModal`, reason `glowup`) — `save/AccountFirst.tsx`
+- [ ] `Try again`, `Send Feedback` after a failure — `save/ErrorNote.tsx`
+- [ ] `Glow up preview` — label beside the save status while a save with the look would cost something (`glowup/PreviewLabel.tsx`; switched by `usePreviewLabel` in `save/SaveStep.tsx`); the red banner about blocks outside the sheet takes its place
+**Copy**
+- [ ] "CA$18.99 + applicable taxes. Renews every 4 months, cancel anytime. Glow up on every poster while your term runs." / "CA$9.99 + applicable taxes. 3 credits that never expire; this poster uses 1."
+- [ ] "You have {n} credits. This poster uses 1 and stays unlocked for good." / "Your Glow up stays on the poster in the editor either way."
+- [ ] "Checking what you have…" / "Preparing your poster…" / "Opening checkout…" / "Loading Glow up…" / "You have no credits left." / "You already have an active term." / "Something went wrong."
+
+#### Logic without a screen of its own
+
+- [ ] `glowup/loadParts.ts` + `parts.ts` — the drawings, the panel and the overlay are one chunk, loaded when a poster wears a look or somebody points at the button; the save window is a chunk of its own (`save/useSaveWindow.ts`)
+- [ ] `glowup/dress.ts`, `measure.ts`, `drawing/*`, `topics/*`, `lostWords.ts`, `LookLayer.tsx`, `blockColors.ts`, `useDressedSheet.ts` — measure, draw, color; `entrance.ts` and `morph.ts` move a new look in
+- [ ] `glowup/glowUpStore.ts` — what is on screen now (open tab, picked piece, last measurement and drawing); what the poster wears is `PosterDoc.look`
+- [ ] `glowup/look.ts`, `lookChanges.ts`, `lookDetails.ts`, `wear.ts` — reading a saved look (anything broken falls back to a default), changing it, one undo step per click
+- [ ] `glowup/topicFromTitle.ts`, `topicWords.ts` — the topic from the title, and titles about grave illness, death or violence, which open on Quiet
+- [ ] `glowup/savedLooks.ts` — the person's own looks, `postr.glow-up-looks` in this browser (§8)
+- [ ] `glowup/save/copySheet.ts`, `printWindow.ts`, `printWithGlowUp.ts`, `export/stripPostrMarks.ts` — the copy that is printed: plain with Postr's marks, or dressed without them
+- [ ] `export/pptx/chartPicture.ts` — the PowerPoint file keeps the plain design, so a chart is drawn once more in the poster's own colors
+- [ ] `data/glowUp.ts` — `unlockGlowUp(posterId)`, `isGlowUpUnlocked(posterId)` (§9)
+
+---
+
 ## 7. Cross-reference index
 
 ### Feature → files → shared imports
@@ -5011,6 +5107,7 @@ No UI — logic only. `globalPrivacyControlOn()` is true only when `navigator.gl
 | Export & Attribution | `export/*` (20 files) | `export/attribution.ts` (single ack source), `import/postrFile.ts` (.postr), `hooks/usePlan` (paidPlan seam) |
 | Manuscript → Poster | `pages/PaperToPoster.tsx`, `manuscript/*` (20 files) | `charts/ladder/ChartChooser`, `components/BusyIndicator`, `lib/apiClient`, `lib/auth`, `manuscript/figureCheck.ts` |
 | Shared Components & Motion | `components/*` (30 files), `motion/*` (9 files) | `hooks/useModalTransition`, `stores/feedbackStore`, `stores/publishFlowStore`, `data/*`, `import/*`, `poster/logoPresets`, `poster/paletteTools` |
+| Glow up (§6.18) | `glowup/*` (button, panel, pieces on the sheet, save window), `glowup/drawing/*` and `glowup/topics/*` (the engine), `data/glowUp.ts` | `stores/posterStore`, `hooks/usePlan`, `hooks/useModalTransition`, `data/billing`, `stores/feedbackStore`, `export/printDocument`, `poster/PosterEditor` (host); server: `apps/api/src/billing/glowUpUnlock.ts` |
 | Stores, Hooks & Storage Keys | `stores/*` (3), `hooks/*` (9, incl. `useSignedInUser`, fix 23), `lib/*` (4), `config/features.ts`, `globals.d.ts` | — (base layer) |
 | SEO & Analytics | `seo/routes.json`, `seo/siteMeta.ts`, `seo/useDocumentMeta.ts`, `analytics/redactUrl.ts` | consumed by every page via `useDocumentMeta`; `App.tsx:38` |
 
@@ -5021,7 +5118,7 @@ No UI — logic only. `globalPrivacyControlOn()` is true only when `navigator.gl
 | `PublicHeader` | About (:110), Pricing (:26); `NAV_LINKS` labels reused by Home (:164-168) and AdminGallery (:151-155) |
 | `PublicFooter` | About (:203), Pricing (:46) |
 | `PricingSection` | Pricing (:44) |
-| `FeedbackModal` | App.tsx:14 (global); opened via `feedbackStore.open` from PublicFooter, About ×3, PublicHeader ×2, ChartChooser page, ImportPosterModal, Profile ×3, Home, ChartBlock, CopyDesignModal |
+| `FeedbackModal` | App.tsx:14 (global); opened via `feedbackStore.open` from PublicFooter, About ×3, PublicHeader ×2, ChartChooser page, ImportPosterModal, Profile ×3, Home, ChartBlock, CopyDesignModal, `glowup/save` ErrorNote |
 | `PublishFlow` (+ Consent/Gallery modals) | App.tsx:15 — DEAD (`GALLERY_PUBLIC_ENABLED=false`) |
 | `SessionExpiredModal` | App.tsx:16 |
 | `ConsentNotice` | App.tsx:24 |
@@ -5030,7 +5127,7 @@ No UI — logic only. `globalPrivacyControlOn()` is true only when `navigator.gl
 | `PosterCard` | Home (:266-271) |
 | `PasswordStrength` | Auth (:483, signup), Profile (:1252, guest email signup) |
 | `PresetEditModal` | Profile (:723-727) |
-| `BusyIndicator` | EditableExportButtons, PaperToPoster (:410-414), ChartPreview (:81), DataStep (:149,:168) |
+| `BusyIndicator` | `glowup/save` SaveWindow, EditableExportButtons, PaperToPoster (:410-414), ChartPreview (:81), DataStep (:149,:168) |
 | `ChartChooser` (`charts/ladder`) | pages/ChartChooser, sidebar/FigureTab (:151-176), manuscript/ChartPanel (:140-146) |
 | `ChatPane` | PaperToPoster (:293-301) |
 | `ChartPanel` | PaperToPoster (:309-314) |
@@ -5057,8 +5154,8 @@ No UI — logic only. `globalPrivacyControlOn()` is true only when `navigator.gl
 | `RichTextEditor` | Sidebar Edit tab TextBlockEditor (:3881-3888); block text editors in blocks.tsx |
 | `UndoToast` | PosterEditor (:3224-3228) |
 | `ChartBlock` | poster canvas (chart blocks render site) |
-| `hooks/useModalTransition` | 12 modals: ImportPosterModal, CopyDesignModal, PublishConsentModal, StaplesPrintModal, SessionExpiredModal, PublishGalleryModal, PresetEditModal, LogoPicker, InputModal, ImportConfirmReplaceModal, FeedbackModal, ConfirmModal (+ index.css) |
-| `hooks/usePlan` | EditableExportButtons, Profile, BillingResult |
+| `hooks/useModalTransition` | 13 modals: ImportPosterModal, CopyDesignModal, PublishConsentModal, StaplesPrintModal, SessionExpiredModal, PublishGalleryModal, PresetEditModal, LogoPicker, InputModal, ImportConfirmReplaceModal, FeedbackModal, ConfirmModal, `glowup/save` SaveWindow (+ index.css) |
+| `hooks/usePlan` | EditableExportButtons, Profile, BillingResult, `glowup/save` (§6.18), `glowup/panel/usePlanLine.ts` |
 | `hooks/useAutosave` | PosterEditor, AutosaveStatusPill; `flushNow` from ⌘S, the sidebar's Duplicate and Layout › Poster name |
 | `hooks/useComments` | CommentsPanel, PosterEditor |
 | `hooks/useTwoTabGuard` | pages/Editor |
@@ -5073,7 +5170,7 @@ No UI — logic only. `globalPrivacyControlOn()` is true only when `navigator.gl
 | `config/features` (`GALLERY_PUBLIC_ENABLED`) | Profile, Home, HistoryRows, PosterEditor, Sidebar, OnboardingTour |
 | `config/features` (`SHARING_ENABLED`, fix 23) | routes, Sidebar, FloatingFormatToolbar, PosterEditor |
 | `config/features` (`RULERS_ENABLED`) | PosterEditor, Sidebar |
-| `stores/feedbackStore` | 10 open-callers (see §6.14) + FeedbackModal + OnboardingTour/Profile readers |
+| `stores/feedbackStore` | 11 open-callers (see §6.14; the 11th is `glowup/save/ErrorNote.tsx`) + FeedbackModal + OnboardingTour/Profile readers |
 | `stores/posterStore` | Editor, Share, ImportPosterModal, PosterEditor (all field readers listed §6.14), CopyDesignModal, sidebar/{ImportSection, PostrExportButton, EditableExportButtons} |
 | `stores/publishFlowStore` | PosterEditor (:1307, flag-gated), Profile (:65-66, flag-gated), PublishFlow, OnboardingTour — all dead while flag off |
 
@@ -5085,6 +5182,7 @@ Every localStorage / sessionStorage key the app reads or writes, with file:line 
 
 **localStorage**
 - [ ] `postr.custom-palettes` — const `poster/customPalettes.ts:9`; read `:13`, write `:30`; removed by account deletion (`profile/accountDeletion.ts`, every `postr.…` key, record 24)
+- [ ] `postr.glow-up-looks` — const `glowup/savedLooks.ts`; the person's own looks (§6.18), at most 24, read again when the panel opens; removed by account deletion (every `postr.…` key, `profile/accountDeletion.ts`)
 - [ ] `postr.checklist-templates` — const `poster/GuidelinesPanel.tsx:390`; read `:457`, write `:465`
 - [ ] `postr.scratch-pad` — const `poster/GuidelinesPanel.tsx:389`; read `:478`, write `:486`; removed `pages/Profile.tsx:291`
 - [ ] `postr.scratch-note` — inline `poster/GuidelinesPanel.tsx:502` (read), `:526` (write); removed `pages/Profile.tsx:292`
@@ -5132,6 +5230,7 @@ Every localStorage / sessionStorage key the app reads or writes, with file:line 
 | `public.poster_reviews` | `review/reviewApi.ts` (`listMyReviews` — past-reviews list, §6.17) | owner-SELECT-only RLS (D3) — ALL writes are API service_role after a successful critique (success-only, D16); stage machine initial → followup → closed; `20260729120000_poster_reviews.sql` |
 | `public.users` review columns (`review_credits`, `review_addon`, `review_addon_subscription_id`) | `hooks/usePlan` (`reviewCredits` / `canReview`, §6.17) | SERVER-OWNED like plan/credits — folded into `guard_billing_columns()` (10 guarded columns); `20260729120000_poster_reviews.sql` |
 | billing fulfillment rows | written ONLY by the Stripe webhook (service_role) | `20260728130000_billing_fulfilled_sessions.sql`, `20260728140000_consume_export_credit.sql`, `20260728150000_grant_export_credits.sql`, `20260728170000_billing_subscription.sql`, `20260728190000_billing_refunds.sql`; `users.stripe_customer_id` partial UNIQUE index `20260911000100_users_stripe_customer_id_unique.sql` (one Stripe customer per account — checkout reuses it) |
+| `public.glow_up_unlocks` | `data/glowUp.ts` `isGlowUpUnlocked` (own rows, read only); written by `public.unlock_glow_up`, and by `billing/refundLedger.ts` when a used pack is refunded | one row per person and poster that a credit unlocked (§6.18); the row goes with the person, and stays with `poster_id` null once the poster is deleted or its credit is refunded; `20261224120000_glow_up_unlocks.sql` |
 | `public.account_deletions` | `apps/api/src/account.ts` (`POST /account/delete`, service_role) writes one row right before `auth.admin.deleteUser`; `apps/api/src/billing/termRow.ts` reads it so a webhook for a deleted account is acknowledged, not 500-retried | RLS on, zero policies, no browser privilege; `20260911000000_account_delete_hardening.sql`; pgTAP `account_deletions_test.sql` |
 | `public.presets` | — | **UNUSED** (`20260408000200_presets.sql`; app presets live in localStorage `postr.style-presets`) — §10 |
 | `public.authors_lib` / `public.institutions_lib` / `public.references_lib` | — | **UNUSED** (`20260408000300_library.sql` — PRD §21 library never wired to UI) — §10 |
@@ -5142,6 +5241,7 @@ Every localStorage / sessionStorage key the app reads or writes, with file:line 
 - [ ] `is_gallery_admin` — Home Admin link gate, AdminGallery gate
 - [ ] admin retract/unretract — `data/gallery.ts` (`adminRetractEntry`, `adminUnretractEntry`) ← AdminGallery
 - [ ] `consume_export_credit` / `grant_export_credits` — server-side only (billing webhook + `/billing/consume-credit`)
+- [ ] `unlock_glow_up(p_user_id, p_poster_id)` — server-side only (`/billing/glow-up/unlock`): takes one credit and writes the unlock in one step; a second call for the same poster takes nothing
 - [ ] `consume_review_credit(uuid)` / `grant_review_credits(uuid, integer)` — server-side only (§6.17: critique consume AFTER success + `review_pack` webhook grant; mirror the export-credit RPCs — security definer, pinned search_path, atomic conditional UPDATE, service_role only; `20260729120000_poster_reviews.sql`)
 
 **Storage buckets**
@@ -5165,7 +5265,8 @@ Every localStorage / sessionStorage key the app reads or writes, with file:line 
 | `POST /api/narrative/theme` | `manuscript/deck/themeClient.ts:79` ← PaperToSlides (§6.16, **no UI caller while deactivated**) | Phase-2 Arm T — field theme + 4 palette variations (OpenAI); same middleware as `/condense`; re-run alone on a vibe change; same `FEATURE_MANUSCRIPT` gate |
 | `POST /billing/create-checkout` | `data/billing.ts:17` ← EditableExportButtons (term/pack), Auth (`startCheckoutForPlan`) | Creates Stripe Checkout Session → redirect URL No `custom_text` / `consent_collection` on the session — Stripe refuses `custom_text` with Managed Payments (sandbox 2026-09-11); the refund rule is shown client-side BEFORE checkout (§6.3) |
 | `POST /billing/consume-credit` | `data/billing.ts:33` ← EditableExportButtons post-export | Consumes 1 export credit |
-| `POST /billing/mark-export` | `data/billing.ts:46` ← EditableExportButtons (term users) | Marks a paid export taken (refund-right forfeiture) |
+| `POST /billing/mark-export` | `data/billing.ts:46` ← EditableExportButtons and `glowup/save/printWithGlowUp.ts` (term users) | Marks a paid export taken (refund-right forfeiture) |
+| `POST /billing/glow-up/unlock` | `data/glowUp.ts` ← `glowup/save/useCreditSave.ts` | Unlocks Glow up on one poster with one pack credit (`apps/api/src/billing/glowUpUnlock.ts`, §6.18); `409 no_credit`, `404` for a poster of somebody else |
 | `POST /billing/refund` | `data/billing.ts` ← Profile `SubscriptionPanel` (`requestRefund('term'|'pack')`) | Term (within 14 days, no paid export since the charge) / pack (the most recent unrefunded pack in FULL, only while no credit has been used — `billing/packRefund.ts`; one export → `409 already_used`) refunds; a term refund cancels the Stripe subscription immediately and answers `subscription_cancelled: true` (P0-1, 2026-09-11) |
 | `POST /account/delete` | `data/account.ts` ← `profile/accountDeletion.ts` ← Profile Danger Zone | Account deletion with billing wind-down: cancel live subs → delete Stripe customer → remove Storage objects → `account_deletions` audit row → `auth.admin.deleteUser`. Codes `cancel_failed` / `customer_delete_failed` (502), `storage_cleanup_failed` / `delete_failed` (500); 3/hour. `apps/api/src/account.ts` (P0-3, 2026-09-11) |
 | `POST /billing/portal` | `data/billing.ts` ← Profile "Manage subscription ↗" | Stripe customer portal URL |
@@ -5279,10 +5380,10 @@ Switched off to keep the product to its core — the poster editor. After the se
 
 - [ ] `apps/web/brand/library/` — generated by `scripts/rasterize-brand.mjs` (manual dev script, NOT in `npm run build`). Variants: transparent / white-bg / purple-bg / mono-dark / mono-light / muted, each SVG + PNG at 32–1024; plus mark+wordmark lockups. `index.json` + `README.md` manifest. Use SVG where it renders; PNG where SVG breaks a PDF pipeline.
 
-### 12.3 Poster/slide PDF colophon watermark (settled 2026-08-06 — HARD RULE)
+### 12.3 Poster/slide PDF colophon watermark (settled 2026-08-06 — HARD RULE; since 2026-12-24 for plain PDFs)
 
-- [ ] The print/PDF colophon and the PPTX colophon now carry a SMALL MUTED PNG logo beside "Poster made with postr.sh". PNG not inline SVG (some PDF engines mis-render inline SVG in the print window). Small, muted, in the bottom-margin overlay — never overlaps content. Settled partial change to the 2026-07-27 "no logo" rule; a coloured band is still forbidden.
-- [ ] `export/colophonMarkPng.ts` — the muted mark as a frozen PNG data URI (from `brand/library/postr-mark--muted@128.png`). Consumed by `export/attribution.ts` (`acknowledgementPrintHtml/Css`) and `export/pptx/writer.ts`. Still gated by `shouldAttribute()`. **PDF paid-seam quirk unchanged** (manual-test-flows §22: editor PDF hardcodes `attribution:{}` → always attributes).
+- [ ] The print/PDF colophon and the PPTX colophon now carry a SMALL MUTED PNG logo beside "Poster made with postr.sh". PNG not inline SVG (some PDF engines mis-render inline SVG in the print window). Small, muted, in the bottom-margin overlay — never overlaps content. Settled partial change to the 2026-07-27 "no logo" rule; a coloured band is still forbidden. **A PDF saved with Glow up is a paid export and carries no mark of Postr's** (owner, 2026-12-24; §6.18): no colophon, no small logo, no credit in the references, as a paid PowerPoint file.
+- [ ] `export/colophonMarkPng.ts` — the muted mark as a frozen PNG data URI (from `brand/library/postr-mark--muted@128.png`). Consumed by `export/attribution.ts` (`acknowledgementPrintHtml/Css`) and `export/pptx/writer.ts`. Still gated by `shouldAttribute()`. The plain PDF always attributes, for a paying person too (manual-test-flows §22, settled 2026-12-24).
 
 ### 12.4 Plot-picker credit on chart exports
 

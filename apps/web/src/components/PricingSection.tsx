@@ -10,7 +10,7 @@
  * (docs/plans/2026-07-28-pricing-and-market-strategy.md):
  *   - Term CA$18.99 every 4 months — a RECURRING subscription (auto-
  *     renews, cancel anytime), ~CA$4.75/mo, under the ~$5 student ceiling.
- *   - Export pack CA$9.99 / 3 exports — a ONE-TIME purchase whose credits
+ *   - Export pack CA$9.99 / 3 credits — a ONE-TIME purchase whose credits
  *     never expire; priced to clear the payment-fee trap ($4.99 kept only
  *     82% after fees; $9.99 keeps 88%) while staying a cheap entry that
  *     recruits price-sensitive users rather than cannibalising the term.
@@ -22,8 +22,9 @@
  *
  * Copy names the workflow, never a capability, and makes no AI claim
  * (feedback_marketing_no_ai_framing). Every line is checked against what
- * the product actually does: editing + watermarked PDF are free today;
- * the PowerPoint export is the paid line (the LaTeX export is hidden,
+ * the product actually does: editing, trying Glow up and the plain PDF
+ * with Postr's marks are free; a PDF with Glow up and the PowerPoint
+ * export are the paid lines (the LaTeX export is hidden,
  * config/features.ts LATEX_EXPORT_ENABLED, fix 25).
  *
  * Stripe prices are before tax (owner, 2026-10-06): each paid card says

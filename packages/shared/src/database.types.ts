@@ -320,6 +320,42 @@ export type Database = {
           },
         ]
       }
+      glow_up_unlocks: {
+        Row: {
+          id: string
+          poster_id: string | null
+          unlocked_at: string
+          user_id: string
+        }
+        Insert: {
+          id?: string
+          poster_id?: string | null
+          unlocked_at?: string
+          user_id: string
+        }
+        Update: {
+          id?: string
+          poster_id?: string | null
+          unlocked_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "glow_up_unlocks_poster_id_fkey"
+            columns: ["poster_id"]
+            isOneToOne: true
+            referencedRelation: "posters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "glow_up_unlocks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       institutions_lib: {
         Row: {
           created_at: string
@@ -758,6 +794,10 @@ export type Database = {
       revoke_export_credits: {
         Args: { p_amount: number; p_user_id: string }
         Returns: number
+      }
+      unlock_glow_up: {
+        Args: { p_poster_id: string; p_user_id: string }
+        Returns: Json
       }
     }
     Enums: {

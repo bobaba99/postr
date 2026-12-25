@@ -172,8 +172,8 @@
       "edits": [
         [
           "src/seo/routes.json",
-          "    \"/pricing/fr\": {\n      \"title\": \"Tarifs Postr\\u00a0: PDF gratuit, PowerPoint payant\",\n      \"description\": \"Modification et PDF gratuits. Exportations PowerPoint\\u00a0: forfait à terme de 4\\u00a0mois, 18,99\\u00a0$\\u00a0CA + taxes applicables, ou lot de 3, 9,99\\u00a0$\\u00a0CA + taxes applicables.\",\n      \"robots\": \"index,follow\",\n      \"language\": \"fr-CA\",\n      \"locale\": \"fr_CA\",",
-          "    \"/pricing/fr\": {\n      \"title\": \"Tarifs Postr\\u00a0: PDF gratuit, PowerPoint payant\",\n      \"description\": \"Modification et PDF gratuits. Exportations PowerPoint\\u00a0: forfait à terme de 4\\u00a0mois, 18,99\\u00a0$\\u00a0CA + taxes applicables, ou lot de 3, 9,99\\u00a0$\\u00a0CA + taxes applicables.\",\n      \"robots\": \"index,follow\",\n      \"language\": \"fr-CA\",\n      \"locale\": \"en_US\","
+          "    \"/pricing/fr\": {\n      \"title\": \"Tarifs Postr\\u00a0: PDF gratuit, Glow up et PowerPoint payants\",\n      \"description\": \"Modification et PDF simple gratuits. PDF Glow up et PowerPoint\\u00a0: forfait de 4\\u00a0mois, 18,99\\u00a0$\\u00a0CA + taxes applicables, ou 3\\u00a0crédits, 9,99\\u00a0$\\u00a0CA + taxes applicables.\",\n      \"robots\": \"index,follow\",\n      \"language\": \"fr-CA\",\n      \"locale\": \"fr_CA\",",
+          "    \"/pricing/fr\": {\n      \"title\": \"Tarifs Postr\\u00a0: PDF gratuit, Glow up et PowerPoint payants\",\n      \"description\": \"Modification et PDF simple gratuits. PDF Glow up et PowerPoint\\u00a0: forfait de 4\\u00a0mois, 18,99\\u00a0$\\u00a0CA + taxes applicables, ou 3\\u00a0crédits, 9,99\\u00a0$\\u00a0CA + taxes applicables.\",\n      \"robots\": \"index,follow\",\n      \"language\": \"fr-CA\",\n      \"locale\": \"en_US\","
         ]
       ]
     },

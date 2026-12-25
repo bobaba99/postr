@@ -31,6 +31,7 @@ import {
   ADJUSTMENTS_ENABLED,
   EDITOR_EXTRAS_ENABLED,
   GALLERY_PUBLIC_ENABLED,
+  GLOW_UP_ENABLED,
   RULERS_ENABLED,
   SHARING_ENABLED,
 } from '@/config/features';
@@ -106,6 +107,14 @@ import { buildPrintDocument } from '@/export/printDocument';
 import { stripEditorChrome } from '@/export/stripEditorChrome';
 import { finishBlockSelections } from '@/motion/timelines/blockSelection';
 import { useHasPosterScript } from './figureScriptDraft';
+import { LookLayer } from '@/glowup/LookLayer';
+import { LookEditingSlot } from '@/glowup/LookEditingSlot';
+import { PreviewLabel } from '@/glowup/PreviewLabel';
+import { blockColorsNow, useGlowUpStore } from '@/glowup/glowUpStore';
+import { useDressedSheet } from '@/glowup/useDressedSheet';
+import { copySheet } from '@/glowup/save/copySheet';
+import { writeWhenReady, type PrintRequest } from '@/glowup/save/printWindow';
+import { useGlowUpSave } from '@/glowup/save/useGlowUpSave';
 
 // =========================================================================
 // Helpers
@@ -715,6 +724,11 @@ export function PosterEditor({ readOnly = false }: { readOnly?: boolean } = {}) 
     breakUndoCoalescing();
     setSelectedIds(new Set());
   };
+  // One thing is picked at a time: ⌘A, a paste and the keyboard pick blocks
+  // without a press on the sheet, which is what lets go of a piece of the look.
+  useEffect(() => {
+    if (selectedIds.size > 0) useGlowUpStore.setState({ selected: null });
+  }, [selectedIds]);
 
   // Rubber-band selection state. Coordinates are in poster units
   // (pre-zoom) relative to the poster canvas origin.
@@ -1064,6 +1078,11 @@ export function PosterEditor({ readOnly = false }: { readOnly?: boolean } = {}) 
 
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
+
+  // Glow up: the look this poster wears, drawn under its blocks, and the
+  // colors its blocks take from it (docs/features/2026-12-24-glow-up.md).
+  useDressedSheet(canvasRef, posterId, Boolean(doc?.look));
+  const lookColors = useGlowUpStore(blockColorsNow);
 
   // Editor entrance animation — runs once on mount, scoped to root.
   useGsapContext(() => {
@@ -2417,7 +2436,14 @@ export function PosterEditor({ readOnly = false }: { readOnly?: boolean } = {}) 
   //      before (cause A); and end a selection's pop still scaling a frame
   //      (a block selected and printed at once printed up to 0.6 in larger).
   //   4. Copy the sheet and write the document.
-  const printPoster = useCallback(() => {
+  //
+  // A poster with a look (Glow up, docs/features/2026-12-24-glow-up.md) is
+  // copied plain for the free PDF and with its look for a paid one
+  // (glowup/save/copySheet.ts). A copy that waits, for a plain chart or for
+  // a credit to be taken, is written as soon as it is ready; the window
+  // opened in the click shows a short note until then. Returns true once a
+  // window is open: with a blocked one, no credit may be taken.
+  const openPrintWindow = useCallback(({ isPaid = false, until }: PrintRequest = {}) => {
     const printWin = window.open('', '_blank', 'width=900,height=700');
     if (!printWin) {
       alert(
@@ -2443,7 +2469,7 @@ export function PosterEditor({ readOnly = false }: { readOnly?: boolean } = {}) 
     // handles, handle row and accent border (a block just inserted is selected,
     // and the Export tab does not deselect it; fix 13c review Q-R5). Marked by
     // data attributes, so user-added SVG content inside blocks is untouched.
-    const clone = canvas.cloneNode(true) as HTMLElement;
+    const { sheet: clone, ready } = copySheet(canvas, doc, isPaid);
     stripEditorChrome(clone);
     // Reset the editor's zoom-slider transform on the clone itself: the
     // print window scales its root to the page instead.
@@ -2451,25 +2477,37 @@ export function PosterEditor({ readOnly = false }: { readOnly?: boolean } = {}) 
     clone.style.transformOrigin = '';
     clone.style.position = 'relative';
 
-    printWin.document.open();
-    printWin.document.write(
-      buildPrintDocument({
-        widthIn: doc.widthIn,
-        heightIn: doc.heightIn,
-        px: PX,
-        fontFamily: doc.fontFamily,
-        fontHref: googleFontsUrl(doc.fontFamily),
-        bgColor: doc.palette.bg,
-        title: (posterDisplayName || 'Poster').replace(/[<>]/g, ''),
-        canvasHtml: clone.outerHTML,
-        // Paid tier does not exist yet — the entitlement gets
-        // threaded in here (and only here) when it ships.
-        attribution: {},
-      }),
-    );
-    printWin.document.close();
+    const write = () => {
+      printWin.document.open();
+      printWin.document.write(
+        buildPrintDocument({
+          widthIn: doc.widthIn,
+          heightIn: doc.heightIn,
+          px: PX,
+          fontFamily: doc.fontFamily,
+          fontHref: googleFontsUrl(doc.fontFamily),
+          bgColor: doc.palette.bg,
+          title: (posterDisplayName || 'Poster').replace(/[<>]/g, ''),
+          canvasHtml: clone.outerHTML,
+          // A paid Glow up print carries none of Postr's marks.
+          attribution: { paidPlan: isPaid },
+        }),
+      );
+      printWin.document.close();
+    };
+    if (ready || until) void writeWhenReady(printWin, [ready, until], write);
+    else write();
+    return true;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- clearSelection is a plain closure over stable setters
-  }, [doc.widthIn, doc.heightIn, doc.fontFamily, doc.palette.bg, posterDisplayName, readTitleOverflow]);
+  }, [doc, posterDisplayName, readTitleOverflow]);
+
+  // With a look on the poster, Save PDF asks first unless Glow up is paid for.
+  const { save: printPoster, dialog: glowUpSaveWindow } = useGlowUpSave({
+    posterId,
+    // People who only look at a shared poster print it plain, and are offered nothing to buy.
+    wearsLook: GLOW_UP_ENABLED && !readOnly && Boolean(doc.look),
+    print: openPrintWindow,
+  });
 
   // ⌘P on a Mac, Ctrl+P elsewhere: the same print function. Without it the
   // browser printed the editor page, sidebar and all (record 30).
@@ -2502,7 +2540,15 @@ export function PosterEditor({ readOnly = false }: { readOnly?: boolean } = {}) 
     >
       {!readOnly && (
         // Not for viewers (the phone share view is one: it is read-only).
-        <EditorTopBar sidebarOpen={sidebarOpen} onRun={runEditorHistory} onSavePdf={printPoster} />
+        <EditorTopBar
+          sidebarOpen={sidebarOpen}
+          onRun={runEditorHistory}
+          onSavePdf={printPoster}
+          onShowGlowUp={() => {
+            setSidebarOpen(true);
+            setSidebarTab('style');
+          }}
+        />
       )}
       <div style={{ flex: 1, display: 'flex', minHeight: 0, minWidth: 0 }}>
       {/* Review-mode CSS gate — hides resize/rotate handles on both
@@ -3082,6 +3128,8 @@ export function PosterEditor({ readOnly = false }: { readOnly?: boolean } = {}) 
                 // handler's scroll math and produce lag.
               }}
             >
+              {/* The poster's look (Glow up), under every block. */}
+              <LookLayer width={cW} height={cH} />
               {/* Grid overlay on the poster canvas — subtle lines visible
                   against the white background. The workspace grid (CSS
                   background on the scroll container) is visible in the
@@ -3309,6 +3357,7 @@ export function PosterEditor({ readOnly = false }: { readOnly?: boolean } = {}) 
                   key={b.id}
                   block={b}
                   palette={doc.palette}
+                  look={lookColors}
                   fontFamily={ffc}
                   styles={doc.styles}
                   headingStyle={doc.headingStyle}
@@ -3372,6 +3421,8 @@ export function PosterEditor({ readOnly = false }: { readOnly?: boolean } = {}) 
                   onGroupDragEnd={handleGroupDragEnd}
                 />
               )}
+              {/* While the Glow up panel is on screen, a click on a piece of the look picks it. */}
+              {!readOnly && <LookEditingSlot width={cW} height={cH} zoom={zoom} onPick={clearSelection} />}
               {rubberBand && (
                 <SelectionRect
                   x={Math.min(rubberBand.startX, rubberBand.currentX)}
@@ -3446,11 +3497,16 @@ export function PosterEditor({ readOnly = false }: { readOnly?: boolean } = {}) 
         )}
 
         <ZoomBar zoom={zoom} fit={fitZoom} setZoom={setZoom} onFit={fitToScreen} touch={mobileShare} />
-        <AutosaveStatusPill
-          status={autosave.status}
-          lastSavedAt={autosave.lastSavedAt}
-          error={autosave.error}
-        />
+        {/* What the poster's state is, at a glance: information only, so clicks go through to the poster. */}
+        <div style={{ position: 'absolute', top: 32, right: 16, zIndex: 14, display: 'flex', alignItems: 'center', gap: 10, pointerEvents: 'none' }}>
+          {/* In a narrow window the red banner above needs this place. */}
+          {oobWarnings.length === 0 && <PreviewLabel />}
+          <AutosaveStatusPill
+            status={autosave.status}
+            lastSavedAt={autosave.lastSavedAt}
+            error={autosave.error}
+          />
+        </div>
       </div>
 
       {/* The guidelines panel is hidden (EDITOR_EXTRAS_ENABLED, record 29). */}
@@ -3578,6 +3634,7 @@ export function PosterEditor({ readOnly = false }: { readOnly?: boolean } = {}) 
         onPrint={printPoster}
       />
     )}
+    {glowUpSaveWindow}
     </>
   );
 }

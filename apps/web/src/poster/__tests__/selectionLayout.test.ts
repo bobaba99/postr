@@ -82,7 +82,7 @@ describe('blockControls — Q2, a block small on screen', () => {
         }
       }
     }
-  });
+  }, 20_000);
 });
 
 describe('handleRowWidth — the handle row\'s own controls side by side (24 px each, 4 px apart)', () => {

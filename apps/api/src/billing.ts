@@ -3,8 +3,10 @@
  *
  * Four paid products:
  *   - Term:  $18.99, a recurring subscription (4-month cadence), unlocks
- *     unlimited editable exports.
- *   - Pack:  $9.99 one-time, grants 3 export credits (consumable).
+ *     unlimited editable exports and PDFs with Glow up.
+ *   - Pack:  $9.99 one-time, grants 3 export credits (consumable). One
+ *     credit pays for one PowerPoint export, or for Glow up on one poster
+ *     for good (billing/glowUpUnlock.ts).
  *   - Review pack:  one-time, grants REVIEW_PACK_CREDITS presentation-
  *     review credits (consumable, never expire).
  *   - Review add-on:  a recurring add-on subscription granting a weekly
@@ -65,6 +67,7 @@ import {
 } from './billing/invoicePayments.js';
 import { recordRefundAndRevoke } from './billing/refundLedger.js';
 import { refundPack } from './billing/packRefund.js';
+import { answerGlowUpUnlock, readPosterId } from './billing/glowUpUnlock.js';
 import {
   handleChargeRefunded,
   reconcileExternalRefund,
@@ -268,8 +271,11 @@ export function createBillingRouter(deps: BillingDeps = {}): Router {
       // The page language the checkout started from (fix 26): the web app's
       // French /auth/fr sends 'fr'. Anything else is English, as before.
       const french = req.body?.lang === 'fr';
-      const successUrl = billingUrl('success', french);
-      const cancelUrl = billingUrl('cancel', french);
+      // The poster the buyer came from, when there is one: both result pages
+      // lead back to it. It travels in these two addresses only.
+      const posterId = readPosterId(req.body?.poster_id);
+      const successUrl = withPoster(billingUrl('success', french), posterId);
+      const cancelUrl = withPoster(billingUrl('cancel', french), posterId);
 
       // The caller's billing row: the duplicate-term guard and the Stripe
       // customer to reuse. Read errors fail CLOSED (a second term must
@@ -368,8 +374,9 @@ export function createBillingRouter(deps: BillingDeps = {}): Router {
   );
 
   // ── Spend one export credit for the signed-in user.
-  //    Called by the client AFTER a successful credit-based export (a
-  //    term holder never calls this — their exports are unlimited). The
+  //    Called by the client AFTER a successful PowerPoint export paid with
+  //    a credit (a term holder never calls this — their exports are
+  //    unlimited; Glow up takes its credit in /billing/glow-up/unlock). The
   //    decrement is server-side because export_credits is server-owned:
   //    a client cannot decrement (or top up) its own credits.
   router.post(
@@ -397,7 +404,32 @@ export function createBillingRouter(deps: BillingDeps = {}): Router {
     },
   );
 
-  // ── Mark that a TERM holder took a paid export.
+  // ── Unlock Glow up on one poster for the signed-in user.
+  //    Takes one credit of the pack, or nothing while a term runs or when
+  //    the poster is unlocked already; the database decides
+  //    (billing/glowUpUnlock.ts). The buyer is the session's user: the body
+  //    names a poster and nothing else.
+  router.post(
+    '/billing/glow-up/unlock',
+    requireAuth(getSupabaseAdmin, { requirePermanent: true }),
+    consumeLimiter,
+    async (req: Request, res: Response) => {
+      const supabase = getSupabaseAdmin();
+      if (!supabase) {
+        return res.status(500).json({ error: 'billing_not_configured' });
+      }
+      const posterId = readPosterId(req.body?.poster_id);
+      if (!posterId) {
+        return res.status(400).json({ error: 'invalid_poster_id' });
+      }
+      const user = (res.locals as AuthLocals).user;
+      const answer = await answerGlowUpUnlock(supabase, user.id, posterId);
+      return res.status(answer.status).json(answer.body);
+    },
+  );
+
+  // ── Mark that a TERM holder took a paid export: a PowerPoint file, or a
+  //    PDF with Glow up.
   //    A term holder's exports are unlimited (they never spend a credit),
   //    so nothing else records that they exported. This stamps
   //    first_paid_export_at once, which the refund eligibility check reads
@@ -1228,3 +1260,10 @@ function billingUrl(outcome: 'success' | 'cancel', french = false): string {
   return `${base}/billing/${outcome}${french ? '/fr' : ''}`;
 }
 
+/**
+ * A result page's address naming the poster the purchase was made for: the
+ * page then leads back to it (apps/web/src/pages/BillingResult.tsx).
+ */
+function withPoster(resultUrl: string, posterId: string | null): string {
+  return posterId ? `${resultUrl}?poster=${posterId}` : resultUrl;
+}

@@ -253,6 +253,15 @@ describe('Privacy Policy — what Law 25 and the owner require it to publish', (
     expect(names).not.toContain('OpenAI');
   });
 
+  // The poster's id stands in the two addresses that Stripe sends a buyer back to (apps/api/src/billing.ts withPoster).
+  it.each([
+    ['English', Privacy, [/your email address/, /account identifier/, /the poster’s identifier/]],
+    ['French', PrivacyFr, [/votre adresse courriel/, /identifiant de compte/, /l’identifiant de l’affiche/]],
+  ] as const)('%s names everything a checkout sends to Stripe', (_lang, Component, sent) => {
+    const stripe = page(Component).tables.flatMap(({ rows }) => rows).find(([name]) => name === 'Stripe');
+    for (const each of sent) expect(stripe?.[2]).toMatch(each);
+  });
+
   it.each([
     ['English', Privacy, /how to use it/i, [/access/i, /rectification/i, /withdraw/i, /deletion/i, /de-index/i, /portability/i, /complaint/i]],
     ['French', PrivacyFr, /comment l’exercer/i, [/accès/i, /rectification/i, /retrait/i, /suppression/i, /désindexation/i, /portabilité/i, /plainte/i]],

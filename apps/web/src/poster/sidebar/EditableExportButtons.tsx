@@ -34,7 +34,7 @@ import {
   NoExportCreditError,
 } from '@/data/billing';
 import { stashCheckoutIntent, type CheckoutPlan } from '@/data/checkoutIntent';
-import { REFUND_LINE_BOTH } from '@/data/refundCopy';
+import { ACCESS_NOW_LINE, REFUND_LINE_BOTH } from '@/data/refundCopy';
 import { LATEX_EXPORT_ENABLED } from '@/config/features';
 import { CHART_DRAW_WAIT_MS, ChartsStillDrawingError, SheetNotShownError, waitForChartsReadable } from '@/charts/chartDrawing';
 
@@ -54,7 +54,7 @@ const IDLE: ExportState = { busy: null, done: null, notes: [], failed: false };
  *  active (409 already_subscribed, P0-2). Generic on purpose — never the
  *  raw error text. */
 const ALREADY_SUBSCRIBED_NOTICE =
-  'You already have an active term — PowerPoint export is unlocked. Manage it from your profile.';
+  'You already have an active term — PowerPoint export is unlocked, and so are PDFs with Glow up. Manage it from your profile.';
 
 function downloadBytes(bytes: Uint8Array, fileName: string, mime: string): void {
   const buf = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -348,10 +348,11 @@ export function EditableExportButtons({
             Keep editing in PowerPoint
           </div>
           <div style={{ fontSize: 12.5, color: '#9ca3af', lineHeight: 1.5, marginBottom: 12 }}>
-            Your PDF export is free. Unlock clean PowerPoint export with the
+            Your plain PDF is free. Unlock PowerPoint and Glow up PDFs with the
             term at CA$18.99 + applicable taxes (renews every 4 months, cancel
-            anytime), or a 3-export pack at CA$9.99 + applicable taxes (its
-            credits never expire).
+            anytime), or a 3-credit pack at CA$9.99 + applicable taxes (its
+            credits never expire). One credit saves one PowerPoint file, or
+            unlocks Glow up on a poster for good.
           </div>
           {/* EU right-of-withdrawal waiver (required to enforce the refund
               policy). Gates the buy buttons. */}
@@ -367,8 +368,7 @@ export function EditableExportButtons({
               style={{ marginTop: 2, accentColor: '#7c6aed', width: 15, height: 15, flexShrink: 0 }}
             />
             <span style={{ fontSize: 11.5, color: '#8b8f99', lineHeight: 1.45 }}>
-              I want access right away and understand I lose my 14-day refund
-              right once I take a paid export.{' '}
+              {ACCESS_NOW_LINE}{' '}
               <a href="/terms#refunds" target="_blank" rel="noopener noreferrer" style={{ color: '#9b8cf0' }}>
                 Refund terms
               </a>
@@ -430,7 +430,7 @@ export function EditableExportButtons({
           buyer knows an export will spend one of a finite number. */}
       {!plan.loading && canExport && usesCredit && (
         <div style={{ ...hintStyle, color: '#a3a7b3', marginTop: 0, marginBottom: 10 }}>
-          {plan.credits} export{plan.credits === 1 ? '' : 's'} left in your pack —
+          {plan.credits} export credit{plan.credits === 1 ? '' : 's'} left in your pack —
           each PowerPoint export uses one. Credits never expire.
         </div>
       )}
@@ -481,6 +481,7 @@ export function EditableExportButtons({
         <div style={hintStyle}>
           One editable slide. Text, images and tables become PowerPoint text
           boxes, pictures and tables. Charts made in Postr become pictures.
+          The file has the plain design.
         </div>
       )}
 

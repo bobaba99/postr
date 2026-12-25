@@ -40,7 +40,7 @@ Print-ready out of the box. Built-in readability audit flags body text that won'
 ---
 
 **6/6**
-Free for students. No ads, no watermark.
+Free to build and print, with a small "made with postr.sh" line on the plain PDF. No ads.
 
 Would love feedback from anyone presenting at a conference this spring.
 

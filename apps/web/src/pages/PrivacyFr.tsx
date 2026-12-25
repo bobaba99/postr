@@ -18,7 +18,7 @@ import { PublicHeader } from '@/components/PublicHeader';
 import { STATIC_ROUTE_META } from '@/seo/siteMeta';
 import { useDocumentMeta } from '@/seo/useDocumentMeta';
 
-const LAST_UPDATED = '6 octobre 2026';
+const LAST_UPDATED = '24 décembre 2026';
 const CONTACT_EMAIL = 'support@resila.ai';
 
 export default function PrivacyFr() {
@@ -121,7 +121,7 @@ export default function PrivacyFr() {
             ],
             [
               'Lorsque vous achetez un forfait',
-              'Votre forfait, vos crédits d’exportation, l’état de votre abonnement, la date de votre première exportation payante, les remboursements éventuels, ainsi que les identifiants de client et d’abonnement Stripe liés à votre compte.',
+              'Votre forfait, vos crédits d’exportation, les affiches sur lesquelles vous débloquez «\u00a0Glow up\u00a0» et la date, l’état de votre abonnement, la date de votre première exportation payante, les remboursements éventuels, ainsi que les identifiants de client et d’abonnement Stripe liés à votre compte.',
               'Vous payez sur les pages de Stripe, et Stripe indique à notre API ce que vous avez acheté. Stripe recueille vos renseignements de paiement; nous ne voyons jamais votre numéro de carte. Uniquement si vous achetez un forfait.',
             ],
             [
@@ -203,7 +203,7 @@ export default function PrivacyFr() {
             [
               'Stripe',
               'Reçoit les paiements et gère les abonnements au moyen de son service de marchand officiel (merchant of record), qui calcule et perçoit aussi les taxes.',
-              'De notre API lorsque vous commencez un paiement : votre adresse courriel et votre identifiant de compte. Sur les pages de Stripe : vos renseignements de paiement. Uniquement si vous achetez un forfait.',
+              'De notre API lorsque vous commencez un paiement : votre adresse courriel et votre identifiant de compte, ainsi que l’identifiant de l’affiche lorsque vous partez d’une affiche avec « Glow up ». Sur les pages de Stripe : vos renseignements de paiement. Uniquement si vous achetez un forfait.',
             ],
             [
               'Google',
@@ -296,8 +296,8 @@ export default function PrivacyFr() {
           navigateur : votre session de connexion, un marqueur qui détecte quand la
           même affiche est ouverte dans deux onglets, des valeurs de courte durée pour
           l’onglet ouvert, ainsi que les réglages et les notes que vous créez, comme les
-          styles enregistrés, les palettes, les notes du bloc-notes, les scripts de
-          graphique que vous placez dans la vérification de figure et les détails de
+          styles enregistrés, les palettes, les habillages «&nbsp;Glow up&nbsp;», les notes du
+          bloc-notes, les scripts de graphique que vous placez dans la vérification de figure et les détails de
           votre profil. Nous les utilisons seulement pour faire fonctionner les
           fonctions que vous utilisez. La{' '}
           <Link to="/cookies/fr" className="text-[#7c6aed] underline">
@@ -381,6 +381,10 @@ export default function PrivacyFr() {
               'Jusqu’à ce que vous supprimiez votre compte. La suppression d’une affiche ne supprime pas ces fichiers.',
             ],
             ['Les logos de votre bibliothèque de logos', 'Jusqu’à ce que vous supprimiez le logo ou votre compte.'],
+            [
+              'Le registre des affiches sur lesquelles vous débloquez «\u00a0Glow up\u00a0»',
+              'Jusqu’à ce que vous supprimiez votre compte. Quand vous supprimez une affiche, le registre garde la date et retire l’affiche.',
+            ],
             [
               'Les images envoyées pour une importation ou une copie de design',
               'Placées dans un stockage temporaire pour que le modèle de langage les lise, puis supprimées par l’application à la fin de cette étape. Celles dont la suppression échoue restent jusqu’à ce que vous supprimiez votre compte.',

@@ -107,16 +107,16 @@ beforeEach(() => {
 });
 
 describe('EditableExportButtons — credit balance (H-8)', () => {
-  it('applies the returned balance so the "exports left" hint decrements', async () => {
+  it('applies the returned balance so the "export credits left" hint decrements', async () => {
     planSeed.credits = 2;
     billing.consumeExportCredit.mockResolvedValue(1);
     renderInRouter(<EditableExportButtons citationStyle="APA 7" />);
-    expect(screen.getByText(/2 exports left in your pack/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 export credits left in your pack/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('▤ PowerPoint (.pptx)'));
 
     await waitFor(() => expect(applyCreditsSpy).toHaveBeenCalledWith(1));
-    expect(await screen.findByText(/1 export left in your pack/i)).toBeInTheDocument();
+    expect(await screen.findByText(/1 export credit left in your pack/i)).toBeInTheDocument();
     expect(screen.queryByText(/Keep editing in PowerPoint/i)).toBeNull();
   });
 
@@ -130,7 +130,7 @@ describe('EditableExportButtons — credit balance (H-8)', () => {
     expect(
       await screen.findByText(/Keep editing in PowerPoint/i),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/export left in your pack/i)).toBeNull();
+    expect(screen.queryByText(/export credits? left in your pack/i)).toBeNull();
     const pptx = document.querySelector('[data-postr-export-pptx]') as HTMLButtonElement;
     expect(pptx.disabled).toBe(true);
   });

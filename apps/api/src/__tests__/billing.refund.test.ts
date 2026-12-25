@@ -34,20 +34,22 @@ const NOW_SEC = Math.floor(Date.now() / 1000);
 type Row = Record<string, unknown>;
 
 /**
- * In-memory Supabase: real row filtering for eq/gt/not/match, UNIQUE on
- * billing_refunds.stripe_refund_id and billing_fulfilled_sessions.
- * session_id, atomic-ish RPCs for the credit math. Every write is
- * observable through `tables`.
+ * In-memory Supabase: real row filtering for eq/gt/gte/in/not/match and
+ * limit, UNIQUE on billing_refunds.stripe_refund_id and
+ * billing_fulfilled_sessions.session_id, atomic-ish RPCs for the credit
+ * math. Every write is observable through `tables`.
  */
 function memorySupabase(seed: {
   users?: Row[];
   billing_refunds?: Row[];
   billing_fulfilled_sessions?: Row[];
+  glow_up_unlocks?: Row[];
 }) {
   const tables: Record<string, Row[]> = {
     users: seed.users ?? [],
     billing_refunds: seed.billing_refunds ?? [],
     billing_fulfilled_sessions: seed.billing_fulfilled_sessions ?? [],
+    glow_up_unlocks: seed.glow_up_unlocks ?? [],
   };
   const rpcs: Array<{ fn: string; args: Row }> = [];
   const uniqueKeys: Record<string, string> = {
@@ -58,6 +60,7 @@ function memorySupabase(seed: {
   function query(table: string, mode: 'select' | 'update', payload?: Row) {
     const preds: Array<(r: Row) => boolean> = [];
     const orders: Array<{ col: string; asc: boolean }> = [];
+    let most = Infinity;
     const rows = () => {
       const matched = tables[table]!.filter((r) => preds.every((p) => p(r)));
       if (orders.length === 0) return matched;
@@ -73,7 +76,7 @@ function memorySupabase(seed: {
       });
     };
     const run = () => {
-      const matched = rows();
+      const matched = rows().slice(0, most);
       if (mode === 'update') {
         matched.forEach((r) => Object.assign(r, payload));
         return { data: null, error: null };
@@ -83,6 +86,9 @@ function memorySupabase(seed: {
     const builder = {
       eq(col: string, v: unknown) { preds.push((r) => r[col] === v); return builder; },
       gt(col: string, v: number) { preds.push((r) => (r[col] as number) > v); return builder; },
+      gte(col: string, v: string) { preds.push((r) => (r[col] as string) >= v); return builder; },
+      in(col: string, vs: unknown[]) { preds.push((r) => vs.includes(r[col])); return builder; },
+      limit(count: number) { most = count; return builder; },
       not(col: string, _op: string, v: unknown) { preds.push((r) => r[col] !== v); return builder; },
       match(f: Row) { Object.entries(f).forEach(([c, v]) => preds.push((r) => r[c] === v)); return builder; },
       order(col: string, opts?: { ascending?: boolean }) {
@@ -124,10 +130,10 @@ function memorySupabase(seed: {
     rpc(fn: string, args: Row) {
       rpcs.push({ fn, args });
       const user = tables.users!.find((u) => u.id === args.p_user_id);
-      if (fn === 'revoke_export_credits' && user) {
-        user.export_credits = Math.max(0, (user.export_credits as number) - (args.p_amount as number));
-      }
-      return Promise.resolve({ data: user?.export_credits ?? null, error: null });
+      // Like the SQL function, it answers how many credits were there to take.
+      const taken = Math.min(args.p_amount as number, (user?.export_credits as number) ?? 0);
+      if (fn === 'revoke_export_credits' && user) user.export_credits = (user.export_credits as number) - taken;
+      return Promise.resolve({ data: taken, error: null });
     },
   } as unknown as SupabaseClient;
 
@@ -658,6 +664,68 @@ describe('refundForUser(pack) — full refund only while no credit has been cons
     expect(s.find('refunds.create')).toHaveLength(1);
     expect(db.rpcs).toHaveLength(1);
     expect(db.tables.billing_refunds).toHaveLength(1);
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────
+// Glow up: a credit unlocks a poster for good, so a refund of that credit
+// has to lock the poster again
+// ─────────────────────────────────────────────────────────────────────────
+describe('a refunded pack locks the posters again that its credits unlocked', () => {
+  const [AUGUST, SEPTEMBER] = ['2026-08-01T00:00:00Z', '2026-09-01T00:00:00Z'];
+  const unlock = (poster: string | null, at: string, user = 'user-1'): Row => ({
+    id: `unlock of ${poster} at ${at}`, user_id: user, poster_id: poster, unlocked_at: at,
+  });
+  /** The refund as Link or the Stripe dashboard makes it, whatever was used. */
+  const refundOutside = async (db: ReturnType<typeof memorySupabase>, amount: number) => {
+    const s = stripeFake({ sessionsForPaymentIntent: { pi_pack: [{ id: 'cs_pack' }] } });
+    await reconcileExternalRefund(db.client, s.stripe, externalRefund({ amount, payment_intent: 'pi_pack' }));
+  };
+
+  it.each<{ name: string; credits: number; amount: number; unlocks: Row[]; left: Array<string | null> }>([
+    { name: 'one of three credits was used on a poster', credits: 2, amount: 999,
+      unlocks: [unlock('cats', '2026-09-02T00:00:00Z')], left: [null] },
+    { name: 'all three were', credits: 0, amount: 999,
+      unlocks: [unlock('cats', '2026-09-02T00:00:00Z'), unlock('ocean', '2026-09-03T00:00:00Z'), unlock('space', '2026-09-04T00:00:00Z')],
+      left: [null, null, null] },
+    { name: 'the money for one credit came back and an unused one is there', credits: 2, amount: 333,
+      unlocks: [unlock('cats', '2026-09-02T00:00:00Z')], left: ['cats'] },
+    { name: 'the money for one credit came back and all were used: the last poster', credits: 0, amount: 333,
+      unlocks: [unlock('ocean', '2026-09-03T00:00:00Z'), unlock('space', '2026-09-04T00:00:00Z'), unlock('cats', '2026-09-02T00:00:00Z')],
+      left: ['ocean', null, 'cats'] },
+    { name: 'an earlier pack unlocked the poster, and this one paid for a PowerPoint file', credits: 2, amount: 999,
+      unlocks: [unlock('cats', '2026-08-02T00:00:00Z')], left: ['cats'] },
+    { name: 'somebody else unlocked a poster that day', credits: 2, amount: 999,
+      unlocks: [unlock('theirs', '2026-09-02T00:00:00Z', 'user-2')], left: ['theirs'] },
+  ])('$name', async ({ credits, amount, unlocks, left }) => {
+    const db = memorySupabase({
+      users: [packUser({ export_credits: credits })],
+      billing_fulfilled_sessions: [packSession('cs_older', AUGUST), packSession('cs_pack', SEPTEMBER)],
+      glow_up_unlocks: unlocks,
+    });
+
+    await refundOutside(db, amount);
+
+    expect(db.tables.glow_up_unlocks!.map((row) => row.poster_id)).toEqual(left);
+  });
+
+  it('our own refund button: an unlock that slips in while Stripe sends the money back', async () => {
+    const db = memorySupabase({
+      users: [packUser({ export_credits: 3 })],
+      billing_fulfilled_sessions: [packSession('cs_pack', SEPTEMBER)],
+    });
+    const s = stripeFake({ refundAmount: 999 });
+    const sendBack = s.stripe.refunds.create.bind(s.stripe.refunds);
+    s.stripe.refunds.create = (async (...args: Parameters<typeof sendBack>) => {
+      db.tables.users![0]!.export_credits = 2;
+      db.tables.glow_up_unlocks!.push(unlock('cats', '2026-09-02T00:00:00Z'));
+      return sendBack(...args);
+    }) as typeof sendBack;
+
+    expect(await refundForUser(db.client, s.stripe, 'user-1', 'pack')).toEqual({ ok: true, amountCents: 999 });
+
+    expect(db.tables.glow_up_unlocks!.map((row) => row.poster_id)).toEqual([null]);
+    expect(db.tables.users![0]!.export_credits).toBe(0);
   });
 });
 

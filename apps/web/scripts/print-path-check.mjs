@@ -109,8 +109,8 @@
  *            with Firefox's name for it, Save to PDF; Margins None; the
  *            paper size if the dialog asks; nothing about "Background
  *            graphics"), or the Export tab says more than its
- *            one line ("Your browser's print window opens. Choose Save as
- *            PDF.") or lists steps of its own
+ *            one line ("When your browser's print window opens, choose
+ *            Save as PDF.") or lists steps of its own
  *   ALERT    with the window blocked (window.open returns null), an entry
  *            that prints does not show today's alert, word for word
  *   HEADER   the print window's screen view: its toolbar and steps cover
@@ -255,7 +255,7 @@ const TOL = 0.05;
  */
 const LINE_TOL = 0.15;
 const ALERT_TEXT = 'Popup blocked. Please allow popups for this site to use "Save PDF".';
-const SIDEBAR_LINE = 'Your browser’s print window opens. Choose Save as PDF.';
+const SIDEBAR_LINE = 'When your browser’s print window opens, choose Save as PDF.';
 const CREDIT_TEXT = 'made with postr.sh';
 const PRINT_SHEET = '#poster-print-root #poster-canvas';
 /** The editor's hints and prompts on the sheet (record 31's rule: never printed), the harness's own copy. */

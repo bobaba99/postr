@@ -5,6 +5,7 @@
  * `posters.data` (jsonb). Asset binaries live in Supabase Storage;
  * only storage paths (not base64) are stored here once Phase 5 ships.
  */
+import type { PosterLook } from './glowup';
 
 export type BlockType =
   | 'title'
@@ -371,4 +372,6 @@ export interface PosterDoc {
   institutions: Institution[];
   authors: Author[];
   references: Reference[];
+  /** The Glow up look it wears; absent = the plain poster. Read it through `readLook` (apps/web/src/glowup/look.ts). */
+  look?: PosterLook;
 }

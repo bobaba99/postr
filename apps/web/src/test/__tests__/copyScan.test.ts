@@ -199,4 +199,9 @@ describe('a tax note beside each price', () => {
     expect(taxed(`CA$9.99${'x'.repeat(41)} taxes`)).toEqual([false]);
     expect(taxed(`CA$9.99${'x'.repeat(33)} taxes`)).toEqual([true]);
   });
+
+  it('counts a note after the next price for that price only', () => {
+    const r = pricesWithTax('the 4-month term, CA$18.99, or 3 credits, CA$9.99 + applicable taxes.');
+    expect(r.map((p) => [p.price, p.taxed])).toEqual([['CA$18.99', false], ['CA$9.99', true]]);
+  });
 });

@@ -231,7 +231,7 @@
    "edits": [
     [
      "src/export/pptx/chartPicture.ts",
-     "  copy.setAttribute('width', String(px.w));\n  copy.setAttribute('height', String(px.h));\n",
+     "    copy.setAttribute('width', String(px.w));\n    copy.setAttribute('height', String(px.h));\n",
      ""
     ]
    ]

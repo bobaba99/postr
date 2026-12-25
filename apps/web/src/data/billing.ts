@@ -39,10 +39,10 @@ export function isAlreadySubscribedError(err: unknown): err is AlreadySubscribed
 }
 
 /**
- * The credit balance was already zero when a credit-based export tried to
- * spend one (409 no_credit, H-8). The export bytes were already produced,
- * so the caller zeroes its local balance and raises the paywall rather
- * than failing the export.
+ * The credit balance was already zero when something tried to spend one
+ * (409 no_credit, H-8). A PowerPoint file was already produced then, so the
+ * caller zeroes its local balance and raises the paywall rather than failing
+ * the export. Glow up asks before it prints, so it gave nothing away.
  */
 export class NoExportCreditError extends Error {
   constructor() {
@@ -55,14 +55,23 @@ export class NoExportCreditError extends Error {
  * Create a checkout session and return its hosted Stripe URL. From a French
  * page (`lang` 'fr') the API opens Stripe in Canadian French and returns to
  * the French result pages (apps/api/src/billing.ts create-checkout, fix
- * 26); an English page sends `{ sku }` only, as before.
+ * 26); an English page sends `{ sku }` only, as before. With a `posterId`
+ * the result pages lead back to that poster (pages/BillingResult.tsx).
  */
-export async function createCheckout(sku: BillingSku, lang: Lang = 'en'): Promise<string> {
+export async function createCheckout(
+  sku: BillingSku,
+  lang: Lang = 'en',
+  posterId?: string,
+): Promise<string> {
   let url: string | null;
   try {
+    const order = withPoster(
+      lang === 'fr' ? { sku, lang } : { sku },
+      posterId,
+    );
     ({ url } = await postJson<{ url: string | null }>(
       '/billing/create-checkout',
-      lang === 'fr' ? { sku, lang } : { sku },
+      order,
       { auth: true },
     ));
   } catch (err) {
@@ -75,8 +84,14 @@ export async function createCheckout(sku: BillingSku, lang: Lang = 'en'): Promis
   return url;
 }
 
+/** The checkout order, naming the poster to come back to when there is one. */
+function withPoster(order: { sku: BillingSku; lang?: Lang }, posterId: string | undefined) {
+  return posterId ? { ...order, poster_id: posterId } : order;
+}
+
 /**
- * Spend one export credit after a successful credit-based export.
+ * Spend one export credit after a successful PowerPoint export (Glow up
+ * takes its credit for a poster, in data/glowUp.ts).
  * Returns the remaining balance so the caller can apply it to plan state
  * (usePlan.applyCredits). Throws NoExportCreditError on 409 no_credit —
  * the balance was already zero. Best-effort for anything else: the export
@@ -100,8 +115,9 @@ export async function consumeExportCredit(): Promise<number | null> {
 }
 
 /**
- * Mark that a term holder took a paid export (stamps first_paid_export_at
- * server-side, used by the refund eligibility check). Best-effort: the
+ * Mark that a term holder took a paid export, a PowerPoint file or a PDF
+ * with Glow up (stamps first_paid_export_at server-side, used by the refund
+ * eligibility check). Best-effort: the
  * export already happened, so a failure here is logged, not surfaced.
  */
 export async function markPaidExport(): Promise<void> {
@@ -114,7 +130,8 @@ export interface RefundResult {
   /**
    * True when the refund ended the term: the server cancelled the Stripe
    * subscription immediately and dropped the row to the free plan (P0-1),
-   * so PowerPoint/LaTeX export is locked again. Always false for a pack.
+   * so PowerPoint/LaTeX export and Glow up are locked again, but for the
+   * posters a credit unlocked. Always false for a pack.
    */
   subscriptionCancelled: boolean;
 }

@@ -19,6 +19,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   ADJUSTMENTS_ENABLED,
+  GLOW_UP_ENABLED,
   EDITOR_EXTRAS_ENABLED,
   GALLERY_PUBLIC_ENABLED,
   IMPORT_ENABLED,
@@ -84,6 +85,8 @@ import { EditableExportButtons } from './sidebar/EditableExportButtons';
 // keeps the dormant module type-checked; restore the import together with
 // the rail tuple and the mount branch below.
 import { VersionPanel } from './VersionPanel';
+import { GlowUpSection } from '@/glowup/GlowUpSection';
+import { useGlowUpStore } from '@/glowup/glowUpStore';
 import { CopyDesignModal } from '@/components/CopyDesignModal';
 import {
   JustRefreshedBanner,
@@ -327,6 +330,7 @@ const iconBtnStyle: CSSProperties = {
 
 export function Sidebar(props: SidebarProps) {
   const tab = props.activeTab;
+  const isGlowUpOpen = useGlowUpStore((state) => state.open) && GLOW_UP_ENABLED;
   const setTab = props.onChangeTab;
   const [presetName, setPresetName] = useState('');
   // Transient "just saved" flash on the Save-as-preset button so
@@ -754,7 +758,9 @@ export function Sidebar(props: SidebarProps) {
           />
         )}
 
-        {tab === 'style' && (
+        {/* The Glow up panel takes the Style tab's place while it is open. */}
+        {tab === 'style' && isGlowUpOpen && <GlowUpSection />}
+        {tab === 'style' && !isGlowUpOpen && (
           <StyleTab
             paletteName={props.paletteName}
             onChangePalette={props.onChangePalette}
@@ -1205,7 +1211,7 @@ function ExportTab(props: {
           dialog's steps (the MVP design doc §3.10; record 30). The two
           lists used to disagree. */}
       <div style={{ fontSize: 12, color: '#6b7280', marginTop: 6, lineHeight: 1.5 }}>
-        Your browser’s print window opens. Choose Save as PDF.
+        When your browser’s print window opens, choose Save as PDF.
       </div>
 
       <div style={labelStyle}>✎ Editable formats</div>

@@ -36,16 +36,16 @@ const commandKey = (e: globalThis.KeyboardEvent) =>
  * closes can take focus (round-7 audit, A7-4): otherwise a visible modal
  * dialog sat with focus behind it until the next key.
  */
-const openDialogs = new Set<{ content: () => HTMLElement | null; first: () => HTMLElement | null }>();
+export const openDialogs = new Set<{ content: () => HTMLElement | null; first: () => HTMLElement | null }>();
 
-function focusDialogInView() {
+export function focusDialogInView() {
   for (const d of openDialogs) {
     const content = d.content();
     if (content && inView(content) && !content.contains(document.activeElement)) d.first()?.focus();
   }
 }
 
-function inView(content: HTMLElement): boolean {
+export function inView(content: HTMLElement): boolean {
   if (content.closest('[inert]')) return false;
   for (const other of document.querySelectorAll<HTMLElement>('[aria-modal="true"]')) {
     if (other === content || other.contains(content) || content.contains(other)) continue;
@@ -316,7 +316,7 @@ export function ConfirmModal({
  * or first control, on the dialog itself after a click on its text, or on
  * the page if it fell out.
  */
-function trapTab(e: globalThis.KeyboardEvent, content: HTMLElement, first: () => HTMLElement | null) {
+export function trapTab(e: globalThis.KeyboardEvent, content: HTMLElement, first: () => HTMLElement | null) {
   const focusables = Array.from(content.querySelectorAll<HTMLElement>(FOCUSABLE));
   if (focusables.length === 0) {
     e.preventDefault();

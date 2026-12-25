@@ -1,0 +1,66 @@
+/* The pieces of the look on the poster: the tint under the pointer, the way back after a drag, and how a name comes in. */
+
+.postr-glow-shapes {
+  pointer-events: none;
+}
+
+/* Only what is drawn takes the pointer: around it, the editor's sheet does. */
+.postr-glow-shape {
+  pointer-events: visiblePainted;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--dur-press) var(--ease-out);
+}
+
+/* One color for the whole piece. Open lines keep their fill="none", or they would close into areas. */
+.postr-glow-shape,
+.postr-glow-shape [fill]:not([fill='none']) {
+  fill: rgb(26 111 163);
+}
+.postr-glow-shape [stroke]:not([stroke='none']) {
+  stroke: rgb(26 111 163);
+}
+
+/* Lines and small icons take the pointer a little beside them too. Like the shapes, this unseen edge stays off the words. */
+.postr-glow-shape[data-thin] :not([stroke], [stroke] *, [fill='none'], [fill='none'] *) {
+  stroke: transparent;
+  stroke-width: var(--postr-glow-beside);
+  vector-effect: non-scaling-stroke;
+}
+
+/* A picked piece has its frame. */
+@media (hover: hover) and (pointer: fine) {
+  .postr-glow-shape:not([data-picked]):hover {
+    opacity: 0.2;
+  }
+}
+
+/*
+ * Held, the drawing and its frame are under the pointer at once. Let go, they have no shift any more and glide to
+ * their place. The first rule is for the look itself: LookLayer.tsx shifts it.
+ */
+[data-postr-look] [data-piece='drawing']:not([style*='translate']),
+.postr-glow-follows:not([style*='translate']) {
+  transition: translate var(--dur-base) var(--ease-out);
+}
+
+.postr-glow-name {
+  animation: postr-glow-name-in var(--dur-fast) var(--ease-out);
+}
+@keyframes postr-glow-name-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* The app's focus ring (index.css), in Glow up's color. */
+.postr-glow-remove:focus-visible {
+  outline-color: #b8acff !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-postr-look] [data-piece='drawing']:not([style*='translate']),
+  .postr-glow-follows:not([style*='translate']) {
+    transition: none;
+  }
+}
