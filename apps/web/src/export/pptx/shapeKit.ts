@@ -121,7 +121,10 @@ export function captionSplit(
 ): { caption: SubBox | null; content: SubBox; note: SubBox | null } {
   const shown = ctx.look?.figures[b.id];
   if (shown) {
-    const place = ([left, top, right, bottom]: Box) => rect({ x: left, y: top, w: right - left, h: bottom - top }, ctx.scale);
+    // A picture can be dragged so flat that the sheet shows nothing of it. The library writes a size of 0 as one inch.
+    const least = 0.01;
+    const place = ([left, top, right, bottom]: Box) =>
+      rect({ x: left, y: top, w: Math.max(least, right - left), h: Math.max(least, bottom - top) }, ctx.scale);
     return { caption: shown.caption && place(shown.caption), content: place(shown.body), note: shown.note && place(shown.note) };
   }
   const box = rect(b, ctx.scale);

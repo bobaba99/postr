@@ -39,6 +39,7 @@ import { stripAckBlock } from '../stripAckBlock';
 import { colophonMarkPngDataUri } from '../colophonMarkPng';
 import {
   POSTER_LAYOUT,
+  buildFittingMasters,
   buildMasters,
   resolveMasterPalette,
   safeFontFamily,
@@ -456,7 +457,9 @@ export async function exportPosterPptx(
 
   // Named layouts, offered in PowerPoint's New Slide / Layout gallery.
   // The first is the empty `POSTER_LAYOUT` used by the poster slide.
-  for (const master of buildMasters(doc, plan.slideWidthIn, plan.slideHeightIn, plan.scale)) {
+  // Under a look they fit a slide of any size; a plain file stays as it was.
+  const layoutsFor = options.look ? buildFittingMasters : buildMasters;
+  for (const master of layoutsFor(doc, plan.slideWidthIn, plan.slideHeightIn, plan.scale)) {
     pptx.defineSlideMaster(master);
   }
 

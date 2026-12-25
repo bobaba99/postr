@@ -41,6 +41,12 @@ const GAP_IN = 0.6;
 /** Title + authors band height, matching templates.ts HEADER_HEIGHT. */
 const HEADER_IN = 7.1;
 
+/** About the smallest width and height among the sizes on Postr's list
+ *  (24 and 33.1). The fixed heights in the layouts (title band, headings)
+ *  leave room for text on a slide of this size. */
+const ROOMY_WIDTH_IN = 24;
+const ROOMY_HEIGHT_IN = 33;
+
 const hex = (css: string | null | undefined, fallback: string): string =>
   cssColorToHex6(css ?? null) ?? fallback;
 
@@ -435,6 +441,44 @@ export function buildMasters(
   };
 
   return [posterLayout, threeCol, twoCol, billboard, sidebar, blank];
+}
+
+/** A part of a layout, moved and made smaller with the layout. Its letters keep their size. */
+function shrunk(object: MasterObject, across: number, down: number): MasterObject {
+  const smaller = <T extends PptxGenJS.PositionProps>(part: T): T => ({
+    ...part,
+    x: Number(part.x) * across,
+    y: Number(part.y) * down,
+    w: Number(part.w) * across,
+    h: Number(part.h) * down,
+  });
+  if ('placeholder' in object) {
+    const { options, text } = object.placeholder;
+    return { placeholder: { options: smaller(options), text } };
+  }
+  if ('rect' in object) return { rect: smaller(object.rect) };
+  if ('line' in object) return { line: smaller(object.line) };
+  return object;
+}
+
+/**
+ * The same layouts, made to fit a small slide: drawn for a roomy one, then
+ * shrunk along the side that is short of room. `buildMasters` gives a text
+ * box a height below zero on a slide lower than 24.5 in, which the file
+ * format forbids (docs/bugs/2026-12-25-empty-layouts-with-a-height-below-zero.md).
+ */
+export function buildFittingMasters(
+  doc: PosterDoc,
+  slideW: number,
+  slideH: number,
+  scale: number,
+): PptxGenJS.SlideMasterProps[] {
+  const roomyW = Math.max(slideW, ROOMY_WIDTH_IN);
+  const roomyH = Math.max(slideH, ROOMY_HEIGHT_IN);
+  return buildMasters(doc, roomyW, roomyH, scale).map((master) => ({
+    ...master,
+    objects: master.objects?.map((object) => shrunk(object, slideW / roomyW, slideH / roomyH)),
+  }));
 }
 
 // ── theme colours ────────────────────────────────────────────────────

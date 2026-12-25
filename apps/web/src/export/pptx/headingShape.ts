@@ -60,8 +60,12 @@ function addAsSaved(slide: PptxGenJS.Slide, b: Block, words: PptxGenJS.TextProps
 function addAsShown(slide: PptxGenJS.Slide, b: Block, words: PptxGenJS.TextProps[], opts: PptxGenJS.TextPropsOptions, color: string, ctx: Ctx): void {
   const { border, fill } = ctx.doc.headingStyle;
   const height = ctx.look?.heights[b.id] ?? b.h;
-  /** A part of the heading, in poster units from the corner of its block. It turns with the block, around the block's middle. */
-  const part = (x: number, y: number, w: number, h: number) => {
+  /**
+   * A part of the heading, in poster units from the corner of its block. It turns with the block, around the block's
+   * middle. In a block narrower than its own frame it stays one unit wide: the format forbids a width below zero.
+   */
+  const part = (x: number, y: number, width: number, h: number) => {
+    const w = Math.max(1, width);
     const angle = ((b.rotation ?? 0) * Math.PI) / 180;
     const [right, down] = [x + (w - b.w) / 2, y + (h - height) / 2]; // from the middle of the block to the middle of the part
     const middle = {

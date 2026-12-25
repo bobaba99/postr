@@ -515,6 +515,17 @@ describe('a heading that somebody turned, on a poster with a look', () => {
     expect(own.place.map((length) => length / inches(0.1))).toEqual(place.map((length) => expect.closeTo(length, 3)));
     expect([own, words].map((each) => settings(each, 'a:xfrm', 'rot'))).toEqual([[`${rotation * 60_000}`], [`${rotation * 60_000}`]]);
   });
+
+  // A PowerPoint file that somebody brings along can hold a box as narrow as a letter. The frame takes 2 or 3 units of it.
+  it.each([['box', 1], ['box', 3], ['thick', 1], ['bottom', 1]] as const)(
+    'keeps a width above zero in each of its parts where its block is narrower than the frame: %s, %s wide',
+    async (border, w) => {
+      const blocks = makeFixtureDoc().blocks.map((block) => (block.id === 'head1' ? { ...block, w, rotation: 90 } : block)); // turned, it draws its own line
+      const slide = await slideOf(LOOK, { ...headingsWith(border), blocks });
+      expect(slide.filter(({ place: [, , width, height] }) => width <= 0 || height < 0).map(({ name }) => name)).toEqual([]);
+      expect(slide.flatMap((object) => settings(object, 'a:gd', 'fmla')).filter((corner) => !/^val \d+$/.test(corner!))).toEqual([]);
+    },
+  );
 });
 
 describe('a figure or a table on a poster with a look', () => {
@@ -540,6 +551,16 @@ describe('a figure or a table on a poster with a look', () => {
     expect(slide.find(({ element }) => element.nodeName === 'p:pic')!.place).toEqual(shown(scale, PICTURE.body));
     expect(saying(slide, 'Nap duration').place).toEqual(shown(scale, PICTURE.caption));
     expect(saying(slide, 'Drawn by a cat').place).toEqual(shown(scale, PICTURE.note));
+  });
+
+  // Somebody can drag a wide picture so small that no height is left. The library writes a size of 0 as one inch.
+  it.each([
+    ['is nowhere to be seen', [260, 95, 260, 95]],
+    ['is nowhere to be seen, with edges that were rounded past each other', [48.59, 95, 48.58, 95]],
+  ] as const)('a picture that %s on the sheet is so in the file too', async (_what, body) => {
+    const slide = await slideOf({ ...LOOK, places: { ...LOOK.places, figures: { img1: { ...PICTURE, body } } } }, { blocks });
+    const sides = slide.find(({ element }) => element.nodeName === 'p:pic')!.place.slice(2);
+    expect(sides.filter((side) => side <= 0 || side > inches(0.01))).toEqual([]);
   });
 
   it('has the words of its caption at the very edge, and those of its note 0.4 inches down, as on the sheet', async () => {
@@ -681,6 +702,53 @@ describe('a look without some of its pieces', () => {
     expect([settings(line, 'a:ln', 'w'), colorIn(line.element)]).toEqual([[`${inches(thickness)}`], '7C6AED']);
     expect(settings(line, 'a:alpha', 'val'), 'how much of the color').toEqual(share ? [share] : []);
   });
+});
+
+/** The empty layouts that PowerPoint offers for a new slide: where each of their boxes lies, and the size of the slide. */
+async function layoutsOf(...args: Parameters<typeof fileOf>) {
+  const parts = unzipSync((await fileOf(...args)).bytes);
+  const xml = (part: string) => new DOMParser().parseFromString(strFromU8(parts[part]!), 'application/xml');
+  const sides = (element: Element, names: [string, string]) => names.map((name) => Number(element.getAttribute(name))) as [number, number];
+  const boxes = Object.keys(parts).filter((part) => /^ppt\/slideLayouts\/slideLayout\d+\.xml$/.test(part)).flatMap((part) =>
+    [...xml(part).getElementsByTagName('p:sp')].map((shape) => {
+      const [x, y] = sides(shape.getElementsByTagName('a:off')[0]!, ['x', 'y']);
+      const [width, height] = sides(shape.getElementsByTagName('a:ext')[0]!, ['cx', 'cy']);
+      return { x, y, width, height, holdsWords: shape.getElementsByTagName('p:ph').length > 0 };
+    }));
+  return { boxes, slide: sides(xml('ppt/presentation.xml').getElementsByTagName('p:sldSz')[0]!, ['cx', 'cy']) };
+}
+
+describe('the empty layouts for a new slide, in the file of a poster with a look', () => {
+  // The format forbids a height below zero. On a slide lower than 24.5 inches the boxes for text got one.
+  it.each([
+    ['36 by 24 inches', 36, 24],
+    ['A1 on its side', 33.1, 23.4],
+    ['72 by 48 inches, which PowerPoint takes at half size', 72, 48],
+    ['a slide that somebody brought along', 13.33, 7.5],
+    ['the smallest sheet that Postr draws', 3, 3],
+    ['a strip of 4 by 36 inches', 4, 36],
+    ['a strip of 10 by 57 inches, at half size too', 10, 57],
+  ])('lie on the slide with all their boxes, each with a width and a height: %s', async (_size, widthIn, heightIn) => {
+    const { boxes, slide: [right, bottom] } = await layoutsOf(LOOK, { widthIn, heightIn });
+    expect(boxes.length).toBeGreaterThan(30);
+    const isOnTheSlide = ({ x, y, width, height }: (typeof boxes)[number]) => x >= 0 && y >= 0 && width > 0 && height >= 0 && x + width <= right + 1 && y + height <= bottom + 1;
+    expect(boxes.filter((box) => !isOnTheSlide(box) || (box.holdsWords && box.height === 0))).toEqual([]);
+  });
+
+  it.each([
+    ['a low slide keeps the widths', 36, 24, 'width'],
+    ['a narrow slide keeps the heights, and with them the room for lines', 10, 48, 'height'],
+  ] as const)('are made smaller only along the side that is short of room: %s', async (_which, widthIn, heightIn, kept) => {
+    const sides = async (look: LookOnPaper | null) => (await layoutsOf(look, { widthIn, heightIn })).boxes.map((box) => box[kept]);
+    expect(await sides(LOOK)).toEqual(await sides(null));
+  });
+
+  it.each([['48 by 36 inches', 48, 36], ['24 by 36 inches', 24, 36], ['A0 on its side', 46.8, 33.1]])(
+    'are those of a plain poster at the sizes on Postr’s list: %s',
+    async (_size, widthIn, heightIn) => {
+      expect(await layoutsOf(LOOK, { widthIn, heightIn })).toEqual(await layoutsOf(null, { widthIn, heightIn }));
+    },
+  );
 });
 
 describe('the file opened in Postr again', () => {
