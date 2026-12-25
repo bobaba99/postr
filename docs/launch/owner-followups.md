@@ -51,6 +51,12 @@ Detail: `docs/legal/quebec-law-25.md` (internal, not legal advice) and record 24
   §6 (Resila owns it; a poster that has it may be printed, presented and published; the
   artwork may not be reused for other products), which also hold after a term ends.
 
+- **Disputed payments (2026-12-24), Terms §7.** When a buyer's bank opens a dispute, Postr
+  now pauses what the payment bought: the term, or the pack's credits and the posters they
+  unlocked. A won dispute gives it back, a term with the time it had left and without a
+  renewal. The Terms cover refunds and say nothing about bank disputes yet. Worth a
+  sentence in §7, in English and French, the next time counsel looks at it.
+
 ## 2. Things only you can do
 
 - **Stripe Dashboard text.** Product names and descriptions shown on Stripe Checkout

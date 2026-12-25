@@ -359,27 +359,22 @@ describe('handleSubscriptionChange — status transitions', () => {
     expect(payload.subscription_status).toBe('past_due');
   });
 
-  it('deleted / canceled REVOKES access, keeping plan and expiry consistent', async () => {
+  // end_subscription() sets plan and expiry together, in one step
+  // (supabase/tests/disputed_payments_test.sql).
+  it.each(['canceled', 'unpaid'] as const)('%s REVOKES access with one call of the database', async (status) => {
     const fake = fakeSupabase({ lookupUserId: 'user-1' });
-    await handleSubscriptionChange(fake.client, fakeSub({ status: 'canceled' }));
-    const { payload } = fake.updates[0]!;
-    expect(payload.plan).toBe('free');
-    expect(payload.subscription_status).toBe('canceled');
-    // expiry set to now (past) so no code path grants access
-    expect(new Date(payload.plan_expires_at as string).getTime()).toBeLessThanOrEqual(Date.now() + 1000);
-  });
-
-  it('unpaid (terminal) also revokes', async () => {
-    const fake = fakeSupabase({ lookupUserId: 'user-1' });
-    await handleSubscriptionChange(fake.client, fakeSub({ status: 'unpaid' }));
-    expect(fake.updates[0]!.payload.plan).toBe('free');
+    await handleSubscriptionChange(fake.client, fakeSub({ status }));
+    expect(fake.rpcs).toEqual([
+      { fn: 'end_subscription', args: { p_user_id: 'user-1', p_subscription_id: 'sub_1', p_status: status } },
+    ]);
+    expect(fake.updates).toEqual([]);
   });
 
   it('reconciles the user by subscription id (lookup resolves)', async () => {
     const fake = fakeSupabase({ lookupUserId: 'user-42', storedSubscriptionId: 'sub_9' });
     await handleSubscriptionChange(fake.client, fakeSub({ id: 'sub_9', status: 'canceled', metadata: {} }));
-    // it updated a row (found the user); no throw
-    expect(fake.updates).toHaveLength(1);
+    // it found the user; no throw
+    expect(fake.rpcs.map(({ args }) => args.p_user_id)).toEqual(['user-42']);
   });
 
   it('throws when the user cannot be reconciled (→ 500 → Stripe retry)', async () => {

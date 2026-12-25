@@ -7,11 +7,8 @@
  *   - `charge.refunded` no longer embeds `charge.refunds` → list them
  *     with `stripe.refunds.list({ charge })`.
  *   - `refund.created` / `refund.updated` carry the Refund itself.
- *   - `Charge.invoice` is gone → classify term vs pack by resolving the
- *     PaymentIntent's invoice through the InvoicePayment resource and
- *     comparing the invoice's subscription with the user's stored
- *     stripe_subscription_id; a pack is attributed through its Checkout
- *     Session in billing_fulfilled_sessions.
+ *   - `Charge.invoice` is gone → purchaseOfPayment.ts tells term from pack
+ *     by the payment.
  *
  * Conservative by construction: a refund that cannot be attributed to
  * the user's term OR to one of their fulfilled pack sessions is logged
@@ -25,20 +22,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';
 import { finiteCents, isSubstantiallyFullRefund, packCreditsForRefundAmount } from './constants.js';
-import { findInvoiceForPaymentIntent, subscriptionIdFromInvoice } from './invoicePayments.js';
+import { idOf } from './invoicePayments.js';
+import { findPurchase } from './purchaseOfPayment.js';
 import { recordRefundAndRevoke } from './refundLedger.js';
 import { cancelSubscriptionImmediately } from './termCancel.js';
-
-interface UserBillingRow {
-  id: string;
-  stripe_subscription_id: string | null;
-}
-
-function idOf(value: unknown): string | null {
-  if (typeof value === 'string' && value) return value;
-  const id = (value as { id?: unknown } | null | undefined)?.id;
-  return typeof id === 'string' ? id : null;
-}
 
 function logUnattributable(refundId: string, detail: Record<string, unknown>): void {
   // eslint-disable-next-line no-console
@@ -99,68 +86,36 @@ export async function reconcileExternalRefund(
       : chargeId
         ? await stripe.charges.retrieve(chargeId)
         : null;
-  const customerId = idOf(charge?.customer);
-  if (!customerId) {
-    logUnattributable(refund.id, { reason: 'no_customer', chargeId });
-    return;
-  }
-
-  const { data: userRow, error: userErr } = await supabase
-    .from('users')
-    .select('id, stripe_subscription_id')
-    .eq('stripe_customer_id', customerId)
-    .maybeSingle();
-  // More than one users row for this customer id (maybeSingle → PGRST116)
-  // is a data fault: refuse loudly rather than attribute the refund to
-  // whichever row came back (→ 500 → Stripe redelivers once fixed).
-  if (userErr) {
-    throw new Error(`ambiguous customer ${customerId} for refund ${refund.id}: ${userErr.message}`);
-  }
-  const user = userRow as UserBillingRow | null;
-  if (!user?.id) {
-    logUnattributable(refund.id, { reason: 'no_user_for_customer', customerId });
-    return;
-  }
-
-  const paymentIntentId = idOf(refund.payment_intent) ?? idOf(charge?.payment_intent);
-  if (!paymentIntentId) {
-    logUnattributable(refund.id, { reason: 'no_payment_intent', userId: user.id });
+  const purchase = await findPurchase(supabase, stripe, {
+    charge,
+    paymentIntentId: idOf(refund.payment_intent) ?? idOf(charge?.payment_intent),
+    label: `refund ${refund.id}`,
+  });
+  if (purchase.kind === 'none') {
+    logUnattributable(refund.id, purchase.detail);
     return;
   }
   const amountCents = finiteCents(refund.amount);
 
-  // TERM? The PaymentIntent paid an invoice whose subscription is the
-  // user's stored term subscription.
-  const invoice = await findInvoiceForPaymentIntent(stripe, paymentIntentId);
-  const invoiceSubscriptionId = subscriptionIdFromInvoice(invoice);
-  if (invoiceSubscriptionId) {
-    if (invoiceSubscriptionId !== user.stripe_subscription_id) {
-      logUnattributable(refund.id, {
-        reason: 'subscription_mismatch',
-        userId: user.id,
-        invoiceSubscriptionId,
-        storedSubscriptionId: user.stripe_subscription_id,
-      });
-      return;
-    }
+  if (purchase.kind === 'term') {
     // A partial refund of the term invoice revokes nothing and is NOT
     // ledgered, so a later corrective full refund still applies.
-    const invoiceAmountPaid = finiteCents(invoice?.amount_paid);
+    const invoiceAmountPaid = finiteCents(purchase.invoice.amount_paid);
     if (!isSubstantiallyFullRefund(amountCents, invoiceAmountPaid)) {
       logUnattributable(refund.id, {
         reason: 'partial_term_refund',
-        userId: user.id,
+        userId: purchase.userId,
         amountCents,
         invoiceAmountPaid,
-        subscriptionId: invoiceSubscriptionId,
+        subscriptionId: purchase.subscriptionId,
       });
       return;
     }
     // Cancel BEFORE the ledger write: if the cancel fails we throw (→ 500
     // → retry) without having recorded the refund, so the retry cancels.
-    await cancelSubscriptionImmediately(stripe, invoiceSubscriptionId);
+    await cancelSubscriptionImmediately(stripe, purchase.subscriptionId);
     await recordRefundAndRevoke(supabase, {
-      userId: user.id,
+      userId: purchase.userId,
       kind: 'term',
       refundId: refund.id,
       amountCents,
@@ -170,46 +125,12 @@ export async function reconcileExternalRefund(
     return;
   }
 
-  // PACK? The PaymentIntent belongs to a Checkout Session we fulfilled
-  // for THIS user with export credits.
-  const sessionId = await findFulfilledPackSession(supabase, stripe, user.id, paymentIntentId);
-  if (!sessionId) {
-    logUnattributable(refund.id, { reason: 'no_invoice_no_pack_session', userId: user.id, paymentIntentId });
-    return;
-  }
   await recordRefundAndRevoke(supabase, {
-    userId: user.id,
+    userId: purchase.userId,
     kind: 'pack',
     refundId: refund.id,
     amountCents,
     creditsRevoked: packCreditsForRefundAmount(amountCents),
-    sessionId,
+    sessionId: purchase.sessionId,
   });
-}
-
-/**
- * The fulfilled pack session (credits_granted > 0, this user) whose
- * Checkout Session was paid by `paymentIntentId`, or null.
- */
-async function findFulfilledPackSession(
-  supabase: SupabaseClient,
-  stripe: Stripe,
-  userId: string,
-  paymentIntentId: string,
-): Promise<string | null> {
-  const { data: sessions } = await stripe.checkout.sessions.list({
-    payment_intent: paymentIntentId,
-    limit: 10,
-  });
-  for (const session of sessions) {
-    const { data } = await supabase
-      .from('billing_fulfilled_sessions')
-      .select('session_id')
-      .eq('session_id', session.id)
-      .eq('user_id', userId)
-      .gt('credits_granted', 0)
-      .maybeSingle();
-    if (data) return session.id;
-  }
-  return null;
 }

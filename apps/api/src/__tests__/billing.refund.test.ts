@@ -529,6 +529,23 @@ describe('handleChargeRefunded — modern payload (no charge.refunds, no charge.
     ]);
   });
 
+  it("a refund of a pack that another account bought is logged and revokes nothing", async () => {
+    const db = memorySupabase({
+      users: [termUser({ plan: 'free' })],
+      billing_fulfilled_sessions: [{ session_id: 'cs_theirs', user_id: 'user-2', credits_granted: 3 }],
+    });
+    const s = stripeFake({
+      refundsByCharge: [externalRefund({ id: 're_theirs', amount: 999, payment_intent: 'pi_theirs' })],
+      sessionsForPaymentIntent: { pi_theirs: [{ id: 'cs_theirs' }] },
+    });
+
+    await handleChargeRefunded(db.client, s.stripe, modernCharge({ payment_intent: 'pi_theirs' }));
+
+    expect(db.tables.users![0]!.export_credits).toBe(3);
+    expect(db.tables.billing_refunds).toEqual([]);
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringMatching(/unattributable/i), expect.anything());
+  });
+
   it('an UNATTRIBUTABLE refund (no invoice, no fulfilled session) is logged and revokes NOTHING', async () => {
     const db = memorySupabase({ users: [termUser()] });
     const s = stripeFake({

@@ -69,6 +69,7 @@ import { recordRefundAndRevoke } from './billing/refundLedger.js';
 import { fulfillPack } from './billing/packFulfillment.js';
 import { refundPack } from './billing/packRefund.js';
 import { answerGlowUpUnlock, readPosterId } from './billing/glowUpUnlock.js';
+import { handleDispute } from './billing/disputes.js';
 import {
   handleChargeRefunded,
   reconcileExternalRefund,
@@ -201,6 +202,14 @@ export function createBillingWebhookRouter(deps: BillingDeps = {}): Router {
             supabase,
             stripe,
             event.data.object as Stripe.Refund,
+          );
+        } else if (event.type.startsWith('charge.dispute.')) {
+          // The buyer's bank opened, changed or decided a dispute. The
+          // status on the Dispute says which (billing/disputes.ts).
+          await handleDispute(
+            supabase,
+            stripe,
+            event.data.object as Stripe.Dispute,
           );
         }
         // Every other event type (including async_payment_failed) is
@@ -867,7 +876,8 @@ export async function handleInvoicePaid(
  *     period lapses — correct.
  *   - any other status (canceled / unpaid / incomplete_expired / …) → set
  *     plan='free' AND plan_expires_at=now() so the two signals never
- *     contradict (no code path can grant a canceled user access).
+ *     contradict (no code path can grant a canceled user access). Time
+ *     that a won dispute gave back runs on (end_subscription()).
  *     `unpaid` revokes but is NOT irreversible: when the customer pays
  *     the open invoice Stripe reports the SAME subscription `active`
  *     again and advanceTermAccess re-grants it (subscriptionGuard.ts).
@@ -957,15 +967,14 @@ export async function handleSubscriptionChange(
   // operator-visible error (P0-3).
   const stored = await readTermRow(supabase, userId, 'handleSubscriptionChange');
   if (!stored || !canRevokeTerm(stored, sub.id)) return;
-  const { error } = await supabase
-    .from('users')
-    .update({
-      plan: 'free',
-      plan_expires_at: new Date().toISOString(),
-      subscription_status: sub.status,
-    })
-    .match({ id: userId, stripe_subscription_id: sub.id });
-  if (error) throw new Error(`subscription revoke update: ${error.message}`);
+  // One step in the database: time that a won dispute gave back outlasts
+  // every subscription.
+  const { error } = await supabase.rpc('end_subscription' as never, {
+    p_user_id: userId,
+    p_subscription_id: sub.id,
+    p_status: sub.status,
+  } as never);
+  if (error) throw new Error(`subscription revoke: ${error.message}`);
 }
 
 /**

@@ -93,6 +93,19 @@ describe('SubscriptionPanel — term refund', () => {
   });
 });
 
+describe('SubscriptionPanel — what the term does next', () => {
+  it('says that a running subscription renews', () => {
+    renderPanel(plan());
+    expect(screen.getByText(/renews every 4 months until you cancel/i)).toBeInTheDocument();
+  });
+
+  it('says that a term given back after a won dispute ends without a renewal', () => {
+    renderPanel(plan({ subscriptionStatus: 'canceled' }));
+    expect(screen.getByText(/doesn’t renew/i)).toBeInTheDocument();
+    expect(screen.queryByText(/renews every/i)).toBeNull();
+  });
+});
+
 describe('SubscriptionPanel — pack refund', () => {
   it('reports the amount without a cancellation line and refreshes the balance', async () => {
     billing.requestRefund.mockResolvedValue({ amountCents: 999, subscriptionCancelled: false });

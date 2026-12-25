@@ -1,7 +1,7 @@
 /**
  * The played database and the played Stripe of the billing tests.
  *
- * `memorySupabase` keeps the tables the refunds touch, with real filters and
+ * `memorySupabase` keeps the tables that refunds and disputes touch, with real filters and
  * unique keys, so a write that matches no row shows. `stripeFake` answers in
  * the shapes of our pinned API version and records every call. What the
  * database functions do by themselves is tested in supabase/tests; here they
@@ -10,7 +10,7 @@
 import express from 'express';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';
-import { createBillingRouter } from '../billing.js';
+import { createBillingRouter, createBillingWebhookRouter } from '../billing.js';
 
 export const DAY = 24 * 60 * 60 * 1000;
 export const NOW_SEC = Math.floor(Date.now() / 1000);
@@ -20,22 +20,31 @@ export type Row = Record<string, unknown>;
 /**
  * In-memory Supabase: real row filtering, UNIQUE on
  * billing_fulfilled_sessions.session_id, and the database functions of paid
- * exports and refunds. Every write is observable through `tables`, every
- * function call through `rpcs`.
+ * exports, refunds and disputes. Every write is observable through `tables`,
+ * every function call through `rpcs`.
  */
 export function memorySupabase(seed: {
   users?: Row[];
   billing_refunds?: Row[];
   billing_fulfilled_sessions?: Row[];
+  billing_disputes?: Row[];
 }) {
   const tables: Record<string, Row[]> = {
     users: seed.users ?? [],
     billing_refunds: seed.billing_refunds ?? [],
     billing_fulfilled_sessions: seed.billing_fulfilled_sessions ?? [],
+    billing_disputes: seed.billing_disputes ?? [],
   };
   const rpcs: Array<{ fn: string; args: Row }> = [];
   const uniqueKeys: Record<string, string> = { billing_fulfilled_sessions: 'session_id' };
 
+  /** The plan lasts at least as long as the time that won disputes gave back. */
+  const keepReturnedTerm = (user: Row) => {
+    const ends = tables.billing_disputes!
+      .filter((each) => each.user_id === user.id && Date.parse(each.term_returned_until as string) > Date.now())
+      .map((each) => each.term_returned_until as string);
+    if (ends.length > 0) Object.assign(user, { plan: 'term', plan_expires_at: [...ends, user.plan_expires_at as string].sort().at(-1) });
+  };
   const isHeld = (user?: Row) => ((user?.exports_held_until as string) ?? '') > new Date().toISOString();
   const functions: Record<string, (args: Row, user?: Row) => unknown> = {
     consume_export_credit(_args, user) {
@@ -64,6 +73,41 @@ export function memorySupabase(seed: {
       }
       if (user) user.exports_held_until = null;
       return isNew;
+    },
+    /** One dispute per payment, no posters, and no time goes by while it runs. */
+    record_dispute(args, user) {
+      if (!user) return false;
+      const states = ['needs_response', 'under_review', 'lost', 'won'];
+      const disputes = tables.billing_disputes!;
+      if (!disputes.some((each) => each.dispute_id === args.p_dispute_id)) {
+        disputes.push({
+          dispute_id: args.p_dispute_id, status: args.p_status, user_id: args.p_user_id, payment_intent_id: args.p_payment_intent_id,
+          kind: args.p_kind, subscription_id: args.p_subscription_id, session_id: args.p_session_id,
+          paused_at: null, returned_at: null, term_end: null, term_returned_until: null, credits: 0,
+        });
+      }
+      const dispute = disputes.find((each) => each.dispute_id === args.p_dispute_id)!;
+      if (states.indexOf(args.p_status as string) > states.indexOf(dispute.status as string)) dispute.status = args.p_status;
+      const isPaused = dispute.status !== 'won';
+      const now = new Date().toISOString();
+      if (isPaused && !dispute.paused_at) {
+        const runs = user.plan === 'term' && user.stripe_subscription_id === dispute.subscription_id;
+        const credits = dispute.kind === 'pack' ? Math.min(3, user.export_credits as number) : 0;
+        Object.assign(dispute, { paused_at: now, term_end: runs ? user.plan_expires_at : null, credits });
+        user.export_credits = (user.export_credits as number) - credits;
+        if (runs) Object.assign(user, { plan: 'free', plan_expires_at: now, subscription_status: 'canceled' });
+      } else if (!isPaused && dispute.paused_at && !dispute.returned_at) {
+        Object.assign(dispute, { returned_at: now, term_returned_until: dispute.term_end });
+        user.export_credits = (user.export_credits as number) + (dispute.credits as number);
+        keepReturnedTerm(user);
+      }
+      return isPaused;
+    },
+    end_subscription(args, user) {
+      if (!user || user.stripe_subscription_id !== args.p_subscription_id) return null;
+      Object.assign(user, { plan: 'free', plan_expires_at: new Date().toISOString(), subscription_status: args.p_status });
+      keepReturnedTerm(user);
+      return null;
     },
   };
 
@@ -111,6 +155,7 @@ export function memorySupabase(seed: {
       select() { answersRows = true; return builder; },
       limit(count: number) { most = count; return builder; },
       not(col: string, _op: string, v: unknown) { preds.push((r) => r[col] !== v); return builder; },
+      is(col: string, v: null) { preds.push((r) => (r[col] ?? null) === v); return builder; },
       match(f: Row) { Object.entries(f).forEach(([c, v]) => preds.push((r) => r[c] === v)); return builder; },
       order(col: string, opts?: { ascending?: boolean }) {
         orders.push({ col, asc: opts?.ascending !== false });
@@ -307,5 +352,12 @@ export function billingApp(db: ReturnType<typeof memorySupabase>, stripe: Stripe
   const app = express();
   app.use(express.json());
   app.use(createBillingRouter({ getStripe: () => stripe, getSupabaseAdmin: () => supabase }));
+  return app;
+}
+
+/** The route that Stripe's events reach, over the same played database and Stripe. */
+export function webhookApp(db: ReturnType<typeof memorySupabase>, stripe: Stripe): express.Express {
+  const app = express();
+  app.use(createBillingWebhookRouter({ getStripe: () => stripe, getSupabaseAdmin: () => db.client }));
   return app;
 }

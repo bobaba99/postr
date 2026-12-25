@@ -168,6 +168,68 @@ export type Database = {
           },
         ]
       }
+      billing_disputes: {
+        Row: {
+          created_at: string
+          credits: number
+          dispute_id: string
+          kind: string
+          paused_at: string | null
+          payment_intent_id: string
+          poster_ids: string[]
+          returned_at: string | null
+          session_id: string | null
+          status: string
+          subscription_id: string | null
+          term_end: string | null
+          term_returned_until: string | null
+          unlock_ids: string[]
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          credits?: number
+          dispute_id: string
+          kind: string
+          paused_at?: string | null
+          payment_intent_id: string
+          poster_ids?: string[]
+          returned_at?: string | null
+          session_id?: string | null
+          status: string
+          subscription_id?: string | null
+          term_end?: string | null
+          term_returned_until?: string | null
+          unlock_ids?: string[]
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          credits?: number
+          dispute_id?: string
+          kind?: string
+          paused_at?: string | null
+          payment_intent_id?: string
+          poster_ids?: string[]
+          returned_at?: string | null
+          session_id?: string | null
+          status?: string
+          subscription_id?: string | null
+          term_end?: string | null
+          term_returned_until?: string | null
+          unlock_ids?: string[]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "billing_disputes_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       billing_fulfilled_sessions: {
         Row: {
           credits_granted: number
@@ -324,18 +386,21 @@ export type Database = {
         Row: {
           id: string
           poster_id: string | null
+          taken_back_at: string | null
           unlocked_at: string
           user_id: string
         }
         Insert: {
           id?: string
           poster_id?: string | null
+          taken_back_at?: string | null
           unlocked_at?: string
           user_id: string
         }
         Update: {
           id?: string
           poster_id?: string | null
+          taken_back_at?: string | null
           unlocked_at?: string
           user_id?: string
         }
@@ -783,6 +848,11 @@ export type Database = {
     Functions: {
       consume_export_credit: { Args: { p_user_id: string }; Returns: number }
       consume_review_credit: { Args: { p_user_id: string }; Returns: number }
+      end_subscription: {
+        Args: { p_status: string; p_subscription_id: string; p_user_id: string }
+        Returns: undefined
+      }
+      end_term: { Args: { p_user_id: string }; Returns: undefined }
       export_my_data: { Args: never; Returns: Json }
       fulfill_pack: {
         Args: {
@@ -803,11 +873,26 @@ export type Database = {
         Returns: number
       }
       is_gallery_admin: { Args: { uid: string }; Returns: boolean }
+      keep_returned_term: { Args: { p_user_id: string }; Returns: undefined }
       mark_first_paid_export: {
         Args: { p_user_id: string }
         Returns: undefined
       }
       mark_paid_export: { Args: { p_user_id: string }; Returns: boolean }
+      pause_pack: { Args: { p_dispute_id: string }; Returns: undefined }
+      pause_term: { Args: { p_dispute_id: string }; Returns: undefined }
+      record_dispute: {
+        Args: {
+          p_dispute_id: string
+          p_kind: string
+          p_payment_intent_id: string
+          p_session_id: string
+          p_status: string
+          p_subscription_id: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
       record_refund: {
         Args: {
           p_amount_cents: number
@@ -819,6 +904,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      return_purchase: { Args: { p_dispute_id: string }; Returns: undefined }
       revoke_export_credits: {
         Args: { p_amount: number; p_user_id: string }
         Returns: number

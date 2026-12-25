@@ -98,8 +98,12 @@ export function SubscriptionPanel({ plan }: { plan: PlanState }) {
             openBillingPortal), so the copy names Stripe and does not list
             portal features the fallback may not show. */}
         <p className="text-[14pt] text-[#8b8f99]">
-          The term renews every 4 months until you cancel. Manage subscription
-          takes you to Stripe, which handles billing for Postr.
+          {/* Active although its subscription has ended: time that a won
+              dispute gave back. */}
+          {plan.subscriptionStatus === 'canceled'
+            ? 'The term doesn’t renew, so you won’t be charged again.'
+            : 'The term renews every 4 months until you cancel.'}
+          {' '}Manage subscription takes you to Stripe, which handles billing for Postr.
         </p>
         <div className="flex flex-wrap gap-2">
           <button

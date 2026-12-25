@@ -109,9 +109,10 @@ async function readRemainingCredits(supabase: SupabaseClient, userId: string): P
 
 /**
  * THIS user's pack sessions (credits_granted > 0 excludes term and
- * review rows), newest first, minus any already in the refund ledger.
- * Scoping to user_id is critical — without it this would pick the
- * globally-newest session of ANY user and refund the wrong person.
+ * review rows), newest first, minus any already in the refund ledger and
+ * any that a disputed payment has paused, whose credits are out of the
+ * balance. Scoping to user_id is critical — without it this would pick
+ * the globally-newest session of ANY user and refund the wrong person.
  */
 async function listUnrefundedPacks(supabase: SupabaseClient, userId: string): Promise<PackSession[]> {
   const { data: refundedRows, error: refundedErr } = await supabase
@@ -120,8 +121,15 @@ async function listUnrefundedPacks(supabase: SupabaseClient, userId: string): Pr
     .eq('user_id', userId)
     .not('session_id', 'is', null);
   if (refundedErr) throw new Error(`pack refund: ledger read: ${refundedErr.message}`);
-  const refundedSessionIds = new Set(
-    ((refundedRows as Array<{ session_id?: string | null }> | null) ?? [])
+  const { data: pausedRows, error: pausedErr } = await supabase
+    .from('billing_disputes')
+    .select('session_id')
+    .eq('user_id', userId)
+    .not('paused_at', 'is', null)
+    .is('returned_at', null);
+  if (pausedErr) throw new Error(`pack refund: disputes read: ${pausedErr.message}`);
+  const takenSessionIds = new Set(
+    ([...(refundedRows ?? []), ...(pausedRows ?? [])] as Array<{ session_id?: string | null }>)
       .map((r) => r.session_id)
       .filter((id): id is string => typeof id === 'string' && id.length > 0),
   );
@@ -138,6 +146,6 @@ async function listUnrefundedPacks(supabase: SupabaseClient, userId: string): Pr
     .filter((s): s is { session_id: string; credits_granted: number } =>
       typeof s.session_id === 'string' && s.session_id.length > 0 && typeof s.credits_granted === 'number',
     )
-    .filter((s) => !refundedSessionIds.has(s.session_id))
+    .filter((s) => !takenSessionIds.has(s.session_id))
     .map((s) => ({ session_id: s.session_id, credits_granted: s.credits_granted }));
 }

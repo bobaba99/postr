@@ -15,7 +15,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(50);
+select plan(62);
 
 -- --------------------------------------------------------------------------
 -- Functions exist
@@ -38,6 +38,10 @@ select has_function('public', 'mark_paid_export', array['uuid']::name[],
   'mark_paid_export(uuid) exists');
 select has_function('public', 'record_refund', array['text', 'uuid', 'text', 'integer', 'integer', 'text']::name[],
   'record_refund(text, uuid, text, integer, integer, text) exists');
+select has_function('public', 'record_dispute', array['text', 'text', 'uuid', 'text', 'text', 'text', 'text']::name[],
+  'record_dispute(text, text, uuid, text, text, text, text) exists');
+select has_function('public', 'end_subscription', array['uuid', 'text', 'text']::name[],
+  'end_subscription(uuid, text, text) exists');
 
 -- --------------------------------------------------------------------------
 -- Return types
@@ -58,6 +62,10 @@ select function_returns('public', 'mark_paid_export', array['uuid']::name[], 'bo
   'mark_paid_export(uuid) returns boolean');
 select function_returns('public', 'record_refund', array['text', 'uuid', 'text', 'integer', 'integer', 'text']::name[], 'boolean',
   'record_refund() returns boolean');
+select function_returns('public', 'record_dispute', array['text', 'text', 'uuid', 'text', 'text', 'text', 'text']::name[], 'boolean',
+  'record_dispute() returns boolean');
+select function_returns('public', 'end_subscription', array['uuid', 'text', 'text']::name[], 'void',
+  'end_subscription(uuid, text, text) returns nothing');
 
 -- --------------------------------------------------------------------------
 -- security definer — all three read/write across RLS boundaries on purpose
@@ -78,6 +86,10 @@ select is_definer('public', 'mark_paid_export', array['uuid']::name[],
   'mark_paid_export(uuid) is security definer');
 select is_definer('public', 'record_refund', array['text', 'uuid', 'text', 'integer', 'integer', 'text']::name[],
   'record_refund() is security definer');
+select is_definer('public', 'record_dispute', array['text', 'text', 'uuid', 'text', 'text', 'text', 'text']::name[],
+  'record_dispute() is security definer');
+select is_definer('public', 'end_subscription', array['uuid', 'text', 'text']::name[],
+  'end_subscription(uuid, text, text) is security definer');
 
 -- --------------------------------------------------------------------------
 -- Pinned search_path — a security definer function without one is open to
@@ -147,6 +159,22 @@ select ok(
       and exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')
   ),
   'record_refund() pins search_path');
+select ok(
+  exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'record_dispute'
+      and exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')
+  ),
+  'record_dispute() pins search_path');
+select ok(
+  exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'end_subscription'
+      and exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')
+  ),
+  'end_subscription() pins search_path');
 
 -- --------------------------------------------------------------------------
 -- Wiring + grants
@@ -217,6 +245,18 @@ select ok(
 select ok(
   not has_function_privilege('authenticated', 'public.record_refund(text, uuid, text, integer, integer, text)', 'EXECUTE'),
   'authenticated cannot execute record_refund()');
+select ok(
+  not has_function_privilege('anon', 'public.record_dispute(text, text, uuid, text, text, text, text)', 'EXECUTE'),
+  'anon cannot execute record_dispute()');
+select ok(
+  not has_function_privilege('authenticated', 'public.record_dispute(text, text, uuid, text, text, text, text)', 'EXECUTE'),
+  'authenticated cannot execute record_dispute()');
+select ok(
+  not has_function_privilege('anon', 'public.end_subscription(uuid, text, text)', 'EXECUTE'),
+  'anon cannot execute end_subscription()');
+select ok(
+  not has_function_privilege('authenticated', 'public.end_subscription(uuid, text, text)', 'EXECUTE'),
+  'authenticated cannot execute end_subscription()');
 
 select * from finish();
 rollback;

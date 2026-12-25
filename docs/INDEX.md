@@ -7,8 +7,8 @@ A status is as old as its document; the code shows what exists today.
 
 ## General
 
-- [Postr — Feature Graph & Refactoring Checklist (v2)](feature-graph.md) · Revised 2026-10-29 — the Why posters links hidden (config/features.ts WHY_POSTERS_NAV_ENABLED = false; owner: "hide … · 5442 lines
-- [Postr — Manual Admin Testing Flow Map](manual-test-flows.md) · Walk-through checklist for the admin surfaces (payment, sign-up, delete account, download data). Editor is already … · 1040 lines
+- [Postr — Feature Graph & Refactoring Checklist (v2)](feature-graph.md) · Revised 2026-10-29 — the Why posters links hidden (config/features.ts WHY_POSTERS_NAV_ENABLED = false; owner: "hide … · 5446 lines
+- [Postr — Manual Admin Testing Flow Map](manual-test-flows.md) · Walk-through checklist for the admin surfaces (payment, sign-up, delete account, download data). Editor is already … · 1048 lines
 
 ## bugs
 
