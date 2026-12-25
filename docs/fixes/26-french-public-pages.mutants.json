@@ -442,8 +442,8 @@
       "edits": [
         [
           "src/pages/Auth.tsx",
-          "        await startCheckoutForPlan(sku, lang); // full-page redirect to Stripe",
-          "        await startCheckoutForPlan(sku); // full-page redirect to Stripe"
+          "        await startCheckoutForPlan(sku, owned, lang); // full-page redirect to Stripe",
+          "        await startCheckoutForPlan(sku, owned); // full-page redirect to Stripe"
         ]
       ]
     },
