@@ -51,6 +51,14 @@ Detail: `docs/legal/quebec-law-25.md` (internal, not legal advice) and record 24
   §6 (Resila owns it; a poster that has it may be printed, presented and published; the
   artwork may not be reused for other products), which also hold after a term ends.
 
+- **Glow up's drawings in a PowerPoint file (2026-12-24), Terms §6.** The file holds the
+  drawings as shapes that people can move, recolor, delete and copy. §6 lets them print,
+  present and publish a poster that has Glow up on it, and asks for written permission
+  before the artwork goes into other products or services. It could also say whether
+  people may edit the drawings, and copy single pieces into other work, such as the
+  slides of a talk. Worth a sentence in §6, in English and French, the next time counsel
+  looks at it.
+
 - **Disputed payments (2026-12-24), Terms §7.** When a buyer's bank opens a dispute, Postr
   now pauses what the payment bought: the term, or the pack's credits and the posters they
   unlocked. A won dispute gives it back, a term with the time it had left and without a
@@ -62,8 +70,9 @@ Detail: `docs/legal/quebec-law-25.md` (internal, not legal advice) and record 24
 - **Stripe Dashboard text.** Product names and descriptions shown on Stripe Checkout
   and on receipts come from your Stripe Dashboard, not the code. Check none of them
   mentions LaTeX (hidden since fix 25) and that prices read as before tax. Since Glow up
-  the term also covers PDFs with Glow up, and a pack credit unlocks it on one poster:
-  the two descriptions there should say so.
+  the term also covers PDFs with Glow up, and a pack credit unlocks one poster's PDF
+  with Glow up or saves one PowerPoint file, Glow up included: the two descriptions
+  there should say so.
 - **Tell signed-in people about the changed Terms.** Terms §13 promises a message in the
   app or by email before a change that matters takes effect. Postr has no such notice
   yet, so for Glow up it is an email from you, or a decision that the change (more for
@@ -130,7 +139,8 @@ Under your rule that only unclear or blocking legal issues come back to you:
   (the stored left, right or bottom is kept until you untick it); the sample table
   keeps its header row (Measure, M (SD), 𝑝) and shows "Type or paste" in its first
   body cell (a longer prompt made the table run into the heading below it); the
-  tour's export step says "Save as PDF or export an editable PowerPoint file (paid)."
+  tour's export step says "Save as PDF, save it with Glow up (paid), or export an
+  editable PowerPoint file (paid)." (Glow up joined it on 2026-12-24).
   The landing page now names "the BibTeX reference formatting" and no longer "the
   conference size lookups"; the About page lost its import and "Borrow a look you
   like" cards and the custom-palette, guidelines and citation-style sentences (each
@@ -140,8 +150,10 @@ Under your rule that only unclear or blocking legal issues come back to you:
   browser they were made in; a credit is taken before the print window has the poster,
   and a second save of the same poster never takes another; a credit used on a poster
   that is deleted later is gone with it; a copy of an unlocked poster is locked again;
-  the PowerPoint file keeps the plain design; titles about grave illness, death or
-  violence open on Quiet, which has no drawing.
+  one credit saves one PowerPoint file, its Glow up included (you asked for that: "yes
+  it needs to work with the export too"), and unlocking a poster's PDF takes a credit
+  of its own; titles about grave illness, death or violence open on Quiet, which has no
+  drawing.
 
 ## 4. Later list items that will want your opinion
 

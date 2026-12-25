@@ -1241,7 +1241,7 @@ evidence label of each.
   editor shows it, waiting up to 10 s while Preview hides it (back within
   the wait, the file comes); past that, or with the editor left, nothing
   is written or spent, and the Export tab says "The poster was hidden in
-  Preview, so its charts could not be copied and nothing was exported. Try
+  Preview, so it could not be copied and nothing was exported. Try
   again." (`pptx-export-check.mjs` preview-export, preview-return-export,
   preview-slow-export, leave-export).
 - ~~**A chart still loading when the user exports** is left out of the file,
@@ -1564,7 +1564,7 @@ evidence label of each.
   text).
 - **⌘/Ctrl + Space**, PowerPoint's clear character formatting: not built;
   the bar's Clear does it.
-- **The PowerPoint file's subscript baseline is -40000** (pptxgenjs's
+- **The subscript baseline of a plain PowerPoint file is -40000** (pptxgenjs's
   value; MEASURED, `TE3x`), deeper than PowerPoint's own subscript
   (UNVERIFIED in PowerPoint: the manual flow §42 opens the file).
 
