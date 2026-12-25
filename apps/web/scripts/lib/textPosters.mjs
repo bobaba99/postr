@@ -1,0 +1,110 @@
+/**
+ * Made-up posters whose words are hard to put in the same place twice, for
+ * scripts/glow-up-pptx-words.mjs: headings of two lines, lists and lists in
+ * lists, words beside a figure and turned words. Names and findings are invented.
+ */
+const COLUMN_GAP = 6;
+const EDGE = 10;
+
+const block = (id, type, at, content, more = {}) => ({ id, type, content, imageSrc: null, imageFit: 'contain', tableData: null, ...at, ...more });
+const isTop = ({ type }) => type === 'title' || type === 'authors';
+
+/** The title and the names of the landscape template on a sheet of this width, with a short title. */
+const topOf = (assets, width, title = 'Cats and keyboards') =>
+  assets.t['3col@48x36'].filter(isTop).map((each) => ({ ...each, w: width - 2 * EDGE, ...(each.type === 'title' && { content: title }) }));
+
+/** These blocks in three columns, `step` units below each other. */
+const inColumns = (width, step, blocks, top = 95) => {
+  const column = (width - 2 * EDGE - 2 * COLUMN_GAP) / 3;
+  return blocks.map((make, i) => make({ x: EDGE + (i % 3) * (column + COLUMN_GAP), y: top + Math.floor(i / 3) * step, w: column, h: step - 15 }));
+};
+
+const HEADINGS = [
+  'Introduction', 'Research questions and hypotheses', 'Materials and methods', 'Statistical analysis plan', 'Results of the second experiment',
+  'Discussion and conclusions', 'Limitations and future directions', 'Funding, data<br>and thanks', 'Sleep <i>beside</i> a <u>warm</u> keyboard with CO<sub>2</sub>',
+];
+const headings = (border, align, fill = false) => ({ w, h }) => ({
+  size: { w, h },
+  build: (assets) => ({
+    headingStyle: { border, align, fill },
+    blocks: [...topOf(assets, w * 10), ...inColumns(w * 10, 60, HEADINGS.map((words, i) => (at) => block(`heading${i}`, 'heading', { ...at, h: 12 }, words)))],
+  }),
+});
+
+const LISTS = [
+  '<ul><li>A first point that is long enough to need a second line in a column of this width, and then some</li><li>A second point</li></ul>',
+  '<ol><li>Step one</li><li>Step <b>two</b> with a bold word</li><li>Step three, long enough to need a second line in a column of this width</li></ol>',
+  'Before the list<ul><li>Apples</li><li>Bananas</li></ul>After the list',
+  'One line<br><br>After an empty line<br>Next line',
+  'Water H<sub>2</sub>O and areas in m<sup>2</sup>, <b>bold</b>, <i>slanted</i>, <u>underlined</u>, <s>struck</s> and <span style="background-color: #fff59d">highlighted</span> words.',
+  '<ol><li>First</li><li>Second</li></ol>Between the lists<ol><li>First again</li><li>Second again</li></ol>',
+];
+/** Lists as texts, and one each in the cells, the caption and the note of a table. */
+const lists = (points, step) => (assets, { styles }) => ({
+  styles: { ...styles, body: { ...styles.body, size: points / 7.2 } },
+  blocks: [
+    ...topOf(assets, 480),
+    ...inColumns(480, step, LISTS.map((words, i) => (at) => block(`list${i}`, 'text', at, words))),
+    block('cells', 'table', { x: EDGE, y: 95 + 2 * step, w: 220, h: 40 }, '', {
+      tableData: { rows: 2, cols: 2, cells: ['Group', 'Steps', 'Cats', '<ol><li>Sit</li><li>Sleep</li></ol>'], colWidths: null, borderPreset: 'apa' },
+      caption: '<ul><li>What cats do</li><li>What cats leave</li></ul>', captionPosition: 'top', note: 'Note.<ul><li>Counted by hand</li><li>Counted twice</li></ul>',
+    }),
+  ],
+});
+
+/** Lists as people type them and paste them, in the forms that the browsers save. */
+const STEPS = Array.from({ length: 11 }, (_, i) => `<li>Step ${i + 1}${i % 2 ? '' : ', which is long enough to need a second line in a column of this width'}</li>`);
+const LISTS_IN_LISTS = [
+  '<ul><li>Cats<ul><li>Indoor cats that sleep on a warm keyboard for most of the day<ul><li>Kittens</li></ul></li><li>Barn cats</li></ul></li><li>Dogs</li></ul>After the list',
+  '<ol><li>Feed the cat<ul><li>Dry food</li><li>Wet food</li></ul></li><li>Count its naps</li><li>Write them down</li></ol>',
+  '<ol><li>An item from Google Docs</li><ul><li>Its inner list stands beside the item</li></ul><li>The next item</li></ol>',
+  '<ol><li>An item from Safari<br></li><li>Its line break makes no line<br></li></ol>After the list',
+  '<ul><li>A point<br>with a second line</li><li>Another point\nwith a second line</li><li>A third one<br><br>with an empty line</li></ul>',
+  'From five on<ol start="5"><li>Fifth</li><li>Sixth</li></ol>An empty point<ul><li>First</li><li><br></li><li>Third</li></ul>',
+  `Eleven steps<ol>${STEPS.join('')}</ol>`,
+  '<ul><li>Naps<ul><li>Short</li><li>Long</li></ul>counted by hand</li><li>Meals</li></ul>',
+];
+const listsInLists = (points) => (assets, { styles }) => ({
+  styles: { ...styles, body: { ...styles.body, size: points / 7.2 } },
+  // a title that was pasted with a line end, which the sheet shows as a space
+  blocks: [...topOf(assets, 480, 'Cats\nand keyboards'), ...inColumns(480, 78, LISTS_IN_LISTS.map((words, i) => (at) => block(`inner${i}`, 'text', at, words)))],
+});
+
+/** A picture with its words on each of its four sides. */
+const besideFigures = (assets) => {
+  const figure = (side, caption, note) => (at) => block(`figure-${side}`, 'image', { ...at, h: 60 }, '', { imageSrc: assets.figure, caption, captionPosition: side, note });
+  return {
+    blocks: [...topOf(assets, 480), ...inColumns(480, 105, [
+      figure('left', 'The words at the left side of a figure.', 'Note. One line.'),
+      figure('right', 'The words at the right side of a figure.', undefined),
+      figure('top', 'Words <b>above</b> the figure with H<sub>2</sub>O.', 'Note. One line.<br>Another line.'),
+      figure('bottom', 'Words below the figure.', 'Note. One line.'),
+    ])],
+  };
+};
+
+const TURNS = [90, 270, 180];
+const turned = (border) => (assets) => ({
+  headingStyle: { border, align: 'left', fill: false },
+  blocks: [
+    ...topOf(assets, 480),
+    ...TURNS.map((rotation, i) => block(`turned-heading${rotation}`, 'heading', { x: 20 + i * 150, y: 150, w: 100, h: 12 }, 'Turned heading', { rotation })),
+    ...TURNS.map((rotation, i) => block(`turned-text${rotation}`, 'text', { x: 20 + i * 150, y: 260, w: 90, h: 40 }, 'Turned words of a text that needs two lines', { rotation })),
+  ],
+});
+
+const LANDSCAPE = { w: 48, h: 36 };
+const UPRIGHT = { w: 36, h: 48 };
+
+export const TEXT_POSTERS = [
+  { id: 'texts-headings-upright', ...headings('bottom', 'left')(UPRIGHT) },
+  { id: 'texts-headings-small', ...headings('left', 'left')({ w: 24, h: 36 }) },
+  { id: 'texts-headings-boxed', ...headings('box', 'left', true)(UPRIGHT) },
+  { id: 'texts-headings-centered', ...headings('none', 'center')(UPRIGHT) },
+  { id: 'texts-lists', size: LANDSCAPE, build: lists(28, 90) },
+  { id: 'texts-lists-large', size: LANDSCAPE, build: lists(40, 80) },
+  { id: 'texts-lists-in-lists', size: LANDSCAPE, build: listsInLists(28) },
+  { id: 'texts-beside-figures', size: LANDSCAPE, build: besideFigures },
+  { id: 'texts-turned', size: LANDSCAPE, build: turned('thick') },
+  { id: 'texts-turned-bar', size: LANDSCAPE, build: turned('left') },
+];

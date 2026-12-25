@@ -225,6 +225,7 @@ export const EDITOR_EXTRAS_ENABLED = false;
  *     and the drawings are not loaded
  *   - poster/PosterEditor.tsx: Save PDF opens the print window right away,
  *     with Postr's marks, for every poster
+ *   - poster/sidebar/EditableExportButtons.tsx: a PowerPoint file is plain
  *   - components/OnboardingTour.tsx: the export step names no Glow up
  * A saved look stays in the poster and shows again when this is true.
  * The API's unlock route and the credits it takes are not switched by this.

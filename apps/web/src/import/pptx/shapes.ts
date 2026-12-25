@@ -8,6 +8,7 @@
  * `Block` is `toBlocks.ts`'s job.
  */
 import { emuToUnits } from '@/export/units';
+import { LOOK_OBJECT } from '@/export/pptx/look/names';
 import {
   NS_A,
   NS_P,
@@ -291,6 +292,8 @@ export function parseShapeTree(spTree: Element): ParsedShape[] {
     }
 
     if (el.namespaceURI === NS_P && (local === 'grpSp' || local === 'AlternateContent')) {
+      // a piece of a Glow up is decoration: nothing of the poster is lost without it
+      if (firstEl(el, NS_P, 'cNvPr')?.getAttribute('name')?.startsWith(LOOK_OBJECT)) continue;
       shapes.push({
         kind: 'unsupported',
         rect: readRect(firstEl(el, NS_P, 'grpSpPr')),

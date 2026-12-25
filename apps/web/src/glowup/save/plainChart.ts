@@ -1,4 +1,4 @@
-/** Draws a chart of a dressed poster again in the poster's own colors, for the free PDF and for PowerPoint. */
+/** Draws a chart of a dressed poster again in the poster's own colors, for the free PDF. */
 import type { ChartSpec, PosterDoc } from '@postr/shared';
 import { renderChartLaidOut } from '@/charts/renderChart';
 import { FONTS, POINTS_PER_UNIT, PX } from '@/poster/constants';

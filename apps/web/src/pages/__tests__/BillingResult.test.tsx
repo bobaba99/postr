@@ -75,9 +75,9 @@ const LANGUAGES = [
       late: 'Your purchase hasn’t reached your account yet. It appears once Stripe confirms the payment. Check your profile page to see it.',
       term: 'Your term is active. Editable PowerPoint exports and PDFs with Glow up are unlocked, with no visible Postr marks.',
       threeCredits:
-        'You have 3 export credits to use whenever. One credit unlocks Glow up on a poster for good, or saves one PowerPoint file. Credits never expire.',
+        'You have 3 export credits to use whenever. One credit unlocks a poster’s PDF with Glow up for good, or saves one PowerPoint file. Credits never expire.',
       oneCredit:
-        'You have 1 export credit to use whenever. One credit unlocks Glow up on a poster for good, or saves one PowerPoint file. Credits never expire.',
+        'You have 1 export credit to use whenever. One credit unlocks a poster’s PDF with Glow up for good, or saves one PowerPoint file. Credits never expire.',
     },
   },
   {
@@ -91,9 +91,9 @@ const LANGUAGES = [
       late: 'Votre achat n’est pas encore arrivé dans votre compte. Il apparaîtra dès que Stripe aura confirmé le paiement. Consultez votre page de profil pour le voir.',
       term: 'Votre forfait à terme est actif. Les exportations PowerPoint modifiables et les PDF avec «\u00a0Glow up\u00a0» sont débloqués, sans mention visible de Postr.',
       threeCredits:
-        'Vous avez 3\u00a0crédits d’exportation à utiliser quand vous voulez. Un crédit débloque «\u00a0Glow up\u00a0» sur une affiche pour de bon, ou donne un fichier PowerPoint. Les crédits n’expirent jamais.',
+        'Vous avez 3\u00a0crédits d’exportation à utiliser quand vous voulez. Un crédit débloque pour de bon le PDF d’une affiche avec «\u00a0Glow up\u00a0», ou donne un fichier PowerPoint. Les crédits n’expirent jamais.',
       oneCredit:
-        'Vous avez 1\u00a0crédit d’exportation à utiliser quand vous voulez. Un crédit débloque «\u00a0Glow up\u00a0» sur une affiche pour de bon, ou donne un fichier PowerPoint. Les crédits n’expirent jamais.',
+        'Vous avez 1\u00a0crédit d’exportation à utiliser quand vous voulez. Un crédit débloque pour de bon le PDF d’une affiche avec «\u00a0Glow up\u00a0», ou donne un fichier PowerPoint. Les crédits n’expirent jamais.',
     },
   },
 ];

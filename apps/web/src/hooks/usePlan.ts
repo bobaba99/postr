@@ -14,8 +14,9 @@
  *   - `term`   active while `plan_expires_at` is in the future.
  *   - `credits` a consumable count from the $9.99 pack.
  *   - `canExport` = active term OR credits > 0 → editable exports unlock,
- *     without Postr's marks. It is about PowerPoint alone: a PDF with
- *     Glow up needs the term, or a credit already spent on that poster
+ *     without Postr's marks. It is about PowerPoint alone, whose files
+ *     have the poster's Glow up in them: a PDF with Glow up needs the
+ *     term, or a credit already spent on that poster
  *     (glowup/save/usePaidAccess.ts).
  *
  * After a checkout the row shows the purchase only once Stripe's message

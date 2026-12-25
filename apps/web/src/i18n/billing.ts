@@ -17,7 +17,7 @@ const en = {
   termActive:
     'Your term is active. Editable PowerPoint exports and PDFs with Glow up are unlocked, with no visible Postr marks.',
   creditsLeft: (n: number) =>
-    `You have ${n} export credit${n === 1 ? '' : 's'} to use whenever. One credit unlocks Glow up on a poster for good, or saves one PowerPoint file. Credits never expire.`,
+    `You have ${n} export credit${n === 1 ? '' : 's'} to use whenever. One credit unlocks a poster’s PDF with Glow up for good, or saves one PowerPoint file. Credits never expire.`,
   checking: 'Checking your account for the purchase.',
   onItsWay: 'Your purchase is on its way. It shows here as soon as Stripe confirms the payment.',
   notYet:
@@ -39,7 +39,7 @@ const fr: BillingCopy = {
   termActive:
     'Votre forfait à terme est actif. Les exportations PowerPoint modifiables et les PDF avec «\u00a0Glow up\u00a0» sont débloqués, sans mention visible de Postr.',
   creditsLeft: (n: number) =>
-    `Vous avez ${n}\u00a0crédit${n > 1 ? 's' : ''} d’exportation à utiliser quand vous voulez. Un crédit débloque «\u00a0Glow up\u00a0» sur une affiche pour de bon, ou donne un fichier PowerPoint. Les crédits n’expirent jamais.`,
+    `Vous avez ${n}\u00a0crédit${n > 1 ? 's' : ''} d’exportation à utiliser quand vous voulez. Un crédit débloque pour de bon le PDF d’une affiche avec «\u00a0Glow up\u00a0», ou donne un fichier PowerPoint. Les crédits n’expirent jamais.`,
   checking: 'Nous cherchons l’achat dans votre compte.',
   onItsWay: 'Votre achat est en route. Il s’affichera ici dès que Stripe aura confirmé le paiement.',
   notYet:

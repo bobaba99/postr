@@ -13,18 +13,8 @@
  */
 import type PptxGenJS from 'pptxgenjs';
 import type { Block } from '@postr/shared';
-import { unitsToInches } from '../units';
 import { parseRichText, richTextToPlain } from '../richText';
-import {
-  addMutedText,
-  bytesToBase64,
-  captionSplit,
-  captionText,
-  normalizeRotation,
-  paragraphsToTextProps,
-  type Ctx,
-  type SubBox,
-} from './shapeKit';
+import { addMutedText, addNote, bytesToBase64, captionSplit, captionText, normalizeRotation, rect, type Ctx } from './shapeKit';
 
 /** A box in poster units on the sheet: its size before any turn, centred where it is drawn. */
 export interface UnitBox {
@@ -48,13 +38,6 @@ export interface ChartPicture {
 export const CHART_LEFT_OUT = 'A chart could not be drawn, so the PowerPoint file leaves it out.';
 export const CHART_FONT_MISSING = 'A chart’s font could not be loaded for its picture, so the picture draws its text in another font.';
 
-const inches = (box: UnitBox, s: number): SubBox => ({
-  x: unitsToInches(box.x) * s,
-  y: unitsToInches(box.y) * s,
-  w: unitsToInches(box.w) * s,
-  h: unitsToInches(box.h) * s,
-});
-
 export function addChart(slide: PptxGenJS.Slide, b: Block, ctx: Ctx, picture: ChartPicture | undefined): void {
   const rotate = normalizeRotation(b.rotation);
   const fallback = captionSplit(b, ctx);
@@ -64,7 +47,7 @@ export function addChart(slide: PptxGenJS.Slide, b: Block, ctx: Ctx, picture: Ch
     const caption = richTextToPlain(parseRichText(b.caption ?? '')).trim();
     slide.addImage({
       data: `image/png;base64,${bytesToBase64(picture.png)}`,
-      ...inches(picture.box, ctx.scale),
+      ...rect(picture.box, ctx.scale),
       rotate,
       altText: n !== undefined ? `Figure ${n}. ${caption}`.trim() : caption || 'Chart',
     });
@@ -72,11 +55,11 @@ export function addChart(slide: PptxGenJS.Slide, b: Block, ctx: Ctx, picture: Ch
     ctx.warnings.push(CHART_LEFT_OUT);
   }
   if (fallback.caption) {
-    const at = picture?.caption ? inches(picture.caption, ctx.scale) : fallback.caption;
+    const at = picture?.caption ? rect(picture.caption, ctx.scale) : fallback.caption;
     addMutedText(slide, captionText(b, ctx, 'Figure'), at, ctx, rotate);
   }
   if (fallback.note) {
-    const at = picture?.note ? inches(picture.note, ctx.scale) : fallback.note;
-    addMutedText(slide, paragraphsToTextProps(parseRichText(b.note ?? '')), at, ctx, rotate);
+    const at = picture?.note ? rect(picture.note, ctx.scale) : fallback.note;
+    addNote(slide, b, at, ctx, rotate);
   }
 }

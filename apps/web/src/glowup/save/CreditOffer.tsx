@@ -19,7 +19,7 @@ export function CreditOffer({ credits, isLoading, save, onClose }: CreditOfferPr
   const left = credits - 1;
   return (
     <>
-      <p style={smallText}>{`You have ${inWords(credits)}. This poster uses 1 and stays unlocked for good.`}</p>
+      <p style={smallText}>{`You have ${inWords(credits)}. This poster’s PDF uses 1 and stays unlocked for good.`}</p>
       {isLoading ? (
         <LoadingButton />
       ) : (

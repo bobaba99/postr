@@ -201,7 +201,7 @@ describe('the credits, which PowerPoint and Glow up share', () => {
   });
 
   it.each([
-    [3, /2 export credits left in your pack/, 'You have 2 credits. This poster uses 1 and stays unlocked for good.'],
+    [3, /2 export credits left in your pack/, 'You have 2 credits. This poster’s PDF uses 1 and stays unlocked for good.'],
     [1, 'Keep editing in PowerPoint', 'Get the term'],
   ])('of %i, a PowerPoint export takes one from the save window too', async (credits, inExportTab, inSaveWindow) => {
     await openPoster({ credits });

@@ -36,9 +36,9 @@ const errorsLogged = () => vi.spyOn(console, 'error').mockImplementation(() => {
 
 describe('one credit', () => {
   it.each([
-    [3, 'You have 3 credits. This poster uses 1 and stays unlocked for good.', '2 credits left after this'],
-    [2, 'You have 2 credits. This poster uses 1 and stays unlocked for good.', '1 credit left after this'],
-    [1, 'You have 1 credit. This poster uses 1 and stays unlocked for good.', 'No credits left after this'],
+    [3, 'You have 3 credits. This poster’s PDF uses 1 and stays unlocked for good.', '2 credits left after this'],
+    [2, 'You have 2 credits. This poster’s PDF uses 1 and stays unlocked for good.', '1 credit left after this'],
+    [1, 'You have 1 credit. This poster’s PDF uses 1 and stays unlocked for good.', 'No credits left after this'],
   ])('says what somebody with %i has, and what stays', async (credits, balance, afterwards) => {
     await openDressed({ credits });
     await openSaveWindow(balance);

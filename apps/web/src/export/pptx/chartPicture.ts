@@ -13,9 +13,9 @@
  * is drawn, in poster units, so a turned chart is placed and turned as
  * PowerPoint turns a shape (about its centre).
  *
- * The one place the export reads the editor's page, as rasterizeSvg.ts is
- * the one place it draws: injected into the writer (`drawChart`), so the
- * writer stays `PosterDoc → bytes` for tests. Null when the chart is not on
+ * The export reads the editor's page here and in glowup/dress.ts
+ * (lookOnPaper), and draws in rasterizeSvg.ts: injected into the writer
+ * (`drawChart`), so the writer stays `PosterDoc → bytes` for tests. Null when the chart is not on
  * the sheet or not drawn (it could not be drawn): the writer leaves it out
  * and says so. (A chart still drawing, or the sheet hidden by Preview, is
  * waited for before the export starts: charts/chartDrawing.ts.) A sheet
@@ -34,7 +34,6 @@
  */
 import type { Block, PosterDoc } from '@postr/shared';
 import { PX } from '@/poster/constants';
-import { drawPlainChart } from '@/glowup/save/plainChart';
 import type { ChartPicture, UnitBox } from './chartShape';
 import type { SvgRasterizer } from './rasterizeSvg';
 import { documentHasWebFont, embeddedFontCss } from './chartFont';
@@ -114,13 +113,12 @@ export const editorChartPicture: ChartDrawer = (block, doc) => {
   const text = svg.textContent ?? '';
 
   const px = picturePixels(box.w / PX, box.h / PX);
-  const onSheet = svg.cloneNode(true) as SVGSVGElement;
+  // the sheet shows it in the colors of the poster's look, and the slide has the look too
+  const copy = svg.cloneNode(true) as SVGSVGElement;
   const webFont = documentHasWebFont(doc.fontFamily);
 
   // Nothing above awaits: the page is read. Below, nothing reads it.
   return async (rasterize) => {
-    // The slides keep the poster's own colors while the editor shows a look (docs/features/2026-12-24-glow-up.md).
-    const copy = doc.look && block.chartSpec ? await drawPlainChart(onSheet, block.chartSpec, doc) : onSheet;
     copy.setAttribute('xmlns', SVG_NS);
     // The image's size: its width and height attributes (the copy's own
     // style still says width: 100%, which an svg image does not size by:

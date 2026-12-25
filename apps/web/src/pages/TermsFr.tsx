@@ -217,7 +217,7 @@ export default function TermsFr() {
         <List
           items={[
             'Forfait à terme — 18,99\u00a0$\u00a0CA plus les taxes applicables, facturés tous les 4 mois. Un abonnement récurrent qui débloque, tant qu’il est actif, un nombre illimité de PDF avec «\u00a0Glow up\u00a0» et d’exportations vers PowerPoint, sans mention visible de Postr. Il se renouvelle automatiquement tous les 4 mois jusqu’à ce que vous l’annuliez.',
-            'Lot d’exportation — 9,99\u00a0$\u00a0CA plus les taxes applicables, une seule fois, pour 3 crédits d’exportation. Un crédit débloque «\u00a0Glow up\u00a0» sur une affiche pour de bon : vous pouvez enregistrer le PDF de cette affiche avec «\u00a0Glow up\u00a0» aussi souvent que vous voulez, sans mention visible de Postr. Une copie de l’affiche est une nouvelle affiche et demande son propre crédit, et un crédit reste utilisé si vous supprimez l’affiche. Chaque exportation PowerPoint utilise un crédit. Les fichiers PowerPoint ont le design simple. Les crédits n’expirent jamais.',
+            'Lot d’exportation — 9,99\u00a0$\u00a0CA plus les taxes applicables, une seule fois, pour 3 crédits d’exportation. Un crédit débloque pour de bon le PDF d’une affiche avec «\u00a0Glow up\u00a0» : vous pouvez l’enregistrer aussi souvent que vous voulez, sans mention visible de Postr. Une copie de l’affiche est une nouvelle affiche et demande son propre crédit, et un crédit reste utilisé si vous supprimez l’affiche. Chaque exportation PowerPoint utilise un crédit, même pour une affiche dont le PDF est débloqué, et le fichier comprend le «\u00a0Glow up\u00a0» de l’affiche. Les crédits n’expirent jamais.',
           ]}
         />
         <Body>
@@ -268,7 +268,7 @@ export default function TermsFr() {
           votre plus récent lot (9,99&nbsp;$&nbsp;CA plus les taxes facturées), à condition
           qu’aucun de vos crédits d’exportation n’ait été utilisé, que ce soit de ce
           lot ou d’un lot antérieur. Chaque crédit paie une exportation PowerPoint ou
-          débloque «&nbsp;Glow up&nbsp;» sur une affiche :
+          débloque le PDF d’une affiche avec «&nbsp;Glow up&nbsp;» :
           dès qu’un crédit a été utilisé, le lot n’est plus remboursable,
           même en partie. Le remboursement d’un lot retire ses 3 crédits de votre
           compte. Si l’un d’eux avait débloqué «&nbsp;Glow up&nbsp;» sur une affiche, cette

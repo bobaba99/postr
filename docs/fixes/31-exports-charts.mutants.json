@@ -111,8 +111,8 @@
    "edits": [
     [
      "src/export/pptx/chartShape.ts",
-     "  x: unitsToInches(box.x) * s,\n  y: unitsToInches(box.y) * s,\n  w: unitsToInches(box.w) * s,\n  h: unitsToInches(box.h) * s,",
-     "  x: unitsToInches(box.x) * (s / s),\n  y: unitsToInches(box.y) * (s / s),\n  w: unitsToInches(box.w) * (s / s),\n  h: unitsToInches(box.h) * (s / s),"
+     "...rect(picture.box, ctx.scale),",
+     "...rect(picture.box, 1),"
     ]
    ]
   },
@@ -141,7 +141,7 @@
    "edits": [
     [
      "src/export/pptx/chartShape.ts",
-     "const at = picture?.caption ? inches(picture.caption, ctx.scale) : fallback.caption;",
+     "const at = picture?.caption ? rect(picture.caption, ctx.scale) : fallback.caption;",
      "const at = fallback.caption;"
     ]
    ]
@@ -381,7 +381,7 @@
    "edits": [
     [
      "src/poster/sidebar/EditableExportButtons.tsx",
-     "      if (doc!.blocks.some((b) => b.type === 'chart')) await waitForChartsReadable(CHART_DRAW_WAIT_MS);\n",
+     "      if (hasCharts) await waitForChartsReadable(CHART_DRAW_WAIT_MS);\n",
      ""
     ]
    ]
@@ -391,8 +391,8 @@
    "edits": [
     [
      "src/poster/sidebar/EditableExportButtons.tsx",
-     "      if (doc!.blocks.some((b) => b.type === 'chart')) await waitForChartsReadable(CHART_DRAW_WAIT_MS);",
-     "      if (doc!.blocks.some((b) => b.type === 'chart')) await waitForChartsReadable(CHART_DRAW_WAIT_MS).catch(() => undefined);"
+     "      if (hasCharts) await waitForChartsReadable(CHART_DRAW_WAIT_MS);",
+     "      if (hasCharts) await waitForChartsReadable(CHART_DRAW_WAIT_MS).catch(() => undefined);"
     ]
    ]
   },
@@ -491,8 +491,8 @@
    "edits": [
     [
      "src/export/pptx/chartShape.ts",
-     "addMutedText(slide, paragraphsToTextProps(parseRichText(b.note ?? '')), at, ctx, rotate);",
-     "addMutedText(slide, paragraphsToTextProps(parseRichText(b.note ?? '')), at, ctx);"
+     "addNote(slide, b, at, ctx, rotate);",
+     "addNote(slide, b, at, ctx);"
     ]
    ]
   },
@@ -501,7 +501,7 @@
    "edits": [
     [
      "src/export/pptx/chartShape.ts",
-     "const at = picture?.note ? inches(picture.note, ctx.scale) : fallback.note;",
+     "const at = picture?.note ? rect(picture.note, ctx.scale) : fallback.note;",
      "const at = fallback.note;"
     ]
    ]
@@ -601,7 +601,7 @@
    "edits": [
     [
      "src/poster/sidebar/EditableExportButtons.tsx",
-     "      if (doc!.blocks.some((b) => b.type === 'chart')) await waitForChartsReadable(CHART_DRAW_WAIT_MS);",
+     "      if (hasCharts) await waitForChartsReadable(CHART_DRAW_WAIT_MS);",
      "      if (doc!.blocks.length >= 0) await waitForChartsReadable(CHART_DRAW_WAIT_MS);"
     ]
    ]

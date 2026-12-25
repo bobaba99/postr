@@ -31,8 +31,9 @@ import { noteCheckout } from '@/data/purchase';
 import { BILLING_COPY } from '@/i18n/billing';
 import { stashCheckoutIntent, type CheckoutPlan } from '@/data/checkoutIntent';
 import { ACCESS_NOW_LINE, REFUND_LINE_BOTH } from '@/data/refundCopy';
-import { LATEX_EXPORT_ENABLED } from '@/config/features';
-import { CHART_DRAW_WAIT_MS, ChartsStillDrawingError, SheetNotShownError, waitForChartsReadable } from '@/charts/chartDrawing';
+import { GLOW_UP_ENABLED, LATEX_EXPORT_ENABLED } from '@/config/features';
+import { CHART_DRAW_WAIT_MS, ChartsStillDrawingError, SheetNotShownError, editorSheet, waitForChartsReadable } from '@/charts/chartDrawing';
+import { loadParts } from '@/glowup/loadParts';
 import { payForExport } from './payForExport';
 
 type ExportKind = 'latex' | 'pptx';
@@ -108,7 +109,9 @@ export function EditableExportButtons({
   const plan = usePlan();
   const { isGuest } = plan;
   const navigate = useNavigate();
-  const [state, setState] = useState<ExportState>(IDLE);
+  const posterId = usePosterStore((s) => s.posterId) ?? '';
+  const [state, replaceState] = useState<ExportState>(IDLE);
+  const setState = (change: Partial<ExportState>) => replaceState((now) => ({ ...now, ...change }));
   // Anonymous export gate: a guest can edit and preview, but taking an
   // editable file means securing the poster to a real account first. The
   // click opens SecureWorkModal instead of running the writer — the
@@ -167,7 +170,7 @@ export function EditableExportButtons({
       }
       handOver();
       setState({ busy: null, done: kind, notes, failed: false });
-      setTimeout(() => setState((s) => ({ ...s, done: null })), 2500);
+      setTimeout(() => setState({ done: null }), 2500);
     } catch (err) {
       // A chart still drawing after the wait, or the poster hidden by
       // Preview (record 31's review rounds 1 and 2, R1-F2 and R2-F1):
@@ -224,19 +227,22 @@ export function EditableExportButtons({
           return;
         }
         console.error('[billing] checkout refused as already_subscribed but the plan row shows no active term');
-        setState((s) => ({ ...s, failed: true }));
+        setState({ failed: true });
         return;
       }
       console.error('[billing] checkout failed:', err);
-      setState((s) => ({ ...s, failed: true }));
+      setState({ failed: true });
     }
   }
 
   const handlePptx = () =>
     run('pptx', async () => {
-      const [{ exportPosterPptx }, { safeFileBaseName }] = await Promise.all([
+      const wearsLook = GLOW_UP_ENABLED && Boolean(doc!.look);
+      const hasCharts = doc!.blocks.some((b) => b.type === 'chart');
+      const [{ exportPosterPptx }, { safeFileBaseName }, glowUp] = await Promise.all([
         import('@/export/pptx/writer'),
         import('@/export/posterContent'),
+        wearsLook ? loadParts() : null,
       ]);
       // Each chart's picture is copied from the editor's drawing, so the
       // export waits (the button busy, at most CHART_DRAW_WAIT_MS) until the
@@ -244,12 +250,18 @@ export function EditableExportButtons({
       // past that, or at once with the editor left, it throws before the
       // credit is spent: nothing written, nothing spent (record 31's review
       // rounds 1 and 2, R1-F2 and R2-F1). The writer reads the charts as
-      // soon as this resolves. A poster without charts reads nothing off
-      // the page and does not wait.
-      if (doc!.blocks.some((b) => b.type === 'chart')) await waitForChartsReadable(CHART_DRAW_WAIT_MS);
-      const { bytes, note, warnings } = await exportPosterPptx(doc!, {
+      // soon as this resolves. A poster without charts does not wait.
+      if (hasCharts) await waitForChartsReadable(CHART_DRAW_WAIT_MS);
+      // Another poster may be open by now, and its sheet shows other charts and another look.
+      const open = usePosterStore.getState();
+      const isOpen = (open.posterId ?? '') === posterId;
+      if (!isOpen && (wearsLook || hasCharts)) throw new SheetNotShownError('gone');
+      // As it is now, and as the sheet shows it: a block may have moved while the writer was loading.
+      const latest = (isOpen && open.doc) || doc!;
+      const { bytes, note, warnings } = await exportPosterPptx(latest, {
         citationStyle,
         attribution: { paidPlan: canExport },
+        look: glowUp?.lookOnPaper(editorSheet(), latest),
       });
       return {
         notes: note ? [note, ...warnings] : warnings,
@@ -335,7 +347,7 @@ export function EditableExportButtons({
             term at CA$18.99 + applicable taxes (renews every 4 months, cancel
             anytime), or a 3-credit pack at CA$9.99 + applicable taxes (its
             credits never expire). One credit saves one PowerPoint file, or
-            unlocks Glow up on a poster for good.
+            unlocks a poster’s PDF with Glow up for good.
           </div>
           {/* EU right-of-withdrawal waiver (required to enforce the refund
               policy). Gates the buy buttons. */}
@@ -464,7 +476,7 @@ export function EditableExportButtons({
         <div style={hintStyle}>
           One editable slide. Text, images and tables become PowerPoint text
           boxes, pictures and tables. Charts made in Postr become pictures.
-          The file has the plain design.
+          {GLOW_UP_ENABLED && ' Glow up becomes shapes you can move, recolor or delete.'}
         </div>
       )}
 

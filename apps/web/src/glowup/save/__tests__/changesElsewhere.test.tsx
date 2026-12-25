@@ -200,7 +200,7 @@ describe('credits were used on another computer', () => {
     const { servers } = await openDressed({ credits: 3 });
     servers.account.credits = 2;
     const said = listenToOffers();
-    await openSaveWindow('You have 2 credits. This poster uses 1 and stays unlocked for good.');
+    await openSaveWindow('You have 2 credits. This poster’s PDF uses 1 and stays unlocked for good.');
     expect(said).not.toContainEqual(expect.stringContaining('3 credits. This poster'));
   });
 
@@ -269,7 +269,7 @@ describe('a term that began on another computer', () => {
     expect(printed.mock.calls[1], 'the next save prints in the click').toEqual([{ isPaid: true }]);
     servers.account.hasTerm = false;
     await comeBackToTab(servers);
-    await openSaveWindow('You have 3 credits. This poster uses 1 and stays unlocked for good.');
+    await openSaveWindow('You have 3 credits. This poster’s PDF uses 1 and stays unlocked for good.');
     expect(printed).toHaveBeenCalledTimes(2);
   });
 });

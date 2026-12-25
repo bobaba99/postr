@@ -51,7 +51,7 @@ const en = {
     cta: 'Get the term',
     forWho: 'For unlimited Glow up PDFs and PowerPoint files while your term runs.',
     condition: 'Renews every four months. Cancel anytime.',
-    features: ['PDFs with Glow up for every poster, with no visible Postr marks.', 'Editable PowerPoint files in the plain design, with no visible Postr marks.'] as readonly [
+    features: ['PDFs with Glow up for every poster, with no visible Postr marks.', 'Editable PowerPoint files, Glow up included, with no visible Postr marks.'] as readonly [
       string,
       string,
     ],
@@ -64,7 +64,7 @@ const en = {
     cta: 'Get the pack',
     forWho: 'For a few posters with no visible Postr marks and no subscription.',
     condition: 'One-time purchase. Credits never expire.',
-    features: ['1 credit unlocks Glow up on one poster for good.', 'Or 1 credit saves one PowerPoint file, in the plain design.'] as readonly [string, string],
+    features: ['1 credit unlocks one poster’s PDF with Glow up for good.', 'Or 1 credit saves one PowerPoint file, Glow up included.'] as readonly [string, string],
   },
 };
 
@@ -107,7 +107,7 @@ const fr: PricingCopy = {
     condition: 'Se renouvelle tous les quatre mois. Annulable en tout temps.',
     features: [
       'PDF avec «\u00a0Glow up\u00a0» pour toutes vos affiches, sans mention visible de Postr.',
-      'Fichiers PowerPoint modifiables dans le design simple, sans mention visible de Postr.',
+      'Fichiers PowerPoint modifiables, «\u00a0Glow up\u00a0» compris, sans mention visible de Postr.',
     ],
   },
   pack: {
@@ -118,7 +118,7 @@ const fr: PricingCopy = {
     cta: 'Obtenir le lot',
     forWho: 'Pour quelques affiches sans mention visible de Postr et sans abonnement.',
     condition: 'Achat unique. Les crédits n’expirent jamais.',
-    features: ['1\u00a0crédit débloque «\u00a0Glow up\u00a0» sur une affiche, pour de bon.', 'Ou 1\u00a0crédit donne un fichier PowerPoint, dans le design simple.'],
+    features: ['1\u00a0crédit débloque pour de bon le PDF d’une affiche avec «\u00a0Glow up\u00a0».', 'Ou 1\u00a0crédit donne un fichier PowerPoint, «\u00a0Glow up\u00a0» compris.'],
   },
 };
 

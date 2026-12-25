@@ -30,10 +30,10 @@ export const CHART_DRAW_WAIT_MS = 10_000;
 export const CHARTS_STILL_DRAWING = 'A chart is still drawing, so nothing was exported. Try again in a moment.';
 
 /** What the Export tab says when Preview still hides the poster after the wait. */
-export const SHEET_HIDDEN = 'The poster was hidden in Preview, so its charts could not be copied and nothing was exported. Try again.';
+export const SHEET_HIDDEN = 'The poster was hidden in Preview, so it could not be copied and nothing was exported. Try again.';
 
-/** What the export says when the editor was left during it (no Export tab is left to show it). */
-export const SHEET_GONE = 'The editor was left before the poster’s charts could be copied, so nothing was exported.';
+/** What the Export tab of a poster says when the poster was left before it could be copied. */
+export const SHEET_GONE = 'The poster was closed before its file was ready, so nothing was exported.';
 
 /** Thrown by an export that met a chart still drawing after the wait: nothing was written. */
 export class ChartsStillDrawingError extends Error {

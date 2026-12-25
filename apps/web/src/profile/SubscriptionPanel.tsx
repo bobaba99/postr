@@ -154,7 +154,7 @@ export function SubscriptionPanel({ plan }: { plan: PlanState }) {
         </div>
         <p className="mt-1 text-[13pt] text-[#8b8f99]">
           {hasCredits
-            ? `${plan.credits} export credit${plan.credits === 1 ? '' : 's'} left. One unlocks Glow up on a poster for good, or saves one PowerPoint file. Credits never expire.`
+            ? `${plan.credits} export credit${plan.credits === 1 ? '' : 's'} left. One unlocks a poster’s PDF with Glow up for good, or saves one PowerPoint file. Credits never expire.`
             : 'From an export pack, CA$9.99 + applicable taxes. Credits never expire once purchased.'}
         </p>
         {refundMsg && !hasCredits && (

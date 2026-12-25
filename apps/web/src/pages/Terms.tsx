@@ -212,7 +212,7 @@ export default function Terms() {
         <List
           items={[
             'Term — CA$18.99 plus applicable taxes, billed every 4 months. A recurring subscription that unlocks, while it is active, unlimited PDFs with Glow up and unlimited PowerPoint export, with no visible Postr marks. It renews automatically every 4 months until you cancel.',
-            'Export pack — CA$9.99 plus applicable taxes, one time, for 3 export credits. One credit unlocks Glow up on one poster for good: you can save that poster’s PDF with Glow up as often as you like, with no visible Postr marks. A copy of the poster is a new poster and takes its own credit, and a credit stays used if you delete the poster. Each PowerPoint export uses one credit. PowerPoint files have the plain design. Credits never expire.',
+            'Export pack — CA$9.99 plus applicable taxes, one time, for 3 export credits. One credit unlocks one poster’s PDF with Glow up for good: you can save it as often as you like, with no visible Postr marks. A copy of the poster is a new poster and takes its own credit, and a credit stays used if you delete the poster. Each PowerPoint export uses one credit, also for a poster whose PDF is unlocked, and the file includes the poster’s Glow up. Credits never expire.',
           ]}
         />
         <Body>
@@ -256,7 +256,7 @@ export default function Terms() {
           If you change your mind, we will refund the full amount you paid for your
           most recent pack (CA$9.99 plus the tax charged), as long as none of your
           export credits has been used, from that pack or an earlier one. Each credit
-          pays for one PowerPoint export or unlocks Glow up on one poster, so once any
+          pays for one PowerPoint export or unlocks one poster’s PDF with Glow up, so once any
           credit has been used the pack is no longer refundable, not even in part.
           Refunding a pack removes its 3 credits from your account. If one of them
           had unlocked Glow up on a poster, that poster is locked again.
