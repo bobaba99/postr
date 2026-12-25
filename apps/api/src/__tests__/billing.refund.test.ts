@@ -18,7 +18,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';
 import {
   createBillingRouter,
-  createBillingWebhookRouter,
   handleSubscriptionChange,
   refundForUser,
 } from '../billing.js';
@@ -27,7 +26,7 @@ import {
   reconcileExternalRefund,
 } from '../billing/refundReconcile.js';
 import {
-  DAY, NOW_SEC, basilInvoice, billingApp, memorySupabase, packSession, packUser, stripeFake, termUser, type Row,
+  DAY, NOW_SEC, basilInvoice, billingApp, memorySupabase, packSession, packUser, stripeFake, termUser, webhookApp, type Row,
 } from './billingFakes.js';
 
 let errorSpy: ReturnType<typeof vi.spyOn>;
@@ -529,21 +528,37 @@ describe('handleChargeRefunded — modern payload (no charge.refunds, no charge.
     ]);
   });
 
-  it("a refund of a pack that another account bought is logged and revokes nothing", async () => {
+  it.each([
+    ['has no customer at Stripe', null],
+    ['has a customer that no account knows', 'cus_guest'],
+    ['paid with the customer of another account', 'cus_1'],
+  ])('a pack is taken back from the account that got its credits, when the buyer %s', async (_case, customer) => {
     const db = memorySupabase({
-      users: [termUser({ plan: 'free' })],
-      billing_fulfilled_sessions: [{ session_id: 'cs_theirs', user_id: 'user-2', credits_granted: 3 }],
+      users: [termUser(), packUser({ id: 'user-2', stripe_customer_id: null })],
+      billing_fulfilled_sessions: [packSession('cs_theirs', '2026-09-01T00:00:00Z', { user_id: 'user-2' })],
     });
     const s = stripeFake({
       refundsByCharge: [externalRefund({ id: 're_theirs', amount: 999, payment_intent: 'pi_theirs' })],
       sessionsForPaymentIntent: { pi_theirs: [{ id: 'cs_theirs' }] },
     });
 
-    await handleChargeRefunded(db.client, s.stripe, modernCharge({ payment_intent: 'pi_theirs' }));
+    await handleChargeRefunded(db.client, s.stripe, modernCharge({ customer, payment_intent: 'pi_theirs' }));
 
-    expect(db.tables.users![0]!.export_credits).toBe(3);
+    expect(db.tables.users!.map(({ id, export_credits }) => [id, export_credits])).toEqual([['user-1', 3], ['user-2', 0]]);
+    expect(db.tables.billing_refunds).toEqual([expect.objectContaining({ user_id: 'user-2', session_id: 'cs_theirs', credits_revoked: 3 })]);
+  });
+
+  it('a refund of a term period that is over leaves the running term, which another payment paid', async () => {
+    const db = memorySupabase({ users: [termUser()] });
+    const overSinceADay = { lines: { data: [{ period: { end: NOW_SEC - DAY / 1000 } }] } };
+    const s = stripeFake({ refundsByCharge: [externalRefund()], invoiceForPaymentIntent: { pi_1: basilInvoice(overSinceADay) } });
+
+    await handleChargeRefunded(db.client, s.stripe, modernCharge());
+
+    expect(s.find('subscriptions.cancel')).toEqual([]);
+    expect(db.tables.users![0]!).toMatchObject({ plan: 'term', subscription_status: 'active' });
     expect(db.tables.billing_refunds).toEqual([]);
-    expect(errorSpy).toHaveBeenCalledWith(expect.stringMatching(/unattributable/i), expect.anything());
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringMatching(/unattributable/i), expect.objectContaining({ reason: 'period_is_over', invoiceId: 'in_1' }));
   });
 
   it('an UNATTRIBUTABLE refund (no invoice, no fulfilled session) is logged and revokes NOTHING', async () => {
@@ -588,6 +603,16 @@ describe('handleChargeRefunded — modern payload (no charge.refunds, no charge.
     expect(s.find('invoicePayments.list')).toHaveLength(0);
     expect(s.find('subscriptions.cancel')).toHaveLength(0);
     expect(db.tables.users![0]!.plan).toBe('term');
+  });
+
+  it('a refund that names no payment is logged and ignored', async () => {
+    const db = memorySupabase({ users: [termUser()] });
+    const s = stripeFake({ refundsByCharge: [externalRefund({ payment_intent: null })], invoiceForPaymentIntent: { pi_1: basilInvoice() } });
+
+    await handleChargeRefunded(db.client, s.stripe, modernCharge({ payment_intent: null }));
+
+    expect(db.rpcs).toEqual([]);
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringMatching(/unattributable/i), expect.objectContaining({ reason: 'no_payment_intent', chargeId: 'ch_1' }));
   });
 
   it('a charge with no resolvable user is logged and ignored', async () => {
@@ -649,20 +674,91 @@ describe('reconcileExternalRefund — refund.created / refund.updated events', (
   });
 
   it('is wired into the webhook switch: refund.created reaches the reconciler', async () => {
-    vi.stubEnv('STRIPE_WEBHOOK_SECRET', 'whsec_test');
     const db = memorySupabase({ users: [termUser()] });
     const s = stripeFake({ invoiceForPaymentIntent: { pi_1: basilInvoice() } });
-    const app = express();
-    app.use(createBillingWebhookRouter({ getStripe: () => s.stripe, getSupabaseAdmin: () => db.client }));
 
-    const res = await request(app)
-      .post('/billing/webhook')
-      .set('stripe-signature', 'sig')
-      .set('content-type', 'application/json')
-      .send(JSON.stringify({ type: 'refund.created', data: { object: externalRefund() } }));
+    expect(await told(db, s, 'refund.created', externalRefund())).toBe(200);
 
-    expect(res.status).toBe(200);
     expect(s.find('subscriptions.cancel')).toHaveLength(1);
     expect(db.tables.users![0]!.plan).toBe('free');
+  });
+});
+
+/** Sends one event of Stripe to the webhook, and answers with its status. */
+async function told(db: ReturnType<typeof memorySupabase>, s: ReturnType<typeof stripeFake>, type: string, object: unknown): Promise<number> {
+  vi.stubEnv('STRIPE_WEBHOOK_SECRET', 'whsec_test');
+  const { status } = await request(webhookApp(db, s.stripe))
+    .post('/billing/webhook')
+    .set('stripe-signature', 'sig')
+    .set('content-type', 'application/json')
+    .send(JSON.stringify({ type, data: { object } }));
+  return status;
+}
+
+describe('a refund at Stripe whose checkout event has not arrived yet', () => {
+  const checkout = (over: Row) => ({ id: 'cs_late', object: 'checkout.session', client_reference_id: 'user-1', status: 'complete', payment_status: 'paid', customer: 'cus_new', ...over });
+  const latePack = checkout({ metadata: { user_id: 'user-1', sku: 'pack' } });
+  const refundOfPack = externalRefund({ id: 're_early', amount: 999, payment_intent: 'pi_late' });
+  const pack = (users: Row[], session: Row = latePack) => ({
+    db: memorySupabase({ users }),
+    s: stripeFake({ charge: { customer: null, payment_intent: 'pi_late' }, sessionsForPaymentIntent: { pi_late: [session] } }),
+  });
+
+  it('leaves nothing of a pack that was refunded in full, whichever event comes first and however often', async () => {
+    const { db, s } = pack([packUser({ export_credits: 0 })]);
+    const events: Array<[string, unknown]> = [
+      ['refund.created', refundOfPack], ['checkout.session.completed', latePack], ['refund.updated', refundOfPack], ['checkout.session.completed', latePack],
+    ];
+
+    for (const [type, object] of events) {
+      expect(await told(db, s, type, object)).toBe(200);
+      expect(db.tables.users![0]!.export_credits, `after ${type}`).toBe(0);
+    }
+    expect(db.tables.billing_refunds).toEqual([expect.objectContaining({ session_id: 'cs_late', credits_revoked: 3 })]);
+  });
+
+  it('leaves the credits that the person had before, and keeps their new Stripe customer for the next purchase', async () => {
+    const { db, s } = pack([packUser({ export_credits: 2, stripe_customer_id: null })]);
+
+    await told(db, s, 'refund.created', refundOfPack);
+    await told(db, s, 'checkout.session.completed', latePack);
+
+    expect(db.tables.users![0]!).toMatchObject({ export_credits: 2, stripe_customer_id: 'cus_new' });
+  });
+
+  it.each([
+    ['was never paid', { payment_status: 'unpaid' }],
+    ['is a review pack, which is refunded by hand', { metadata: { user_id: 'user-1', sku: 'review_pack' } }],
+    ['belongs to an account that was deleted', { client_reference_id: 'user-gone', metadata: { user_id: 'user-gone', sku: 'pack' } }],
+    ['names no account', { client_reference_id: null, metadata: { sku: 'pack' } }],
+  ])('hands nothing out for a checkout that %s', async (_case, over) => {
+    const { db, s } = pack([packUser({ export_credits: 0 })], checkout({ metadata: { user_id: 'user-1', sku: 'pack' }, ...over }));
+
+    expect(await told(db, s, 'refund.created', refundOfPack)).toBe(200);
+
+    expect(db.rpcs).toEqual([]);
+    expect(errorSpy).toHaveBeenCalledWith(expect.stringMatching(/unattributable/i), expect.anything());
+  });
+
+  it('answers 500 when the accounts cannot be read, so that Stripe sends it again', async () => {
+    const { db, s } = pack([packUser({ export_credits: 0 })]);
+    const from = db.client.from.bind(db.client);
+    vi.spyOn(db.client, 'from').mockImplementation(((table: string) =>
+      table === 'users' ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error: { message: 'the database is away' } }) }) }) } : from(table)) as never);
+
+    expect(await told(db, s, 'refund.created', refundOfPack)).toBe(500);
+    expect(db.rpcs).toEqual([]);
+  });
+
+  it.each([
+    ['checkout.session.completed', checkout({ customer: 'cus_1', subscription: 'sub_1', metadata: { user_id: 'user-1', sku: 'term' } })],
+    ['invoice.paid', basilInvoice()],
+  ])('gives no term for a subscription that was cancelled before its %s arrived', async (type, object) => {
+    const db = memorySupabase({ users: [packUser({ plan_expires_at: null })] });
+    const s = stripeFake({ subscription: { status: 'canceled', metadata: { user_id: 'user-1', sku: 'term' } } });
+
+    expect(await told(db, s, type, object)).toBe(200);
+
+    expect(db.tables.users![0]!).toMatchObject({ plan: 'free', plan_expires_at: null });
   });
 });

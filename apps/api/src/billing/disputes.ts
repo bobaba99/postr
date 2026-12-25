@@ -14,7 +14,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';
 import { idOf } from './invoicePayments.js';
-import { findPack, findPurchase, type PackPurchase, type TermPurchase } from './purchaseOfPayment.js';
+import { findPurchase, type PackPurchase, type TermPurchase } from './purchaseOfPayment.js';
 import { cancelSubscriptionImmediately } from './termCancel.js';
 
 type DisputedPurchase = TermPurchase | PackPurchase;
@@ -64,8 +64,11 @@ export async function handleDispute(
   }
   const purchase =
     (await readRecordedPurchase(supabase, paymentIntentId)) ??
-    (await findDisputedPurchase(supabase, stripe, dispute.id, charge, paymentIntentId));
-  if (!purchase) return;
+    (await findPurchase(supabase, stripe, { charge, paymentIntentId, label: `dispute ${dispute.id}` }));
+  if (purchase.kind === 'none') {
+    logForOperator(dispute.id, purchase.detail);
+    return;
+  }
 
   // On record first: our cancel makes Stripe report the end of the
   // subscription, and that event ends the term as well. By then the time it
@@ -96,38 +99,6 @@ async function readRecordedPurchase(
   if (row?.subscription_id) return { kind: 'term', userId: row.user_id, subscriptionId: row.subscription_id };
   if (row?.session_id) return { kind: 'pack', userId: row.user_id, sessionId: row.session_id };
   return null;
-}
-
-/** The purchase behind a payment that is disputed for the first time, or null, which is logged. */
-async function findDisputedPurchase(
-  supabase: SupabaseClient,
-  stripe: Stripe,
-  disputeId: string,
-  charge: Stripe.Charge | null,
-  paymentIntentId: string,
-): Promise<DisputedPurchase | null> {
-  const match = await findPurchase(supabase, stripe, { charge, paymentIntentId, label: `dispute ${disputeId}` });
-  if (match.kind === 'pack') return match;
-  if (match.kind === 'term') {
-    if (!isPeriodOver(match.invoice)) return match;
-    logForOperator(disputeId, { reason: 'period_is_over', userId: match.userId, invoiceId: match.invoice.id });
-    return null;
-  }
-
-  // Somebody whose only purchase is a pack may have no customer at Stripe.
-  // Our record of the checkout names the buyer.
-  const pack = await findPack(supabase, stripe, paymentIntentId);
-  if (!pack) logForOperator(disputeId, match.detail);
-  return pack;
-}
-
-/**
- * True when the time an invoice paid for is over. A term renews every four
- * months, and the period that runs now was paid with another payment.
- */
-function isPeriodOver(invoice: Stripe.Invoice): boolean {
-  const ends = (invoice.lines?.data ?? []).flatMap((line) => line.period?.end ?? []);
-  return ends.length > 0 && Math.max(...ends) * 1000 <= Date.now();
 }
 
 /** Returns true while the purchase is paused, false once it is given back or the account is gone. */

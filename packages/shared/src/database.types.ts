@@ -909,6 +909,14 @@ export type Database = {
         Args: { p_amount: number; p_user_id: string }
         Returns: number
       }
+      take_from_pack: {
+        Args: { p_most?: number; p_refund_id?: string; p_session_id: string }
+        Returns: {
+          taken_credits: number
+          taken_poster_ids: string[]
+          taken_unlock_ids: string[]
+        }[]
+      }
       unlock_glow_up: {
         Args: { p_poster_id: string; p_user_id: string }
         Returns: Json

@@ -218,34 +218,42 @@ $$;
 comment on function public.pause_term(text) is
   'A step of record_dispute(): ends the term and remembers its end.';
 
-create or replace function public.pause_pack(p_dispute_id text)
-returns void
+-- Takes a pack back, or `p_most` of its credits: first what is left of it in
+-- the balance, then the posters that its spent credits unlocked. A dispute
+-- and a refund both do it this way. `p_refund_id` is the refund that asks: it
+-- is on record by now, and its own credits still count as the pack's.
+create or replace function public.take_from_pack(
+  p_session_id text,
+  p_most integer default null,
+  p_refund_id text default null
+)
+returns table (taken_credits integer, taken_unlock_ids uuid[], taken_poster_ids uuid[])
 language plpgsql
 set search_path = public, pg_catalog
 as $$
 declare
   v_buyer uuid;
-  v_session text;
   v_balance integer;
-  v_credits integer;         -- what the pack stands for, refunds taken off
+  v_credits integer;         -- what to take: at most what the pack stands for, refunds taken off
   v_bought_at timestamptz;
-  v_newer_credits integer;   -- the same for all the packs bought after it
+  v_newer_credits integer;   -- what all the packs bought after it stand for
   v_newer_since timestamptz; -- when the first of those was bought
-  v_left integer;
   v_newer_posters integer;
 begin
-  select buyer.id, dispute.session_id, buyer.export_credits
-    into v_buyer, v_session, v_balance
-    from public.billing_disputes dispute
-    join public.users buyer on buyer.id = dispute.user_id
-   where dispute.dispute_id = p_dispute_id;
+  select buyer.id, buyer.export_credits
+    into v_buyer, v_balance
+    from public.billing_fulfilled_sessions sold
+    join public.users buyer on buyer.id = sold.user_id
+   where sold.session_id = p_session_id;
 
   -- A pack that a dispute has paused already is out of the balance.
   with pack as (
     select sold.session_id, sold.fulfilled_at,
            greatest(sold.credits_granted - coalesce(sum(refund.credits_revoked), 0), 0) as credits
       from public.billing_fulfilled_sessions sold
-      left join public.billing_refunds refund on refund.session_id = sold.session_id
+      left join public.billing_refunds refund
+        on refund.session_id = sold.session_id
+       and refund.stripe_refund_id is distinct from p_refund_id
      where sold.user_id = v_buyer
        and not exists (
          select 1 from public.billing_disputes other
@@ -254,20 +262,20 @@ begin
             and other.returned_at is null)
      group by sold.session_id
   )
-  select disputed.credits, disputed.fulfilled_at,
+  select least(p_most, this.credits), this.fulfilled_at,
          coalesce(sum(newer.credits), 0), min(newer.fulfilled_at)
     into strict v_credits, v_bought_at, v_newer_credits, v_newer_since
-    from pack disputed
+    from pack this
     left join pack newer
-      on newer.fulfilled_at > disputed.fulfilled_at
+      on newer.fulfilled_at > this.fulfilled_at
      and newer.credits > 0
-   where disputed.session_id = v_session
-   group by disputed.credits, disputed.fulfilled_at;
+   where this.session_id = p_session_id
+   group by this.credits, this.fulfilled_at;
 
   -- The balance is one number for all packs, so one rule tells them apart:
   -- the oldest credits are spent first. What the newer packs can still
   -- cover is theirs, and the rest of the balance belongs to this pack.
-  v_left := least(v_credits, greatest(v_balance - v_newer_credits, 0));
+  taken_credits := least(v_credits, greatest(v_balance - v_newer_credits, 0));
   -- By the same rule the newer packs paid for the posters unlocked last, as
   -- many as they have credits spent.
   select least(greatest(v_newer_credits - v_balance, 0), count(*))
@@ -276,6 +284,8 @@ begin
    where user_id = v_buyer
      and taken_back_at is null
      and unlocked_at >= v_newer_since;
+
+  update public.users set export_credits = export_credits - taken_credits where id = v_buyer;
 
   -- This pack's spent credits: the posters before those lock again. The rows
   -- stay without their poster, as the record of where the credits went.
@@ -287,27 +297,46 @@ begin
        and unlocked_at >= v_bought_at
      order by unlocked_at desc, id
     offset v_newer_posters
-     limit v_credits - v_left
+     limit v_credits - taken_credits
   ), locked as (
     update public.glow_up_unlocks unlock
        set poster_id = null, taken_back_at = now()
       from last_unlocked
      where unlock.id = last_unlocked.id
   )
+  select array(select id from last_unlocked order by unlocked_at desc, id),
+         array(select poster_id from last_unlocked order by unlocked_at desc, id)
+    into taken_unlock_ids, taken_poster_ids;
+  return next;
+end;
+$$;
+
+comment on function public.take_from_pack(text, integer, text) is
+  'A step of record_dispute() and record_refund(): takes the credits a pack '
+  'has left, locks the posters its spent credits unlocked, and answers both.';
+
+create or replace function public.pause_pack(p_dispute_id text)
+returns void
+language plpgsql
+set search_path = public, pg_catalog
+as $$
+declare
+  v_session text;
+  v_taken record;
+begin
+  select session_id into v_session from public.billing_disputes where dispute_id = p_dispute_id;
+  select * into v_taken from public.take_from_pack(v_session);
   update public.billing_disputes
      set paused_at = now(),
-         credits = v_left,
-         unlock_ids = array(select id from last_unlocked order by unlocked_at desc, id),
-         poster_ids = array(select poster_id from last_unlocked order by unlocked_at desc, id)
+         credits = v_taken.taken_credits,
+         unlock_ids = v_taken.taken_unlock_ids,
+         poster_ids = v_taken.taken_poster_ids
    where dispute_id = p_dispute_id;
-
-  update public.users set export_credits = export_credits - v_left where id = v_buyer;
 end;
 $$;
 
 comment on function public.pause_pack(text) is
-  'A step of record_dispute(): takes the credits a pack has left, locks the '
-  'posters its spent credits unlocked, and remembers both.';
+  'A step of record_dispute(): takes the pack back and remembers what it took.';
 
 create or replace function public.return_purchase(p_dispute_id text)
 returns void
@@ -439,7 +468,6 @@ as $$
 declare
   v_is_new boolean;
   v_paused_by text;
-  v_spent integer;
 begin
   -- The gate: our own button and Stripe's event tell of the same refund, and
   -- the refund's id lets one of them through.
@@ -484,24 +512,7 @@ begin
            poster_ids = poster_ids[1 + greatest(p_credits - credits, 0):]
      where dispute_id = v_paused_by;
   elsif v_is_new and p_kind = 'pack' then
-    -- Credits that were spent are not there to take back: Glow up is locked
-    -- again on as many posters, the last ones unlocked since this pack was
-    -- bought. Earlier ones were paid with an earlier pack. The rows stay
-    -- without their poster, as the record of where the credits went.
-    v_spent := p_credits - public.revoke_export_credits(p_user_id, p_credits);
-    update public.glow_up_unlocks
-       set poster_id = null, taken_back_at = now()
-     where id in (
-       select unlock.id
-         from public.glow_up_unlocks unlock
-         join public.billing_fulfilled_sessions pack
-           on pack.session_id = p_session_id
-        where unlock.user_id = p_user_id
-          and unlock.taken_back_at is null
-          and unlock.unlocked_at >= pack.fulfilled_at
-        order by unlock.unlocked_at desc
-        limit v_spent
-     );
+    perform public.take_from_pack(p_session_id, p_credits, p_refund_id);
   end if;
 
   -- The refund is settled, so exports wait no longer.
@@ -535,6 +546,8 @@ revoke execute on function public.keep_returned_term(uuid)
 revoke execute on function public.end_term(uuid)
   from public, anon, authenticated, service_role;
 revoke execute on function public.pause_term(text)
+  from public, anon, authenticated, service_role;
+revoke execute on function public.take_from_pack(text, integer, text)
   from public, anon, authenticated, service_role;
 revoke execute on function public.pause_pack(text)
   from public, anon, authenticated, service_role;

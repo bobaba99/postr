@@ -31,7 +31,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(92);
+select plan(99);
 
 -- --------------------------------------------------------------------------
 -- Fixtures
@@ -71,7 +71,7 @@ $$;
 
 -- Jane has `p_left` credits, and unlocked these posters on these days. Steps:
 --   <pack> <status> [second]   an event of the dispute about that pack, or of a second one
---   refund <pack> <credits>    export      gift <credits>
+--   refund <pack> <credits> [name, for another one]    export      gift <credits>
 --   unlock <poster>            delete <poster>
 create function pg_temp.jane(p_left integer, p_unlocked jsonb, variadic p_steps text[])
 returns text language plpgsql as $$
@@ -98,7 +98,7 @@ begin
     v_word := string_to_array(v_step, ' ');
     case v_word[1]
       when 'refund' then
-        perform public.record_refund('re_' || v_word[2], c_jane, 'pack', 333 * v_word[3]::integer, v_word[3]::integer, 'cs_' || v_word[2]);
+        perform public.record_refund('re_' || v_word[2] || coalesce(v_word[4], ''), c_jane, 'pack', 333 * v_word[3]::integer, v_word[3]::integer, 'cs_' || v_word[2]);
       when 'export' then perform public.consume_export_credit(c_jane);
       when 'gift' then perform public.grant_export_credits(c_jane, v_word[2]::integer);
       when 'unlock' then
@@ -315,7 +315,22 @@ select is(pg_temp.jane(0, '{"a1": "2026-08-02", "a2": "2026-08-03", "a3": "2026-
     'refund september 3', 'refund august 3'),
   'a1 a2 a3, 0 > none, 0', 'and so does a second refund');
 
--- 42–45 · what happened to a poster meanwhile
+-- 42–48 · a refund of the older pack takes what the older pack bought
+select is(pg_temp.jane(0, '{"a1": "2026-08-02", "a2": "2026-08-03", "a3": "2026-08-04", "s1": "2026-09-02", "s2": "2026-09-03", "s3": "2026-09-04"}',
+    'refund august 3', 'refund september 3'),
+  's1 s2 s3, 0 > none, 0', 'both went to posters: each refund locks its own');
+select is(pg_temp.jane(3, '{}', 'refund august 3'), 'none, 3', 'it went to files: the newer pack keeps its credits');
+select is(pg_temp.jane(4, '{"cats": "2026-08-02", "ocean": "2026-08-03"}', 'refund august 3'),
+  'none, 3', 'one credit is left of it: that one goes, and its posters lock');
+select is(pg_temp.jane(4, '{"cats": "2026-08-02", "ocean": "2026-08-03"}', 'refund august 2'),
+  'cats, 3', 'a part of it: the credit that is left first, then the poster unlocked last');
+select is(pg_temp.jane(6, '{}', 'refund august 3'), 'none, 3', 'both unused: the newer pack stays');
+select is(pg_temp.jane(1, '{"cats": "2026-08-02", "ocean": "2026-08-03", "space": "2026-08-04"}', 'refund august 3', 'refund september 3'),
+  'none, 1 > none, 0', 'the newer one went to two files: its last credit stays until its own refund');
+select is(pg_temp.jane(6, '{}', 'refund september 1', 'refund september 1 b', 'refund september 1 c', 'refund september 1 d'),
+  'none, 5 > none, 4 > none, 3 > none, 3', 'four small refunds of the newer pack, each worth a credit: it has three to take');
+
+-- 49–52 · what happened to a poster meanwhile
 select is(pg_temp.jane(2, '{"cats": "2026-09-02"}', 'september needs_response', 'delete cats', 'september won'),
   'none, 0 > none, 0 > none, 2', 'a poster deleted meanwhile: the credits come back, the poster is gone');
 select is(pg_temp.jane(2, '{"cats": "2026-09-02"}',
@@ -329,7 +344,7 @@ select results_eq(
   $$ values (2, '99000000-0000-4000-a000-000000000003'::uuid) $$,
   'somebody else has the same credits and the same poster after all of this');
 
--- 46–50 · a term: it ends at the opening, and comes back with the time it had left
+-- 53–57 · a term: it ends at the opening, and comes back with the time it had left
 select is(pg_temp.sam(90, 'needs_response', 'won'), 'free > 90', 'a term ends, and comes back');
 select is(pg_temp.sam(90, 'needs_response', 'days 40', 'won'), 'free > free > 90',
   'won after 40 days: the 90 days it had left start now');
@@ -337,7 +352,7 @@ select is(pg_temp.sam(90, 'needs_response', 'lost'), 'free > free', 'lost: it st
 select is(pg_temp.sam(90, 'lost', 'days 40', 'won'), 'free > free > 90', 'lost at the opening, and won 40 days later');
 select is(pg_temp.sam(90, 'needs_response', 'days -5', 'won'), 'free > free > 95',
   'a clock that ran ahead at the pause: the end is never before the old one');
--- 51–55 · repeated events, another order, and the event our own cancel brings
+-- 58–62 · repeated events, another order, and the event our own cancel brings
 select is(pg_temp.sam(90, 'needs_response', 'days 10', 'under_review', 'won', 'won'), 'free > free > free > 90 > 90',
   'later events keep the end that was put down at the opening');
 select is(pg_temp.sam(90, 'needs_response', 'ended', 'won'), 'free > free > 90',
@@ -348,7 +363,7 @@ select is(pg_temp.sam(90, 'won', 'needs_response'), '90 > 90', 'the opening come
 select is(pg_temp.sam(90, 'needs_response', 'won', 'days 10', 'needs_response second', 'days 10', 'won second'),
   'free > 90 > 80 > free > free > 80', 'a second dispute after a win pauses what is left, and its win gives that back');
 
--- 56–62 · a refund of the same payment, and a term that was over
+-- 63–69 · a refund of the same payment, and a term that was over
 select is(pg_temp.sam(90, 'refund', 'needs_response', 'won'), 'free > free > free', 'refunded, then disputed and won: it stays ended');
 select is(pg_temp.sam(90, 'needs_response', 'refund', 'won'), 'free > free > free', 'disputed, then refunded: the win gives nothing');
 select is(pg_temp.sam(90, 'needs_response', 'won', 'refund'), 'free > 90 > free', 'refunded after the win: it ends again');
@@ -361,7 +376,7 @@ select is((select plan_expires_at from public.users where id = '98000000-0000-40
   now() - interval '5 days', '...and keeps the end it had');
 select is(pg_temp.sam(90, 'free', 'needs_response', 'won'), 'free > free > free', 'and so does a plan that was free');
 
--- 63–74 · another subscription beside the disputed one
+-- 70–81 · another subscription beside the disputed one
 select is(pg_temp.sam(90, 'needs_response sub_old', 'won sub_old'), '90 > 90',
   'a dispute about a former subscription leaves the term that runs');
 select is(pg_temp.sam(90, 'needs_response', 'new 120', 'won'), 'free > 120 > 120',
@@ -393,7 +408,7 @@ select results_eq(
   $$ values ('free', now(), 'unpaid', 'sub_sam') $$,
   'the status is the one that Stripe told, and the subscription stays on record');
 
--- 75–78 · the answer of record_dispute(), and the rows
+-- 82–85 · the answer of record_dispute(), and the rows
 select results_eq(
   $$ select public.record_dispute('dp_answers', 'needs_response', '98000000-0000-4000-a000-000000000002', 'pi_answers', 'term', 'sub_sam', null),
             public.record_dispute('dp_answers', 'lost', '98000000-0000-4000-a000-000000000002', 'pi_answers', 'term', 'sub_sam', null),
@@ -419,7 +434,7 @@ select results_eq(
   $$ values ('pack', 'cs_september', 1, null::timestamptz, array['ocean', 'cats']) $$,
   'the row of a pack: its credits and its posters, the last one unlocked first');
 
--- 79–81 · both functions lock the buyer's row before they read what the other
+-- 86–88 · both functions lock the buyer's row before they read what the other
 -- one writes. One connection never waits for itself, so this looks at the text.
 select matches(
   (select prosrc from pg_proc where proname = 'record_dispute'),
@@ -433,7 +448,7 @@ select throws_ok(
   $$ select public.record_dispute('dp_odd', 'prevented', '98000000-0000-4000-a000-000000000001', 'pi_odd', 'pack', null, 'cs_september') $$,
   '23514', null, 'a status that is unknown here is refused');
 
--- 82–84 · a step that fails takes the others back with it
+-- 89–91 · a step that fails takes the others back with it
 select pg_temp.jane(2, '{}', 'september won');
 reset role;
 create function pg_temp.refuse() returns trigger language plpgsql as $$
@@ -453,7 +468,7 @@ select is(pg_temp.jane(2, '{"cats": "2026-09-02"}', 'september needs_response'),
   '...so the next try does all of it');
 
 -- --------------------------------------------------------------------------
--- 85–90 · Rights: none for a browser. Checked by name, and never by a call:
+-- 92–97 · Rights: none for a browser. Checked by name, and never by a call:
 -- a refused call brings this Postgres version down.
 -- --------------------------------------------------------------------------
 reset role;
@@ -478,12 +493,12 @@ select is(
 select is(
   (select string_agg(caller || ' ' || f, ', ')
      from unnest(array['anon', 'authenticated', 'service_role']) caller,
-          unnest(array['pause_term(text)', 'pause_pack(text)', 'return_purchase(text)', 'end_term(uuid)', 'keep_returned_term(uuid)']) f
+          unnest(array['pause_term(text)', 'pause_pack(text)', 'take_from_pack(text, integer, text)', 'return_purchase(text)', 'end_term(uuid)', 'keep_returned_term(uuid)']) f
     where has_function_privilege(caller, 'public.' || f, 'EXECUTE')),
   null, 'the steps inside are called by those functions alone');
 
 -- --------------------------------------------------------------------------
--- 91–92 · A deleted account takes its disputes with it
+-- 98–99 · A deleted account takes its disputes with it
 -- --------------------------------------------------------------------------
 delete from auth.users where id = '98000000-0000-4000-a000-000000000001';
 select is((select count(*) from public.billing_disputes where user_id = '98000000-0000-4000-a000-000000000001'), 0::bigint,

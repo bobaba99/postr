@@ -59,7 +59,7 @@ insert into public.posters (id, user_id, title) values
 grant select, update on public.users to service_role;
 grant select, insert on public.posters to service_role;
 grant select, insert, delete on public.billing_fulfilled_sessions to service_role;
-grant select on public.billing_refunds to service_role;
+grant select, delete on public.billing_refunds to service_role;
 
 create function pg_temp.jane() returns public.users language sql as $$
   select u from public.users u where id = '94000000-0000-4000-a000-000000000001'
@@ -80,6 +80,7 @@ declare
   v_day text;
   v_poster uuid;
 begin
+  delete from public.billing_refunds where user_id = c_jane;
   delete from public.glow_up_unlocks where user_id = c_jane;
   update public.users set export_credits = p_left where id = c_jane;
   for v_name, v_day in select key, value from jsonb_each_text(p_unlocked) loop

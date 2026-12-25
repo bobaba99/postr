@@ -798,6 +798,15 @@ async function advanceTermAccess(
     return;
   }
 
+  if (!TERM_ACTIVE_STATUSES.has(opts.subscriptionStatus)) {
+    // Its first events can arrive after it was cancelled and refunded.
+    // eslint-disable-next-line no-console
+    console.error(
+      `[billing] no term for user ${userId}: subscription ${opts.subscriptionId} is already ${opts.subscriptionStatus}`,
+    );
+    return;
+  }
+
   const currentIso = current.plan_expires_at;
   const nextIso =
     currentIso && new Date(currentIso).getTime() >= new Date(opts.expiresAtIso).getTime()

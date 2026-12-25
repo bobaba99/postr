@@ -57,6 +57,15 @@ export function memorySupabase(seed: {
       user.last_paid_export_at = new Date().toISOString();
       return true;
     },
+    fulfill_pack(args, user) {
+      const sessions = tables.billing_fulfilled_sessions!;
+      if (sessions.some((each) => each.session_id === args.p_session_id)) return false;
+      if (!user) throw new Error(`no account ${String(args.p_user_id)}`);
+      sessions.push({ session_id: args.p_session_id, user_id: args.p_user_id, credits_granted: args.p_credits, fulfilled_at: new Date().toISOString() });
+      user.export_credits = (user.export_credits as number) + (args.p_credits as number);
+      user.stripe_customer_id = args.p_customer_id ?? user.stripe_customer_id;
+      return true;
+    },
     record_refund(args, user) {
       const isNew = !tables.billing_refunds!.some((r) => r.stripe_refund_id === args.p_refund_id);
       if (isNew) {
