@@ -13,7 +13,7 @@ const TERRACOTTA = '#C2754A';
 
 // ── Leaves: one outline that can be long, wide and bent, so that all of them look drawn by one hand ──
 
-interface Leaf {
+export interface Leaf {
   /** Where the stem joins. */
   x: number;
   y: number;
@@ -58,7 +58,7 @@ function leafToPaper({ x, y, direction = 0, length, width, bend = 0 }: Leaf): (p
 }
 
 /** A closed outline from its right half: up from the stem to the tip, then the same curves mirrored and backward. */
-function leafOutline(leaf: Leaf, rightHalf: readonly Curve[]): string {
+export function leafOutline(leaf: Leaf, rightHalf: readonly Curve[]): string {
   const toPaper = leafToPaper(leaf);
   const mirrored = ([across, along]: Point): Point => [-across, along];
   const right = (point: Point, anchor = point) => print(toPaper(point, anchor));
@@ -81,7 +81,7 @@ const PLAIN_LEAF: readonly Curve[] = [
   [[1, 0.68], [0.36, 0.86], [0, 1]],
 ];
 /** A notch at the stem, a round lobe, a long side and the tip. */
-const HEART_LEAF: readonly Curve[] = [
+export const HEART_LEAF: readonly Curve[] = [
   [[0.02, -0.14], [0.2, -0.28], [0.46, -0.27]],
   [[0.84, -0.25], [1.06, 0], [1, 0.25]],
   [[0.93, 0.52], [0.26, 0.75], [0, 1]],
@@ -92,7 +92,7 @@ const BORDER_LEAF: readonly Curve[] = [
   [[1.02, 0.74], [0.34, 0.9], [0, 1]],
 ];
 
-const plainLeaf = (leaf: Leaf) => leafOutline(leaf, PLAIN_LEAF);
+export const plainLeaf = (leaf: Leaf) => leafOutline(leaf, PLAIN_LEAF);
 
 /** The handle of a quadratic curve from `a` to `b` that passes through `middle`. */
 const handleThrough = (a: Point, b: Point, middle: Point): Point => [
@@ -101,7 +101,7 @@ const handleThrough = (a: Point, b: Point, middle: Point): Point => [
 ];
 
 /** The midrib: a thin blade that follows the leaf's bend, `from` and `to` shares of the way from stem to tip. */
-function midrib(leaf: Leaf, thickness: number, from = 0.03, to = 0.8): string {
+export function midrib(leaf: Leaf, thickness: number, from = 0.03, to = 0.8): string {
   const toPaper = leafToPaper(leaf);
   const half = thickness / leaf.width;
   const middle = (from + to) / 2;
@@ -120,7 +120,7 @@ const leafWithMidrib = (leaf: Leaf, color: string, ribColor: string, thickness: 
 type Row = 'front' | 'middle' | 'back';
 
 /** Three greens for the rows of leaves: deep on a pale banner and on paper, bright on a dark one. */
-function greensFor({ main, dark }: LookColors, onDark: boolean): Record<Row, string> {
+export function greensFor({ main, dark }: LookColors, onDark: boolean): Record<Row, string> {
   if (onDark) return { front: main, middle: mix(main, dark, 0.2), back: mix(main, dark, 0.34) };
   const middle = turn(main, 22, -0.38);
   return { front: turn(main, 16, -0.31), middle, back: mix(dark, middle, 0.45) };

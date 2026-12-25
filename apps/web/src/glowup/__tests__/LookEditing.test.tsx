@@ -79,6 +79,17 @@ describe('picking a piece', () => {
     expect(group('scenery').querySelector('[clip-path]')).toHaveAttribute('clip-path', `url(#${CLIP_ID}-editing)`);
   });
 
+  it('the shapes that take clicks are cut like the drawing, by elements: Safari misses the pointer where a style cuts', () => {
+    openPoster({ id: 'closeup', topic: 'plants' });
+    const outlines = [...document.querySelectorAll('[data-postr-look] [data-piece="drawing"] [style]')]
+      .map((cut) => /^clip-path:path\('(.*)'\) view-box$/.exec(cut.getAttribute('style')!)?.[1]);
+    expect(outlines.length).toBeGreaterThan(1);
+    expect(document.querySelectorAll('.postr-glow-shape [style]')).toHaveLength(0);
+    const cuts = [...group('drawing').querySelectorAll('[clip-path]')].map((cut) => cut.getAttribute('clip-path')!.slice(5, -1));
+    const elements = cuts.filter((id) => id !== `${CLIP_ID}-editing`).map((id) => [...document.querySelectorAll(`[id="${id}"] path`)]);
+    expect(elements.map((found) => found.map((path) => path.getAttribute('d')))).toEqual(outlines.map((outline) => [outline]));
+  });
+
   it('a redraw keeps the shapes, or a press would never become a click', () => {
     openPoster();
     const pressed = shape('banner');

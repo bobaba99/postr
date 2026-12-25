@@ -1,7 +1,6 @@
 /** What people do with a piece on the poster: pick it, let it go, take it off. */
-import type { PieceId, PosterLook } from '@postr/shared';
+import type { PieceId } from '@postr/shared';
 import { useGlowUpStore } from '../glowUpStore';
-import { PIECE_NAMES } from '../look';
 import { showsPiece } from '../lookDetails';
 import { flipPiece } from '../panel/clicks';
 import { focusInPanel } from '../panel/focusInPanel';
@@ -25,7 +24,3 @@ export function takeOff(piece: PieceId): boolean {
 
 /** For people at the keyboard: the button they stood on went with the piece, and the piece's row in the panel stays. */
 export const goToRow = (piece: PieceId): void => focusInPanel(`[data-postr-glow-piece="${piece}"]`);
-
-/** Close-up has one line under the title in place of a banner. */
-export const pieceName = (piece: PieceId, look: PosterLook): string =>
-  piece === 'banner' && look.id === 'closeup' ? 'Title line' : PIECE_NAMES[piece];

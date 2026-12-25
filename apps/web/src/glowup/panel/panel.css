@@ -33,11 +33,20 @@
   background: #1a1a26;
 }
 
-.postr-glow-ink[aria-expanded='true'] {
+.postr-glow-ink[data-open] {
+  background: #2b2544;
+}
+
+/* New graphics and New colors. */
+.postr-glow-fresh {
   background: #2b2544;
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .postr-glow-fresh:not([aria-disabled='true']):hover {
+    background: #372f5c;
+  }
+
   .postr-glow-row:not([aria-pressed='true']):hover {
     background: #2a2a3c;
   }

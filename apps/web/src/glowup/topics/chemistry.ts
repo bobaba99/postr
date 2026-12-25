@@ -1,4 +1,4 @@
-/** Chemistry: a smiling round-bellied flask that distills clear water, one drop at a time. */
+/** Chemistry: a smiling conical flask that distills clear water, one drop at a time. */
 import { WHITE, mix, shadingFor, visibleOnPaper } from '../drawing/colors';
 import { eyes, smile } from '../drawing/face';
 import { filled, round2, stroked } from '../drawing/svg';
@@ -19,7 +19,7 @@ interface GlassColors {
 }
 
 /** The glass is dark on a light banner and pale on a dark one; the air inside is a paler or a darker shade of it. */
-function glassColors({ body, onDark, colors: { main, dark } }: DrawContext): GlassColors {
+export function glassColors({ body, onDark, colors: { main, dark } }: DrawContext): GlassColors {
   const bubbles = mix(body, WHITE, 0.55);
   if (onDark) return { glass: mix(main, dark, 0.2), air: mix(dark, main, 0.34), shine: mix(dark, main, 0.66), bubbles };
   return { glass: dark, air: mix(main, WHITE, 0.8), shine: WHITE, bubbles };

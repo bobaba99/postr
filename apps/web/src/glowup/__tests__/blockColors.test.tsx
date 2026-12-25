@@ -44,7 +44,7 @@ function draw(type: BlockType, { look, heading, change = (doc) => doc, block = {
 }
 
 /** The whole block with every color blotted out: a look may change nothing else. */
-const withoutColors = (element: HTMLElement) => element.outerHTML.replace(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)/gi, 'a color');
+const withoutColors = (element: HTMLElement) => element.outerHTML.replace(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|\btransparent\b/gi, 'a color');
 
 /** Every color that is written on the block. */
 const colorsOf = (element: HTMLElement) => element.outerHTML.toLowerCase();
@@ -53,7 +53,7 @@ const rgb = (hex: string) => `rgb(${[1, 3, 5].map((at) => parseInt(hex.slice(at,
 
 describe('a look on the blocks', () => {
   it.each<[BlockType, keyof BlockColors]>([
-    ['title', 'title'], ['authors', 'names'], ['authors', 'affiliations'], ['heading', 'headingWords'], ['heading', 'headingLine'], ['references', 'headingWords'],
+    ['title', 'title'], ['authors', 'names'], ['authors', 'affiliations'], ['heading', 'headingWords'], ['references', 'headingWords'],
   ])('%s takes the color for its %s, and nothing in it moves', (type, part) => {
     const change = (doc: PosterDoc): PosterDoc => ({ ...doc, authors: [{ ...doc.authors[0]!, affiliationIds: ['i1'] }] });
     const [plain, dressed] = [draw(type, { change }), draw(type, { change, look: LOOK })];
@@ -78,12 +78,30 @@ describe('a look on the blocks', () => {
 
 describe('a heading keeps its style and takes the color', () => {
   it.each<[HeadingStyle['border'], string]>([
-    ['bottom', `1.5px solid ${rgb('#f7a440')}`], ['left', `3px solid ${rgb('#f7a440')}`], ['thick', `3px solid ${rgb('#f7a440')}`], ['box', '1px solid rgba(247, 164, 64, 0.2)'],
+    ['left', `3px solid ${rgb('#f7a440')}`], ['box', '1px solid rgba(247, 164, 64, 0.2)'],
   ])('%s', (border, line) => {
     const heading: HeadingStyle = { border, fill: false, align: 'left' };
     const [plain, dressed] = [draw('heading', { heading }), draw('heading', { heading, look: LOOK })];
     expect(dressed.outerHTML).toContain(line);
     expect(withoutColors(dressed)).toEqual(withoutColors(plain));
+  });
+
+  it.each<[HeadingStyle['border'], number]>([['bottom', 1.5], ['thick', 3]])('%s: the line under it leaves its place to the one of the look', (border, width) => {
+    const heading: HeadingStyle = { border, fill: false, align: 'left' };
+    const [plain, dressed] = [draw('heading', { heading }), draw('heading', { heading, look: LOOK })];
+    expect(dressed.outerHTML).toContain(`${width}px solid transparent`);
+    expect(withoutColors(dressed)).toEqual(withoutColors(plain));
+  });
+
+  it.each<[HeadingStyle['border'], number]>([['bottom', 1.5], ['thick', 3]])('%s: a turned heading, where the look leaves the line out, keeps its own', (border, width) => {
+    const heading: HeadingStyle = { border, fill: false, align: 'left' };
+    expect(draw('heading', { heading, look: LOOK, block: { rotation: 12 } }).outerHTML).toContain(`${width}px solid ${rgb('#f7a440')}`);
+  });
+
+  it('without heading lines in the look, the poster keeps its own', () => {
+    const heading: HeadingStyle = { border: 'thick', fill: false, align: 'left' };
+    const lineOf = (look?: BlockColors) => draw('heading', { heading, look }).outerHTML.match(/border-bottom: [^;]+/)?.[0];
+    expect(lineOf({ headingWords: LOOK.headingWords })).toBe(lineOf());
   });
 
   it('a heading without a line stays without one', () => {

@@ -29,7 +29,7 @@ export function usePlanLine(): string {
 
   if (hasActiveTerm) return 'Included in your term.';
   if (loading || hasFailed || isUnlocked === null) return FREE_TO_TRY;
-  if (isUnlocked) return `This poster is unlocked. ${creditsLeft(credits)}.`;
+  if (isUnlocked) return `This poster’s PDF is unlocked. ${creditsLeft(credits)}.`;
   if (credits > 0) return `${FREE_TO_TRY} Saving with Glow up uses ${credits === 1 ? 'your 1 credit' : `1 of your ${credits} credits`}.`;
   if (purchaseOnItsWay) return `${FREE_TO_TRY} Your purchase is on its way.`;
   return `${FREE_TO_TRY} Saving with Glow up takes the term (CA$18.99 every 4 months + applicable taxes) or 1 of the 3 credits in a pack (CA$9.99 + applicable taxes).`;

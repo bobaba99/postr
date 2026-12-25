@@ -119,4 +119,28 @@ export interface Topic {
   /** The small icon beside a heading, about 12 units across around (0, 0). `hole` is the color behind it. */
   headingIcon(color: string, hole: string): string;
   bottomBorder(context: BorderContext): string;
+  more?: MoreDrawings;
+}
+
+/** A subject in both of its forms. */
+export interface Subject {
+  /** What it is, as the panel says it: "Sleeping cat". */
+  name: string;
+  /** Its own colors on a light banner, on a dark one and in Close-up; the topic's by default. */
+  coat?: Topic['coat'];
+  standing: Drawing;
+  closeup: Drawing;
+}
+
+/**
+ * What "New graphics" chooses from, beside the topic's first drawings. A saved
+ * poster remembers a place in these lists, so they only ever grow at the end.
+ */
+export interface MoreDrawings {
+  subjects: readonly Subject[];
+  sceneries: readonly Scenery[];
+  headingIcons: readonly Topic['headingIcon'][];
+  bottomBorders: readonly Topic['bottomBorder'][];
+  /** Pairs that show one thing twice, such as a moon under a sky with a moon. "New graphics" keeps them apart. */
+  doubles?: readonly (readonly [subject: number, scenery: number])[];
 }

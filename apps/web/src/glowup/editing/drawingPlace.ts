@@ -3,6 +3,7 @@ import type { PosterLook } from '@postr/shared';
 import { ACK_BLOCK_ID } from '@/export/ackBlock';
 import { WHITE } from '../drawing/colors';
 import { drawLook } from '../drawing/lookLayer';
+import type { DrawnLook } from '../drawing/lookLayer';
 import type { Box } from '../drawing/types';
 import { CLIP_ID, useGlowUpStore } from '../glowUpStore';
 import type { MeasuredSheet } from '../measure';
@@ -18,10 +19,14 @@ export const middleOf = ([left, , right]: Box): number => (left + right) / 2;
 
 export const isOnRight = (place: Box, sheetWidth: number): boolean => middleOf(place) > sheetWidth / 2;
 
-/** Where the look puts its drawing on the sheet. Drawing it once to find out takes about 5 milliseconds. */
-function placeOn(measured: MeasuredSheet, look: PosterLook): Box | undefined {
-  return drawLook({ ...measured, look, topics: TOPICS, paper: WHITE, logoId: ACK_BLOCK_ID, clipId: CLIP_ID }).pieces.drawing?.[0];
-}
+/** Draws a look for the sheet to find something out about it. That takes about 5 milliseconds. */
+export const tryOn = (measured: MeasuredSheet, look: PosterLook): DrawnLook =>
+  drawLook({ ...measured, look, topics: TOPICS, paper: WHITE, logoId: ACK_BLOCK_ID, clipId: CLIP_ID });
+
+/** Where the look puts its drawing on the sheet. */
+const placeOn = (measured: MeasuredSheet, look: PosterLook): Box | undefined => tryOn(measured, look).pieces.drawing?.[0];
+
+export const hasRoomForDrawing = (measured: MeasuredSheet, look: PosterLook): boolean => placeOn(measured, look) !== undefined;
 
 /**
  * The sides of the sheet where the words leave room for the drawing. With one of them alone it has the same place

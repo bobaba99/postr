@@ -2086,11 +2086,13 @@ export function BlockFrame(props: BlockFrameProps) {
   // the poster's own colors. Widths and padding stay: nothing moves.
   const lookPalette = useMemo(() => paletteUnder(look, b.type, p), [look, b.type, p]);
   const lineColor = look?.headingLine ?? p.accent;
+  // A look draws its line in the place of the one under a heading, which keeps its room. Under a turned heading it draws none.
+  const underColor = look?.headingLine && !b.rotation ? 'transparent' : look?.headingLine;
   const headingBorderStyle = (): CSSProperties => {
-    if (hs.border === 'bottom') return { borderBottom: `1.5px solid ${look?.headingLine ?? `${p.accent}44`}`, paddingBottom: 2 };
+    if (hs.border === 'bottom') return { borderBottom: `1.5px solid ${underColor ?? `${p.accent}44`}`, paddingBottom: 2 };
     if (hs.border === 'left') return { borderLeft: `3px solid ${lineColor}`, paddingLeft: 6 };
     if (hs.border === 'box') return { border: `1px solid ${lineColor}33`, padding: '3px 6px', borderRadius: 3 };
-    if (hs.border === 'thick') return { borderBottom: `3px solid ${lineColor}`, paddingBottom: 1 };
+    if (hs.border === 'thick') return { borderBottom: `3px solid ${underColor ?? p.accent}`, paddingBottom: 1 };
     return {};
   };
 

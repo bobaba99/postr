@@ -98,7 +98,7 @@ export const POSTERS = [
     build: (a) => {
       const blocks = titled(fillText(a.t['3col@48x36'], [120, 60, 150, 80]), 'Sleep Restriction and <b>Working Memory</b> in Domestic Cats');
       const first = blocks.find((b) => b.type === 'text');
-      const rich = `${first.content}<b>Bold</b> and <i>italic</i>, <u>underlined</u>, <s>struck</s> and <mark>highlighted</mark> words; CO<sub>2</sub> and x<sup>2</sup> in a line.<ul><li>A first point that runs long enough to wrap onto a second line here</li><li>A second point</li></ul><ol><li>Step one</li><li>Step two</li></ol>The paragraph after the lists.`;
+      const rich = `${first.content} <b>Bold</b> and <i>italic</i>, <u>underlined</u>, <s>struck</s> and <mark>highlighted</mark> words; CO<sub>2</sub> and x<sup>2</sup> in a line.<ul><li>A first point that runs long enough to wrap onto a second line here</li><li>A second point</li></ul><ol><li>Step one</li><li>Step two</li></ol>The paragraph after the lists.`;
       return { blocks: blocks.map((b) => (b.id === first.id ? { ...b, content: rich } : b)), references: REFS };
     },
   },

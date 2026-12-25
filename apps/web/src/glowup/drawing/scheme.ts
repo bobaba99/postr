@@ -4,6 +4,7 @@
  * title. Whatever color a person picks, words stay readable on it.
  */
 import type { LookColors } from '@postr/shared';
+import { secondBeside } from './chartPair';
 import {
   READABLE, WHITE, contrast, darkEnough, hslOf, lift, luminance, mix, rgbOf, turn, visibleOnPaper, wordsOn,
 } from './colors';
@@ -31,11 +32,12 @@ export function colorOf(colors: LookColors, choice: ColorChoice | undefined): st
 
 /** The look's six colors, dark enough for white paper: words keep 7 to 1, chart colors 4.5 and 3 to 1. */
 export function paperColors(colors: LookColors, chartColor?: ColorChoice): LookColors {
+  const picked = chartColor === 'chart' ? undefined : colorOf(colors, chartColor);
   return {
     ...colors,
     dark: darkEnough(colors.dark, 7),
-    chart: darkEnough(colorOf(colors, chartColor) ?? colors.chart, READABLE),
-    chart2: darkEnough(colors.chart2, 3),
+    chart: darkEnough(picked ?? colors.chart, READABLE),
+    chart2: darkEnough(picked ? secondBeside(picked, colors) : colors.chart2, 3),
   };
 }
 

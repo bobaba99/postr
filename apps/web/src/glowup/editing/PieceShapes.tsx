@@ -3,8 +3,8 @@ import { useMemo } from 'react';
 import type { CSSProperties } from 'react';
 import type { PieceId, PosterLook } from '@postr/shared';
 import { CLIP_ID, useGlowUpStore } from '../glowUpStore';
-import { PIECE_IDS } from '../look';
-import { pick, pieceName } from './pieceActions';
+import { PIECE_IDS, pieceName } from '../look';
+import { pick } from './pieceActions';
 import { movedByTouch, shapesLayer } from './styles';
 import type { OnPress } from './useDrawingDrag';
 import { pathAroundWords } from './wordHoles';
@@ -80,11 +80,27 @@ interface PieceMarkup {
   shapes: Shapes;
 }
 
+const CUT_BY_STYLE = /style="clip-path:path\('([^']*)'\) view-box"/g;
+
+/**
+ * Safari misses the pointer in shapes that a style cuts: ten drawings were out of reach. Cut by a clipPath
+ * element, the same shapes look the same and are found.
+ */
+function cutByElements(markup: string): string {
+  const cuts: string[] = [];
+  const shapes = markup.replace(CUT_BY_STYLE, (_, outline: string) => {
+    const id = `${CLIP_ID}-cut-${cuts.length}`;
+    cuts.push(`<clipPath id="${id}"><path d="${outline}"/></clipPath>`);
+    return `clip-path="url(#${id})"`;
+  });
+  return cuts.join('') + shapes;
+}
+
 /** The layer's markup by piece. Its style element stays out: it is for the blocks' words. */
 function pieceByPiece(markup: string, look: PosterLook): { clips: Shapes; pieces: PieceMarkup[] } {
   const layer = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   // A clip is found by its id in the whole page: with two of the same name, the look could lose its own.
-  layer.innerHTML = markup.replaceAll(CLIP_ID, `${CLIP_ID}-editing`);
+  layer.innerHTML = cutByElements(markup.replaceAll(CLIP_ID, `${CLIP_ID}-editing`));
   const groupsOf = (piece: PieceId) => [...layer.querySelectorAll(`[data-piece="${piece}"]`)];
   return {
     clips: { __html: [...layer.querySelectorAll('clipPath')].map((clip) => clip.outerHTML).join('') },

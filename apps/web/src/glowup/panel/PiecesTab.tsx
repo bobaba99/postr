@@ -3,7 +3,7 @@ import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { PieceId, PosterLook } from '@postr/shared';
 import { useGlowUpStore } from '../glowUpStore';
-import { PIECE_IDS, PIECE_NAMES } from '../look';
+import { PIECE_IDS, pieceName } from '../look';
 import { detailsOf } from '../lookDetails';
 import { TOPICS } from '../topics';
 import { PanelButton } from './PanelButton';
@@ -22,7 +22,6 @@ export function PiecesTab({ look, basis }: PiecesTabProps) {
   const selected = useGlowUpStore((state) => state.selected);
   const details = useMemo(() => detailsOf(basis, TOPICS), [basis]);
   const isCloseup = basis.id === 'closeup';
-  const nameOf = (piece: PieceId) => (piece === 'banner' && isCloseup ? 'Title line' : PIECE_NAMES[piece]);
   const pieces = PIECE_IDS.filter((piece) => piece !== 'scenery' || !isCloseup);
   return (
     <div style={column(3)}>
@@ -36,13 +35,13 @@ export function PiecesTab({ look, basis }: PiecesTabProps) {
           <PieceRow
             key={piece}
             piece={piece}
-            name={nameOf(piece)}
+            name={pieceName(piece, basis)}
             color={details.pieces[piece].color}
             isOn={isOn}
             isOpen={isOpen}
             isPossible={canSwitch(look, piece)}
           >
-            {isOpen && <PieceChoices piece={piece} name={nameOf(piece)} look={basis} details={details} />}
+            {isOpen && <PieceChoices piece={piece} name={pieceName(piece, basis)} look={basis} details={details} />}
           </PieceRow>
         );
       })}

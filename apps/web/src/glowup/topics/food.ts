@@ -86,7 +86,7 @@ function forkAndSpoon(color: string): string {
 }
 
 /** One grain as path data: pointed at both ends, turned by `degrees` around its near end at (x, y). */
-function grain(x: number, y: number, degrees: number, length: number, bulge: number): string {
+export function grain(x: number, y: number, degrees: number, length: number, bulge: number): string {
   const angle = (degrees * Math.PI) / 180;
   const [cosine, sine] = [Math.cos(angle), Math.sin(angle)];
   const at = (along: number, aside: number) =>

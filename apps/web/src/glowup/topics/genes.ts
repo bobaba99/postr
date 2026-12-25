@@ -6,7 +6,7 @@ import type { BorderContext, DrawContext, SceneryObject, Topic } from '../drawin
 import type { LookColors } from '@postr/shared';
 
 const COLORS: LookColors = {
-  main: '#F59AC9', dark: '#2B0F3F', night: '#2B0F3F', bright: '#E0457B', chart: '#5A2BB0', chart2: '#6A3FB5',
+  main: '#F59AC9', dark: '#2B0F3F', night: '#2B0F3F', bright: '#E0457B', chart: '#5A2BB0', chart2: '#D6336C',
 };
 const LILAC = '#C6B0F0';
 
@@ -18,7 +18,7 @@ const LILAC = '#C6B0F0';
 type Point = readonly [x: number, y: number];
 type Curve = (place: number) => Point;
 
-interface Strand {
+export interface Strand {
   middle: Curve;
   halfWidth(place: number): number;
 }
@@ -67,7 +67,7 @@ function sideOf({ middle, halfWidth }: Strand, side: typeof LEFT | typeof RIGHT)
 }
 
 /** The outline of a piece of a strand. An end is round, or cut straight from side to side. */
-function pieceOutline(strand: Strand, start: CutEnd, end: CutEnd, [roundStart, roundEnd]: Pair<boolean>): string {
+export function pieceOutline(strand: Strand, start: CutEnd, end: CutEnd, [roundStart, roundEnd]: Pair<boolean>): string {
   const [left, right] = [sideOf(strand, LEFT), sideOf(strand, RIGHT)];
   const roundCap = (place: number, to: Point) => {
     const radius = round2(strand.halfWidth(place) - 0.02);
@@ -253,7 +253,7 @@ function strandColors({ colors, body, onDark, banner }: DrawContext): Pair<strin
   const ground = banner ?? WHITE;
   const [lit, shaded] = shadingFor(colors)(body);
   const own = contrast(body, ground) > 1.2 ? body : (shaded ?? lit ?? body);
-  const pale = onDark ? mix(WHITE, colors.chart2, 0.35) : WHITE;
+  const pale = onDark ? mix(WHITE, colors.chart, 0.35) : WHITE;
   const isVisible = (color: string) => contrast(color, ground) > 1.25 && contrast(color, own) > 1.5;
   const other = [pale, colors.main, colors.bright].find(isVisible) ?? colors.dark;
   return luminance(other) > luminance(own) ? [other, own] : [own, other];
@@ -261,7 +261,7 @@ function strandColors({ colors, body, onDark, banner }: DrawContext): Pair<strin
 
 /** The window behind the face is lilac, deeper on a dark banner; pale pink where the body is as light as the lilac. */
 function faceWindowColor({ colors, body, onDark }: DrawContext): string {
-  const lilac = onDark ? mix(LILAC, colors.chart2, 0.3) : LILAC;
+  const lilac = onDark ? mix(LILAC, colors.chart, 0.3) : LILAC;
   return contrast(lilac, body) > 1.25 ? lilac : mix(colors.main, WHITE, 0.6);
 }
 
@@ -282,7 +282,7 @@ function standingHelix(context: DrawContext): string {
   const { colors, body, onDark } = context;
   const growth = 1.42;
   const strands = helix({ length: 66, swing: 26.5, halfWidth: 5.3, growth });
-  const farWindow = contrast(colors.dark, body) > 1.7 ? colors.dark : colors.chart2;
+  const farWindow = contrast(colors.dark, body) > 1.7 ? colors.dark : colors.chart;
   const nearWindow = faceWindowColor(context);
   const basePairs = [-1.24, -1, -0.76, -0.31, 0.31].map((place, i) =>
     basePair(strands, i, place, {
@@ -340,7 +340,7 @@ function magnifier(colors: LookColors, radius: number, room: number): { right: n
   const strands = helix({ length: radius * 1.2, swing: radius * 0.5, halfWidth: radius * 0.13, axis: 0 });
   const basePairs = [-0.18, 0.18].map((place, i) => basePair(strands, i + 2, place, { thickness: radius * 0.19 })).join('');
   const handle = `<path d="M${alongHandle(radius * 1.06)}L${alongHandle(handleEnd)}" stroke="${colors.bright}" stroke-width="${round2(handleHalfWidth * 2)}" stroke-linecap="round"/>`;
-  const loop = paint(weave(strands, -0.65, 0.65, false), [colors.chart2, colors.main]);
+  const loop = paint(weave(strands, -0.65, 0.65, false), [colors.chart, colors.main]);
   const rim = `<path d="${circle(radius, 1)}${circle(radius * 0.8, 0)}" fill="${colors.dark}"/>`; // the inner circle runs the other way, which cuts it out
   return {
     right: handleEnd * Math.cos(rise) + handleHalfWidth,
@@ -432,7 +432,7 @@ export const genes: Topic = {
   id: 'genes',
   seed: 'dna',
   colors: COLORS,
-  coat: { onLight: 'chart2', onDark: '#7A56C6', closeup: 'chart2' },
+  coat: { onLight: 'chart', onDark: '#7A56C6', closeup: 'chart' },
   standing: {
     outline: [
       [-9.2, -65, 23.2, -60], [-22.6, -60, 51.8, -47], [-67, -47, 49.5, -40],

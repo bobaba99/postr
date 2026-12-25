@@ -11,7 +11,7 @@ const COLORS: LookColors = {
 };
 
 /** The lit and the shaded tone of a color. The shade is calmer than the shared one, which turns coral into a loud red. */
-function calmShading(color: string, colors: LookColors): Shading {
+export function calmShading(color: string, colors: LookColors): Shading {
   const [lit, shaded] = shadingFor(colors)(color);
   return [lit, shaded && mix(shaded, mix(color, colors.dark, 0.14), 0.5)];
 }

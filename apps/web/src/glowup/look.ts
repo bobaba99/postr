@@ -4,7 +4,7 @@
  * newer app wrote it, or a person did), and the drawings end up as markup, so
  * only known ids and `#rrggbb` colors pass `readLook`.
  */
-import type { LookColors, LookId, PieceId, PosterLook, SwappablePieceId, TopicId } from '@postr/shared';
+import type { LookColors, LookId, MixedColor, PieceId, PosterLook, SwappablePieceId, TopicId, VariedPieceId } from '@postr/shared';
 
 /** In the order the panel shows them. Original, the poster without a look, comes before these. */
 export const LOOK_NAMES: Readonly<Record<LookId, string>> = {
@@ -24,6 +24,10 @@ export const PIECE_NAMES: Readonly<Record<PieceId, string>> = {
   bottomBorder: 'Bottom border',
   chartColors: 'Chart colors',
 };
+
+/** Close-up has one line under the title in place of a banner. */
+export const pieceName = (piece: PieceId, look: Pick<PosterLook, 'id'>): string =>
+  piece === 'banner' && look.id === 'closeup' ? 'Title line' : PIECE_NAMES[piece];
 
 export const TOPIC_NAMES: Readonly<Record<TopicId, string>> = {
   cats: 'Cats',
@@ -50,7 +54,14 @@ export const LOOK_IDS: readonly LookId[] = idsOf(LOOK_NAMES);
 export const PIECE_IDS: readonly PieceId[] = idsOf(PIECE_NAMES);
 export const TOPIC_IDS: readonly TopicId[] = idsOf(TOPIC_NAMES);
 export const SWAPPABLE_PIECES: readonly SwappablePieceId[] = ['scenery', 'drawing', 'headingIcons', 'bottomBorder'];
+/** In the order of PIECE_NAMES. */
+export const VARIED_PIECES: readonly VariedPieceId[] = ['scenery', 'drawing', 'headingLines', 'headingIcons', 'bottomBorder'];
+export const isVaried = (piece: PieceId): piece is VariedPieceId => (VARIED_PIECES as readonly PieceId[]).includes(piece);
+/** Larger than any list of drawings will get; for scenery, a thousand throws of the dice for each of its recipes. */
+export const LAST_VERSION = 9999;
 const LOOK_COLOR_NAMES: readonly (keyof LookColors)[] = ['main', 'dark', 'night', 'bright', 'chart', 'chart2'];
+/** In the order the panel shows them. */
+export const MIXED_COLOR_IDS: readonly MixedColor[] = ['main', 'dark', 'chart'];
 
 /** The three sizes a drawing can have: as large as fits, and two smaller ones. */
 export const DRAWING_SIZES = [1, 0.8, 0.62] as const;
@@ -70,12 +81,14 @@ export function newLook(id: LookId, topic: TopicId, topicFromTitle = true): Post
     topicFromTitle,
     colorSet: TOPIC_COLORS,
     colors: null,
+    keptColors: [],
     off: [],
     offInQuiet: [...OFF_IN_QUIET],
     onePiece: false,
     pieceColors: {},
     bannerColors: {},
     swaps: {},
+    versions: {},
     drawingSide: 'right',
     drawingSize: 1,
   };
@@ -86,6 +99,9 @@ export const piecesOff = (look: PosterLook): readonly PieceId[] => (look.id === 
 
 /** Always in one order, so that the same pieces are the same list and add no undo step. */
 export const inPieceOrder = (pieces: readonly unknown[]): PieceId[] => PIECE_IDS.filter((id) => pieces.includes(id));
+
+/** The same for colors. */
+export const inColorOrder = (colors: readonly unknown[]): MixedColor[] => MIXED_COLOR_IDS.filter((id) => colors.includes(id));
 
 export const nearestSize = (size: number): number =>
   DRAWING_SIZES.reduce((best, option) => (Math.abs(option - size) < Math.abs(best - size) ? option : best));
@@ -104,12 +120,14 @@ export function readLook(saved: unknown): PosterLook | null {
     ...fresh,
     colors,
     colorSet: colors && typeof saved.colorSet === 'string' && saved.colorSet !== TOPIC_COLORS ? saved.colorSet : colors ? OWN_COLORS : TOPIC_COLORS,
+    keptColors: Array.isArray(saved.keptColors) ? inColorOrder(saved.keptColors) : fresh.keptColors,
     off: Array.isArray(saved.off) ? inPieceOrder(saved.off) : fresh.off,
     offInQuiet: Array.isArray(saved.offInQuiet) ? inPieceOrder(saved.offInQuiet) : fresh.offInQuiet,
     onePiece: saved.onePiece === true,
     pieceColors: entriesOf(PIECE_IDS.filter((piece) => piece !== 'banner'), saved.pieceColors, readColorChoice),
     bannerColors: entriesOf(LOOK_IDS, saved.bannerColors, readColorChoice),
     swaps: entriesOf(SWAPPABLE_PIECES, saved.swaps, (value) => oneOf(TOPIC_IDS, value)),
+    versions: entriesOf(VARIED_PIECES, saved.versions, readVersion),
     drawingSide: saved.drawingSide === 'left' ? 'left' : 'right',
     drawingSize: typeof saved.drawingSize === 'number' && Number.isFinite(saved.drawingSize) ? nearestSize(saved.drawingSize) : 1,
   };
@@ -127,6 +145,10 @@ export function readColor(value: unknown): string | undefined {
 
 /** A color of its own, or the name of a look color, which follows the palette. */
 const readColorChoice = (value: unknown): string | undefined => readColor(value) ?? oneOf(LOOK_COLOR_NAMES, value);
+
+/** 0, the first drawing, is saved as a missing one, so that the same picture is the same value. */
+const readVersion = (value: unknown): number | undefined =>
+  typeof value === 'number' && Number.isInteger(value) && value > 0 && value <= LAST_VERSION ? value : undefined;
 
 /** All six, or none: half a palette would mix two sets of colors. */
 function readColors(value: unknown): LookColors | null {

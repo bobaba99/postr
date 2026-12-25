@@ -164,9 +164,9 @@ describe('what saving takes', () => {
 
   it.each([
     ['a term', { hasActiveTerm: true }, false, 'Included in your term.'],
-    ['an unlocked poster', { credits: 2 }, true, 'This poster is unlocked. 2 credits left.'],
-    ['an unlocked poster and one credit', { credits: 1 }, true, 'This poster is unlocked. 1 credit left.'],
-    ['an unlocked poster and no credit', {}, true, 'This poster is unlocked. No credits left.'],
+    ['an unlocked poster', { credits: 2 }, true, 'This poster’s PDF is unlocked. 2 credits left.'],
+    ['an unlocked poster and one credit', { credits: 1 }, true, 'This poster’s PDF is unlocked. 1 credit left.'],
+    ['an unlocked poster and no credit', {}, true, 'This poster’s PDF is unlocked. No credits left.'],
     ['two credits', { credits: 2 }, false, 'Try everything free. Saving with Glow up uses 1 of your 2 credits.'],
     ['one credit', { credits: 1 }, false, 'Try everything free. Saving with Glow up uses your 1 credit.'],
     ['nothing yet', {}, false, PRICES],
@@ -198,7 +198,7 @@ describe('what saving takes', () => {
     fireEvent.focus(window);
     await click('Look');
     expect(refresh).toHaveBeenCalledTimes(1);
-    expect(screen.getByText('This poster is unlocked. No credits left.')).not.toBeNull();
+    expect(screen.getByText('This poster’s PDF is unlocked. No credits left.')).not.toBeNull();
   });
 });
 

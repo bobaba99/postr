@@ -4,7 +4,7 @@
  * jsdom has no layout, so playedLayout.ts plays one.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, configure, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, configure, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { PosterDoc, PosterLook } from '@postr/shared';
 
 vi.mock('@/lib/supabase', () => ({
@@ -218,6 +218,20 @@ describe('when the title changes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
     expect(doc().blocks.find((block) => block.type === 'title')!.content).toBe('Cats and keyboards');
     expect(doc().look).toBe(look);
+  });
+
+  it('the drawings of the new topic come from the places in the lists that somebody chose', async () => {
+    const fourth = { versions: { drawing: 3 } };
+    await open(poster('A comet seen twice', { ...newLook('day', 'space'), ...fourth }));
+    await waitFor(() => expect(drawingOnSheet()).toBeTruthy());
+    const rover = drawingOnSheet();
+    cleanup();
+    await open(poster('Cats and keyboards', { ...newLook('day', 'cats'), ...fourth }));
+    await waitFor(() => expect(drawingOnSheet()).toBeTruthy());
+    expect(drawingOnSheet()).not.toBe(rover);
+    retitle('A comet seen twice');
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(drawingOnSheet()).toBe(rover);
   });
 
   it('has its new drawing when it is saved, because the dashboard’s small picture is taken right after', async () => {

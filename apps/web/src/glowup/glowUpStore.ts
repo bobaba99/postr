@@ -3,9 +3,10 @@
  * editor is open. Nothing here is saved: the look itself is part of the poster.
  */
 import { create } from 'zustand';
-import type { PieceId, PosterLook, TopicId } from '@postr/shared';
+import type { LookColors, PieceId, PosterLook, TopicId } from '@postr/shared';
 import type { BlockColors, DrawnLook } from './drawing/lookLayer';
 import type { Entrance } from './entrance';
+import type { MadeSet } from './fresh/colors';
 import type { MeasuredSheet } from './measure';
 
 export type PanelTab = 'look' | 'pieces';
@@ -20,6 +21,10 @@ export interface GlowUpState {
   selected: PieceId | null;
   /** What the poster wore before Original, so that it comes back as it was. */
   remembered: PosterLook | null;
+  /** The last sets of colors that "New colors" made for this poster or somebody mixed, the newest at the end. */
+  madeSets: readonly MadeSet[];
+  /** The colors that the last click on "New colors" replaced. */
+  replaced: LookColors | null;
   /** The topic the poster's title names. */
   titleTopic: TopicId;
   /** Where the poster's words and figures are; null until they were measured. */
@@ -44,6 +49,8 @@ const START: GlowUpState = {
   tab: 'look',
   selected: null,
   remembered: null,
+  madeSets: [],
+  replaced: null,
   titleTopic: 'any',
   measured: null,
   drawn: null,

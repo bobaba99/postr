@@ -50,7 +50,7 @@ function gripColors(rim: string, colors: LookColors): Pick<PartColors, 'grip' | 
 }
 
 /** The rim takes any color. The trim is red, unless the rim is red itself. */
-function partColors({ colors, body, onDark, banner }: Surroundings): PartColors {
+export function partColors({ colors, body, onDark, banner }: Surroundings): PartColors {
   const { dark, main, bright, chart } = colors;
   const whiteOnPaper = !banner && luminance(body) > 0.85;
   const rim = whiteOnPaper ? mix(body, dark, 0.16) : body; // pale gray stays in sight there
@@ -77,19 +77,19 @@ function partColors({ colors, body, onDark, banner }: Surroundings): PartColors 
 
 type Point = readonly [x: number, y: number];
 
-const bar = (x: number, y: number, width: number, height: number, corner: number, color: string) =>
+export const bar = (x: number, y: number, width: number, height: number, corner: number, color: string) =>
   `<rect x="${round2(x)}" y="${round2(y)}" width="${round2(width)}" height="${round2(height)}" rx="${corner}" fill="${color}"/>`;
 
-const dot = (x: number, y: number, radius: number, color: string) =>
+export const dot = (x: number, y: number, radius: number, color: string) =>
   `<circle cx="${round2(x)}" cy="${round2(y)}" r="${round2(radius)}" fill="${color}"/>`;
 
 /** Parts that get no added light: theirs is drawn in, or they are too small to need any. */
-const unlit = (markup: string) => `<g data-flat="1">${markup}</g>`;
+export const unlit = (markup: string) => `<g data-flat="1">${markup}</g>`;
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180;
 
 /** The point of a circle around (0, 0) at an angle: 0 is right, 90 is up. */
-const onCircle = (radius: number, degrees: number) =>
+export const onCircle = (radius: number, degrees: number) =>
   `${round2(radius * Math.cos(radians(degrees)))} ${round2(-radius * Math.sin(radians(degrees)))}`;
 
 /** A circle as four curves, so light can follow it. Direction -1 runs the other way round and cuts a hole. */
@@ -207,7 +207,7 @@ function alongHandle({ x, y, slant }: MagnifyingGlass, distance: number, aside: 
 // ── Pencil, tag and cord ──
 
 /** A pencil that stands on its point at (0, 0). */
-function pencil(width: number, length: number, parts: PartColors): string {
+export function pencil(width: number, length: number, parts: PartColors): string {
   const half = width / 2;
   const coneTop = -width * 1.4;
   const facet = round2(half * 0.36); // half the width of the middle one of its three visible sides

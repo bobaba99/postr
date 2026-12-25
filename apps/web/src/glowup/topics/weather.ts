@@ -14,7 +14,7 @@ const COLORS: LookColors = {
 type Point = readonly [x: number, y: number];
 
 /** One round part of a cloud: the middle of a circle and its radius. */
-type Puff = readonly [x: number, y: number, r: number];
+export type Puff = readonly [x: number, y: number, r: number];
 
 /** Part of a circle, clockwise between two angles in radians, as curves of at most a quarter turn each. */
 function arc([middleX, middleY, r]: Puff, startAngle: number, endAngle: number): string {
@@ -49,7 +49,7 @@ function crossing([leftX, leftY, leftRadius]: Puff, [rightX, rightY, rightRadius
  * the last stand on the flat base. `grow` makes every puff larger (or smaller,
  * when negative); `base` is the height of the flat side.
  */
-function cloud(puffs: readonly Puff[], grow = 0, base = grow): string {
+export function cloud(puffs: readonly Puff[], grow = 0, base = grow): string {
   const grown = puffs.map(([x, y, r]): Puff => [x, y, r + grow]);
   const touchesBase = ([x, y, r]: Puff, side: -1 | 1): Point => [x + side * Math.sqrt(Math.max(0, r * r - (base - y) ** 2)), base];
   const start = touchesBase(grown[0]!, -1);

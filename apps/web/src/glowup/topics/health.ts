@@ -33,7 +33,7 @@ function heart(body: string, colors: LookColors): string {
   ${vessel(-8, -53.2, 7, colors.chart, colors, -5)}<path d="${BODY}" fill="${body}"/>`;
 }
 
-const gaze = (colors: LookColors) => ({ pupil: colors.dark, shade: shadingFor(colors)(WHITE)[1] });
+export const gaze = (colors: LookColors) => ({ pupil: colors.dark, shade: shadingFor(colors)(WHITE)[1] });
 
 const SHOE = 'M-2.6-5Q-2.8-6-1.8-6H2.6C3.4-4.7 5.4-4.5 7.4-3.9C9.4-3.3 10.4-2.2 10.4-1.1Q10.4 0 9.2 0H-1.6Q-2.6 0-2.6-1.1Z';
 
@@ -63,7 +63,7 @@ const largeHeart = ({ body, line, colors }: DrawContext) =>
 
 // ── Heading icon and bottom border ──
 
-const SMALL_HEART =
+export const SMALL_HEART =
   'M0-3.7C.9-5.1 2.1-5.9 3.4-5.9C5-5.9 6-4.6 6-2.9C6 .4 3.1 2.6 1 4.8C.4 5.5-.4 5.5-1 4.8C-3.1 2.6-6 .4-6-2.9' +
   'C-6-4.6-5-5.9-3.4-5.9C-2.1-5.9-.9-5.1 0-3.7Z';
 

@@ -3,11 +3,12 @@ import type { CSSProperties, MouseEvent } from 'react';
 import type { PieceId, PosterLook } from '@postr/shared';
 import type { Box } from '../drawing/types';
 import { useGlowUpStore } from '../glowUpStore';
+import { pieceName } from '../look';
 import { isFromKeyboard } from '../panel/focusInPanel';
 import { Cross } from '../panel/icons';
 import { NAME_WIDTH, frameAround, handleCorner, nameMiddle } from './aroundPiece';
 import { isOnRight } from './drawingPlace';
-import { goToRow, pieceName, takeOff } from './pieceActions';
+import { goToRow, takeOff } from './pieceActions';
 import { frame, nameRow, nameTag, removeButton, shiftedBy, sizeHandle, sizeSquare, unzoomed } from './styles';
 import type { OnPress } from './useDrawingDrag';
 

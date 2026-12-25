@@ -5,6 +5,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { PosterLook, TopicId } from '@postr/shared';
+import { HEADING_RULES } from '../drawing/headingRules';
 import type { DrawnLook } from '../drawing/lookLayer';
 import { drawLook } from '../drawing/lookLayer';
 import type { BlockBox, Sheet } from '../drawing/placement';
@@ -197,14 +198,59 @@ describe('headings', () => {
     expect(heightOf([line!])).toBeCloseTo(1.8);
   });
 
-  it.each<[string, Box, Box]>([
-    ['wider than its block', [165.33, 100, 314.67, 101], [165, 100, 315, 102.2]],
-    ['narrower than its block', [320.67, 100, 469.33, 101], [320.5, 100, 469.5, 102.2]],
-    ['a little higher', [10, 169.47, 160, 170.47], [10, 169, 160, 171.2]],
-  ])('with a line that the browser draws %s get one that covers it, so no step shows', (_drawn, underline, expected) => {
+  it('get the look’s line where their own one was, which takes no color meanwhile', () => {
+    const underline: Box = [165.33, 169.47, 314.67, 170.47];
     const blocks = posterBoxes(LANDSCAPE).map((block) => (block.id === 'heading-0' ? { ...block, underline } : block));
     const [line] = draw(blocks.filter((block) => block.type !== 'text')).pieces.headingLines!;
-    line!.forEach((edge, i) => expect(edge).toBeCloseTo(expected[i]!));
+    [165.33, 169.47, 314.67, 171.67].forEach((edge, i) => expect(line![i]).toBeCloseTo(edge));
+  });
+
+  describe('come with lines in five styles', () => {
+    const LINES = HEADING_RULES.map(({ name }, version) => [name, version] as const);
+    /** The rectangles of the first heading's line, from left to right. */
+    const partsOfLine = (look: PosterLook, words: Box = [11, 86, 61, 97]) => {
+      const blocks = posterBoxes(LANDSCAPE).map((block) => (block.id === 'heading-0' ? { ...block, lines: [words] } : block));
+      const { markup } = draw(blocks, look);
+      const [first] = markup.match(/<g data-piece="headingLines"[^>]*>.*?<\/g>/)!;
+      return [...first.matchAll(/x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)]
+        .map(([, ...edges]) => edges.map(Number))
+        .sort((a, b) => a[0]! - b[0]!);
+    };
+    const [LEFT, RIGHT] = [11, 11 + 440 / 3];
+
+    it.each(LINES)('%s fills the same strip as the others, between the heading and its text', (_name, version) => {
+      const parts = partsOfLine({ ...DAY, versions: { headingLines: version } });
+      for (const [x, y, width, height] of parts) {
+        expect(x).toBeGreaterThanOrEqual(LEFT - 0.01);
+        expect(x! + width!).toBeLessThanOrEqual(RIGHT + 0.01);
+        expect(y).toBeGreaterThanOrEqual(100);
+        expect(y! + height!).toBeLessThanOrEqual(102.21);
+      }
+    });
+
+    it('that differ from each other', () => {
+      const drawn = LINES.map(([, version]) => JSON.stringify(partsOfLine({ ...DAY, versions: { headingLines: version } })));
+      expect(new Set(drawn).size).toBe(5);
+    });
+
+    it('that begin where the words begin', () => {
+      const shortBar = { ...DAY, versions: { headingLines: 1 } };
+      const thick = (parts: number[][]) => parts.find(([, , , height]) => height! > 1)!;
+      const [left, middle, right] = [[11, 86, 61, 97], [59, 86, 109, 97], [107, 86, 157, 97]].map((words) => thick(partsOfLine(shortBar, words as unknown as Box)));
+      expect(left![0]).toBeCloseTo(LEFT, 1);
+      expect(middle![0]! + middle![2]! / 2).toBeCloseTo((LEFT + RIGHT) / 2, 1);
+      expect(right![0]! + right![2]!).toBeCloseTo(RIGHT, 1);
+    });
+
+    it('and Close-up keeps the plain one as thin as the heading’s own', () => {
+      const closeup = newLook('closeup', 'cats');
+      expect(partsOfLine(closeup)).toEqual([[LEFT, 100, expect.closeTo(RIGHT - LEFT, 1), 1]]);
+      expect(partsOfLine({ ...closeup, versions: { headingLines: 3 } })[0]![3]).toBeCloseTo(2.2);
+    });
+
+    it('and one that this app does not know is the first', () => {
+      expect(partsOfLine({ ...DAY, versions: { headingLines: 77 } })).toEqual(partsOfLine(DAY));
+    });
   });
 
   it('without a line get none, and their own style takes the color', () => {

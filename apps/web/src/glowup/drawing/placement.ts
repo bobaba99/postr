@@ -15,10 +15,27 @@ export interface BlockBox {
   y: number;
   w: number;
   h: number;
+  /** How tall a turned block is itself; its x, y, w and h are the upright box around it. */
+  turnedHeight?: number;
   /** One box per line of words. */
   lines: readonly Box[];
   /** The line under a heading; null where the heading style draws none. */
   underline: Box | null;
+  /** The parts of an upright picture, chart or table. */
+  figure?: FigureBox;
+  /** How far from the left edge of its number the words of a heading begin, on every line. */
+  wordsBesideNumber?: number;
+  /** How wide the room for the words of a heading is. A word that needs more than the block has widens it. */
+  wordsWidth?: number;
+}
+
+export interface FigureBox {
+  /** The picture, the chart or the table alone. */
+  body: Box;
+  caption: Box | null;
+  note: Box | null;
+  /** How tall each row of a table is. */
+  rows: readonly number[];
 }
 
 export interface Sheet {
@@ -226,7 +243,7 @@ export interface HeadingPlace {
 
 export interface HeadingLines {
   headings: readonly HeadingPlace[];
-  /** How thick the look draws them: up to 2.2 units, growing downward, with 1.2 units left above the next words. */
+  /** How thick the look draws them, growing downward: 2.2 units, less where that would leave under 1.2 above the next words, and never thinner than the poster's own line. */
   thickness: number;
 }
 

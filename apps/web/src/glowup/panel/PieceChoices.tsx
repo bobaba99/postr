@@ -1,13 +1,14 @@
-/** The open part of a piece: its colors, the place and size of the drawing, and the topic it is drawn from. */
+/** The open part of a piece: its colors, its drawings, the place and size of the subject, and the topic it is drawn from. */
 import { useMemo } from 'react';
 import type { PieceId, PosterLook, SwappablePieceId, TopicId } from '@postr/shared';
 import { usePosterStore } from '@/stores/posterStore';
 import { SIDES, sidesWithRoom } from '../editing/drawingPlace';
 import { useGlowUpStore } from '../glowUpStore';
-import { DRAWING_SIZES, SWAPPABLE_PIECES, TOPIC_IDS, TOPIC_NAMES } from '../look';
+import { DRAWING_SIZES, SWAPPABLE_PIECES, TOPIC_IDS, TOPIC_NAMES, isVaried } from '../look';
 import type { LookDetails } from '../lookDetails';
 import { PanelButton } from './PanelButton';
 import { Swatches } from './Swatches';
+import { VersionPictures } from './VersionPictures';
 import { choosePieceColor, chooseSide, chooseSize, takePieceFrom } from './clicks';
 import { TopicIcon } from './icons';
 import { pieceSwatches } from './pieceSwatches';
@@ -34,6 +35,7 @@ export function PieceChoices({ piece, name, look, details }: PieceChoicesProps) 
         onAnyColor={(color) => choosePieceColor(piece, color, `glow-up-${piece}`)}
       />
       {piece === 'drawing' && <DrawingPlace look={look} />}
+      {isVaried(piece) && <VersionPictures piece={piece} name={name} look={look} />}
       {isSwappable(piece) && (
         <TopicGrid label={`${name}: topic`} current={look.swaps[piece] ?? look.topic} onPick={(topic) => takePieceFrom(topic, piece)} />
       )}

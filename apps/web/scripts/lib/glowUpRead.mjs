@@ -1,8 +1,9 @@
 /**
  * What scripts/glow-up-check.mjs and scripts/glow-up-random-check.mjs read
  * from a sheet that wears a look: whether its words and figures are drawn as
- * on the plain poster (`inkOf`), and how well its words stand out from what
- * the look puts behind them (`contrastOf`). Contrast is worked out here from
+ * on the plain poster (`inkOf`), whether the look's lines under the headings
+ * stand in the place of the poster's own (`misplacedLines`), and how well its
+ * words stand out from what the look puts behind them (`contrastOf`). Contrast is worked out here from
  * the pixels a browser painted, apart from the app's own sums
  * (src/glowup/drawing/colors.ts).
  */
@@ -55,7 +56,8 @@ async function pictureWith(page, css) {
 /**
  * The words, lines and figures alone, all in one color: a look may change a
  * color, and nothing else about them. What has no color, such as the frame of
- * a block that is not selected, stays without one.
+ * a block that is not selected, stays without one. The line under a heading is
+ * left out: a look draws one of its own there (`misplacedLines`).
  */
 export async function inkOf(page) {
   await markWhatIsDrawn(page);
@@ -65,6 +67,7 @@ export async function inkOf(page) {
     #poster-canvas{background:#fff!important}
     ${blocks}, ${blocks} *{color:#000!important;background-color:transparent!important;outline-color:transparent!important}
     ${blocks} [data-zq-ink~="line"]{border-color:#000!important}
+    ${blocks} [data-zq-ink~="underline"]{border-color:transparent!important}
     ${blocks} [data-zq-ink~="fill"]{fill:#000!important}
     ${blocks} [data-zq-ink~="stroke"]{stroke:#000!important}`);
   await page.evaluate(() => document.querySelectorAll('[data-zq-ink]').forEach((element) => element.removeAttribute('data-zq-ink')));
@@ -77,13 +80,56 @@ const markWhatIsDrawn = (page) => page.evaluate(() => {
   for (const element of document.querySelectorAll('#poster-canvas > [data-block-id] *')) {
     const style = getComputedStyle(element);
     const isShape = element instanceof SVGElement && element.closest('[data-block-type="chart"]');
+    const sides = ['Top', 'Right', 'Bottom', 'Left'].filter((side) => parseFloat(style[`border${side}Width`]) > 0 && isDrawn(style[`border${side}Color`]));
+    const isUnderline = sides.join() === 'Bottom' && element.closest('[data-block-type="heading"]');
     const drawn = [
-      ['Top', 'Right', 'Bottom', 'Left'].some((side) => parseFloat(style[`border${side}Width`]) > 0 && isDrawn(style[`border${side}Color`])) && 'line',
+      sides.length > 0 && (isUnderline ? 'underline' : 'line'),
       isShape && isDrawn(style.fill) && 'fill',
       isShape && isDrawn(style.stroke) && 'stroke',
     ].filter(Boolean);
     if (drawn.length) element.dataset.zqInk = drawn.join(' ');
   }
+});
+
+/**
+ * What is wrong with the lines under the headings, in words; empty is what we
+ * want. A look's line begins where the poster's own does, stays as wide or
+ * shorter, and reaches no word that the poster's own line does not touch. The
+ * poster's own is clear then, and there again as soon as the look draws none.
+ */
+export const misplacedLines = (page) => page.evaluate(() => {
+  const sheet = document.querySelector('#poster-canvas');
+  const unit = sheet.getBoundingClientRect().width / parseFloat(getComputedStyle(sheet).width);
+  const near = unit * 0.3;
+  const drawn = [...sheet.querySelectorAll('[data-postr-look] [data-piece="headingLines"]')].map((line) => line.getBoundingClientRect());
+  const words = [];
+  const walker = document.createTreeWalker(sheet, NodeFilter.SHOW_TEXT);
+  while (walker.nextNode()) {
+    const range = document.createRange();
+    range.selectNodeContents(walker.currentNode);
+    if (walker.currentNode.data.trim() && walker.currentNode.parentElement.closest('[data-block-id]')) words.push(...range.getClientRects());
+  }
+  const touches = (line) => words.filter((word) => Math.min(line.right, word.right) - Math.max(line.left, word.left) > near && Math.min(line.bottom, word.bottom) - Math.max(line.top, word.top) > near).length;
+  const wrong = [];
+  for (const heading of sheet.querySelectorAll(':scope > [data-block-type="heading"]')) {
+    if (heading.style.transform.includes('rotate')) continue;
+    const lined = [...heading.querySelectorAll('*')].find((element) => {
+      const style = getComputedStyle(element);
+      return parseFloat(style.borderBottomWidth) > 0 && !parseFloat(style.borderTopWidth);
+    });
+    if (!lined) continue;
+    const box = lined.getBoundingClientRect();
+    const own = { left: box.left, right: box.right, top: box.bottom - parseFloat(getComputedStyle(lined).borderBottomWidth) * unit, bottom: box.bottom };
+    const isClear = /, 0\)$/.test(getComputedStyle(lined).borderBottomColor);
+    const line = drawn.find((each) => Math.abs(each.top - own.top) < near && each.left < own.right && each.right > own.left);
+    const says = (what) => wrong.push(`${heading.innerText.trim().slice(0, 24)}: ${what}`);
+    if (!drawn.length) { if (isClear) says('no line at all'); continue; }
+    if (!line) says('the look draws none in the place of its own');
+    else if (line.left < own.left - near || line.right > own.right + near) says('the look’s line is wider than its own');
+    else if (touches(line) > touches(own)) says('the look’s line touches words');
+    if (!isClear) says('its own line shows too');
+  }
+  return wrong;
 });
 
 /**

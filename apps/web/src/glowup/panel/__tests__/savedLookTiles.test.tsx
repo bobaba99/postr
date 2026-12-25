@@ -56,6 +56,17 @@ describe('a saved look', () => {
     expect(isPressed('My look 1')).toBe(true);
   });
 
+  it('keeps its places in the lists of drawings, on a poster with another topic too', async () => {
+    const versions = { drawing: 3, scenery: 471, headingLines: 2 };
+    await openPanel({ look: { ...DAY, versions } });
+    await click('Save as mine');
+    await click('Original');
+    act(() => useGlowUpStore.setState({ titleTopic: 'ocean', remembered: null }));
+    act(() => usePosterStore.getState().updateBlock('title', { content: 'Fish and waves' }));
+    await click('My look 1');
+    expect(posterLook()).toMatchObject({ topic: 'ocean', versions });
+  });
+
   it('keeps its last name while the field is empty', async () => {
     await openPanel({ look: DAY });
     await click('Save as mine');

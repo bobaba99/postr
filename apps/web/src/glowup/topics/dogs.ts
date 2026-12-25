@@ -276,7 +276,7 @@ const CROWN_SHADE =
 const CROWN_GLEAMS = 'M-7.6-13.2A5.2 5.2 0 0 1-1.2-19.6A7.6 7.6 0 0 0-7.6-13.2ZM-5.4-23A4.6 4.6 0 0 1 .4-28A6.4 6.4 0 0 0-5.4-23Z';
 
 /** On a dark banner a crown in the color of the ground would sink into the sky, so there it takes the lit tone. */
-function crownColors({ near, rim, lit, deep }: SceneryTones): { crown: string; light: string; shade: string } {
+export function crownColors({ near, rim, lit, deep }: SceneryTones): { crown: string; light: string; shade: string } {
   const darkGround = luminance(near) < 0.03;
   return darkGround ? { crown: rim, light: lit, shade: near } : { crown: near, light: rim, shade: deep };
 }
@@ -305,7 +305,7 @@ const kennel: SceneryObject = {
 };
 
 /** A full food bowl with a bone on its side. */
-const bowl: SceneryObject = {
+export const bowl: SceneryObject = {
   width: 20,
   height: 11.8,
   draw: ({ warm, rim, far, glint, deep }) => {

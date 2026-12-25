@@ -2,16 +2,20 @@
  * What the clicks in the Glow up panel do. The poster changes through `wear`
  * and `recolor` alone, once per click, so every click is one step of Undo.
  */
-import type { LookColors, LookId, PieceId, PosterLook, SwappablePieceId, TopicId } from '@postr/shared';
-import type { MixedColor } from '../colorSets';
+import type { LookColors, LookId, MixedColor, PieceId, PosterLook, SwappablePieceId, TopicId, VariedPieceId } from '@postr/shared';
+import { hasRoomForDrawing } from '../editing/drawingPlace';
+import { freshColors } from '../fresh/colors';
+import { freshGraphics, piecesToVary } from '../fresh/graphics';
 import { useGlowUpStore } from '../glowUpStore';
 import {
-  mixColor, paintPiece, pickColorSet, pickLook, pickTopic, startWithPiece, swapPiece, switchPiece, wearKept, withoutChanges,
+  mixColor, paintPiece, pickColorSet, pickLook, pickTopic, pickVersion, startWithPiece, swapPiece, switchKept, switchPiece, wearKept, wearMade,
+  withoutChanges,
 } from '../lookChanges';
-import { newLook } from '../look';
-import { canShow, detailsOf, showsPiece } from '../lookDetails';
+import { inColorOrder, newLook } from '../look';
+import { canShow, detailsOf, isPainted, showsPiece } from '../lookDetails';
 import { TOPICS } from '../topics';
 import { firstLook, recolor, wear, wornLook } from '../wear';
+import { colorsNow, looksTheSame } from './colorsNow';
 import { isSameColor } from './isSameColor';
 
 /** The look a click starts from: the poster's own, or on a plain poster the one it would wear first. */
@@ -39,9 +43,46 @@ export function chooseTopic(topic: TopicId): void {
   wear(pickTopic(lookNow(), topic, topic === useGlowUpStore.getState().titleTopic));
 }
 
-/** `colors: null` is the topic's own set. */
+/** Another drawing for every piece on the poster. False if there is none: the only piece is a drawing, and the title leaves no room for one. */
+export function makeGraphics(): boolean {
+  const { measured, drawn } = useGlowUpStore.getState();
+  const look = lookNow();
+  const hasRoom = (candidate: PosterLook) => !measured || hasRoomForDrawing(measured, candidate);
+  const next = freshGraphics(look, piecesToVary(look, drawn), { topics: TOPICS, dice: Math.random, hasRoom });
+  if (next === look) return false;
+  wear(next);
+  return true;
+}
+
+/** Another set of colors that go together, around the ones that stay. False if the poster would look the same in them. */
+export function makeColors(): boolean {
+  const look = lookNow();
+  const { measured, madeSets, replaced } = useGlowUpStore.getState();
+  const base = colorsNow(look);
+  const seen = [TOPICS[look.topic].colors, ...madeSets.map(({ colors }) => colors), ...(replaced ? [replaced] : [])];
+  const next = wearMade(look, freshColors({ ...base, seen, taken: madeSets.map(({ name }) => name), dice: Math.random }));
+  if (measured && looksTheSame(measured, look, next)) return false;
+  useGlowUpStore.setState({ replaced: base.colors });
+  wear(next);
+  return true;
+}
+
+/**
+ * `colors: null` is the topic's own set. A set that was made for this poster brings along what somebody painted and
+ * locked. A lock also stays closed when the new set has the same color.
+ */
 export function chooseColorSet(id: string, colors: LookColors | null): void {
-  recolor(pickColorSet(lookNow(), id, colors));
+  const look = lookNow();
+  const byHand = useGlowUpStore.getState().madeSets.find(({ name }) => name === id)?.byHand;
+  const next = { ...pickColorSet(look, id, colors), ...byHand };
+  const [now, then] = [detailsOf(look, TOPICS).colors, detailsOf(next, TOPICS).colors];
+  const stay = look.keptColors.filter((which) => isSameColor(now[which], then[which]));
+  recolor({ ...next, keptColors: inColorOrder([...next.keptColors, ...stay]) });
+}
+
+/** The lock beside Main, Dark or Charts. */
+export function chooseKept(which: MixedColor): void {
+  wear(switchKept(lookNow(), which));
 }
 
 export function chooseMixedColor(which: MixedColor, color: string, historyKey: string | null = null): void {
@@ -94,7 +135,11 @@ export function openPiece(piece: PieceId): void {
 
 /** `color` is `#rrggbb`, or the name of a look color, which then follows the palette. */
 export function choosePieceColor(piece: PieceId, color: string, historyKey: string | null = null): void {
-  recolor(paintPiece(lookNow(), piece, color), historyKey);
+  const look = lookNow();
+  const next = paintPiece(look, piece, color);
+  // The set may have the painted color by now. The picture stays, and from here on the piece changes with the set again.
+  if (isPainted(look, piece) && !color.startsWith('#')) wear(next, historyKey);
+  else recolor(next, historyKey);
 }
 
 export const chooseSide = (drawingSide: PosterLook['drawingSide']): void => wear({ ...lookNow(), drawingSide });
@@ -103,4 +148,8 @@ export const chooseSize = (drawingSize: number): void => wear({ ...lookNow(), dr
 
 export function takePieceFrom(topic: TopicId, piece: SwappablePieceId): void {
   wear(swapPiece(lookNow(), piece, topic));
+}
+
+export function chooseVersion(piece: VariedPieceId, version: number): void {
+  wear(pickVersion(lookNow(), piece, version));
 }

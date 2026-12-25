@@ -1,9 +1,8 @@
 /** The Glow up panel, in the place of the Style tab while it is open: pick a look for the poster, then change its topic, colors and pieces. */
 import { useEffect, useMemo, useState } from 'react';
-import type { PosterLook } from '@postr/shared';
+import type { MixedColor, PosterLook } from '@postr/shared';
 import { usePosterStore } from '@/stores/posterStore';
 import { PANEL_ID } from '../GlowUpButton';
-import type { MixedColor } from '../colorSets';
 import { titleOf } from '../dress';
 import { useGlowUpStore } from '../glowUpStore';
 import type { PanelTab } from '../glowUpStore';
@@ -46,7 +45,7 @@ export function GlowUpPanel() {
         <>
           <TopicMenu look={basis} />
           <LookTiles look={look} basis={basis} say={say} onWearSaved={closeColors} />
-          {look && <ColorsSection look={look} openColor={openColor} onOpenColor={setOpenColor} />}
+          {look && <ColorsSection look={look} openColor={openColor} onOpenColor={setOpenColor} say={say} />}
           <div style={hint}>{planLine}</div>
         </>
       )}

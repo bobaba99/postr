@@ -2,7 +2,12 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { DEFAULT_PALETTE, PALETTES } from '@/poster/constants';
+import { colorDistance } from '../../__tests__/colorDistance';
+import { LANDSCAPE, posterBoxes } from '../../__tests__/posterBoxes';
+import { MIXED_COLORS } from '../../colorSets';
+import { drawLook } from '../../drawing/lookLayer';
 import { newLook } from '../../look';
+import { TOPICS } from '../../topics';
 import {
   DAY, anyColor, button, click, closeColorField, dragTo, findButton, freshEachTime, isPressed, nextTask, openPanel, posterLook, press, pressKey, undo,
 } from './openPanel';
@@ -149,6 +154,22 @@ describe('the colors', () => {
     expect(screen.getByText('Your own mix')).not.toBeNull();
     await undo();
     expect(posterLook()).toMatchObject({ colorSet: 'topic', pieceColors: { headingLines: '#112233' } });
+  });
+
+  it.each([['learning', 'Green'], ['brain', 'Rose'], ['cats', 'Amber']] as const)('a color for Charts leaves two groups two colors, also on a poster about %s with %s', async (topic, swatch) => {
+    /** As the sheet hands them to a chart. */
+    const inChart = () => {
+      const { colors } = drawLook({ look: posterLook()!, topics: TOPICS, blocks: posterBoxes(LANDSCAPE), sheet: LANDSCAPE, paper: '#ffffff', logoId: 'logo', clipId: 'clip' });
+      return [colors.chart!, colors.chart2!] as const;
+    };
+    await openPanel({ look: newLook('day', topic, false), hasChart: true });
+    await click('Charts');
+    await click(swatch);
+    const picked = inChart();
+    expect(picked[0]).toBe(MIXED_COLORS.chart.swatches.find(({ name }) => name === swatch)!.color);
+    expect(colorDistance(...picked)).toBeGreaterThanOrEqual(0.15);
+    await click('New colors');
+    expect(inChart(), 'and its lock holds both').toEqual(picked);
   });
 
   it('a click on the color that is marked changes nothing, also where Night has a dark color of its own', async () => {

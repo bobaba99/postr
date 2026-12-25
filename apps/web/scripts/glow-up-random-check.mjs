@@ -32,7 +32,7 @@ const PORT = 5902;
 const SHEET = '#poster-canvas';
 const LEAST_UNDO = 5;
 /** Every field a saved look may have (packages/shared/src/types/glowup.ts). */
-const FIELDS = ['id', 'topic', 'topicFromTitle', 'colorSet', 'colors', 'off', 'offInQuiet', 'onePiece', 'pieceColors', 'bannerColors', 'swaps', 'drawingSide', 'drawingSize'];
+const FIELDS = ['id', 'topic', 'topicFromTitle', 'colorSet', 'colors', 'off', 'offInQuiet', 'onePiece', 'pieceColors', 'bannerColors', 'swaps', 'drawingSide', 'drawingSize', 'versions', 'keptColors'];
 const MOST_LETTERS = 2000;
 
 const argument = (name, otherwise) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : otherwise);

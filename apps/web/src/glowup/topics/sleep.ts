@@ -199,7 +199,7 @@ const LARGE_CAP: NightCap = {
 // ── The sleeping brain, standing and in Close-up ──
 
 /** Two closed eyes. (x, y) = the middle between them, `gap` = from the middle of one to the middle of the other. */
-function closedEyes(x: number, y: number, width: number, gap: number, color: string): string {
+export function closedEyes(x: number, y: number, width: number, gap: number, color: string): string {
   const lid = (side: 1 | -1) => {
     const left = round2(x + (side * gap) / 2 - width / 2);
     return `<path d="M${left} ${y}q${round2(width / 2)} ${round2(width * 0.72)} ${width} 0" stroke-width="${round2(width * 0.2)}"/>`;

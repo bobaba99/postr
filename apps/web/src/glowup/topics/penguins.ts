@@ -9,7 +9,7 @@ import type { LookColors } from '@postr/shared';
 const COLORS: LookColors = {
   main: '#A3D7EE', dark: '#12263F', night: '#143152', bright: '#FF8A3D', chart: '#2C6E9E', chart2: '#C94F16',
 };
-const MOONLIGHT = '#C4E8F7'; // on the edges of the birds by night
+export const MOONLIGHT = '#C4E8F7'; // on the edges of the birds by night
 const WOOL = '#8F6243'; // the brown down of a king penguin chick
 
 /**
@@ -17,7 +17,7 @@ const WOOL = '#8F6243'; // the brown down of a king penguin chick
  * by night the topic's coat is only the light around them, and the feathers
  * under it stay dark. A color that somebody picked is painted as picked.
  */
-function plumageFor({ colors, body, onDark }: Pick<DrawContext, 'colors' | 'body' | 'onDark'>) {
+export function plumageFor({ colors, body, onDark }: Pick<DrawContext, 'colors' | 'body' | 'onDark'>) {
   const { dark, bright, main } = colors;
   const shading = shadingFor(colors);
   const coat = body === MOONLIGHT ? dark : body;
@@ -47,7 +47,7 @@ function plumageFor({ colors, body, onDark }: Pick<DrawContext, 'colors' | 'body
   };
 }
 
-type Plumage = ReturnType<typeof plumageFor>;
+export type Plumage = ReturnType<typeof plumageFor>;
 
 // ── Outlines and the light on their edges ──
 
@@ -133,14 +133,14 @@ const BILL_STREAK = 'M.9 .4C-3-.2-6.2 0-9.4 1.2C-6.6 2.7-2.8 3.2-.2 2.9C1 2.7 1.
 const SMILING_STREAK = 'M-9 1C-6 .2-3 .2 .8 .5L1.3 .9C2.3 .9 3 .5 3.5-.4C4-1.2 5-.8 4.8 .1C4.3 1.7 2.7 2.5 .6 2.6C-2.8 2.8-6.2 2.3-9 1Z';
 
 /** The bill grows out of the head at (x, y) and points left: dark, with a streak along its lower half. */
-function bill(x: number, y: number, size: number, { dark, billLit }: Plumage, streakColor: string, streak = BILL_STREAK): string {
+export function bill(x: number, y: number, size: number, { dark, billLit }: Plumage, streakColor: string, streak = BILL_STREAK): string {
   const horn = filled('M1.2-2.8C-3-3.2-7.4-1.8-11.2 .8C-12.1 1.5-11.7 2.4-10.7 2.2C-7 1.2-3 .7 1.3 .9C1.9-.3 1.9-1.6 1.2-2.8Z', dark);
   const ridge = filled('M1.1-2.8C-3-3.2-7.5-1.7-11.2 .8C-7.6-.7-3.6-1.9 1.1-2.8Z', billLit);
   return `<g transform="translate(${x} ${y}) scale(${size})">${filled(streak, streakColor)}${horn}${ridge}</g>`;
 }
 
 /** A webbed foot from the front, with three round toes. */
-const webbedFoot = (x: number, size: number, color: string) =>
+export const webbedFoot = (x: number, size: number, color: string) =>
   `<path transform="translate(${x} 0) scale(${size})" d="M-1.9-5.5C-3.3-4.7-5-3.3-5.5-1.8C-6-.2-4.8 .3-3.6 .3C-2.7 .3-2-.2-1.8-1.1C-1.5-.1-.9 .3 0 .3S1.5-.1 1.8-1.1C2-.2 2.7 .3 3.6 .3C4.8 .3 6-.2 5.5-1.8C5-3.3 3.3-4.7 1.9-5.5C.8-6.1-.8-6.1-1.9-5.5Z" fill="${color}"/>`;
 
 // ── The chick ──

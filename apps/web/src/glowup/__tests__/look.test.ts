@@ -14,12 +14,14 @@ const CHANGED: PosterLook = {
   ...newLook('night', 'ocean', false),
   colorSet: 'Forest',
   colors: COLORS,
+  keptColors: ['main', 'chart'],
   off: ['scenery', 'chartColors'],
   offInQuiet: ['drawing'],
   onePiece: true,
   pieceColors: { drawing: '#ff8800', headingLines: 'bright' },
   bannerColors: { night: 'dark', day: '#abcdef' },
   swaps: { drawing: 'cats', bottomBorder: 'any' },
+  versions: { scenery: 472, drawing: 2, headingLines: 4 },
   drawingSide: 'left',
   drawingSize: 0.62,
 };
@@ -61,7 +63,16 @@ describe('a look from a saved poster', () => {
     ['a size between two sizes', { drawingSize: 0.7 }, { drawingSize: 0.62 }],
     ['a size that is no number', { drawingSize: 'huge' }, { drawingSize: 1 }],
     ['a side that is no side', { drawingSide: -1 }, { drawingSide: 'right' }],
+    ['places in the lists that are none', { versions: { drawing: -1, scenery: 2.5, headingIcons: '3', bottomBorder: 10_000, headingLines: 2, banner: 1 } }, { versions: { headingLines: 2 } }],
+    ['versions that are no record', { versions: [1, 2] }, { versions: {} }],
+    ['kept colors in another order, with one it does not know', { keptColors: ['chart', 'neon', 'main', 'chart'] }, { keptColors: ['main', 'chart'] }],
+    ['kept colors that are no list', { keptColors: 'main' }, { keptColors: [] }],
   ])('gives %s its default and keeps the rest', (_name, broken, expected) => {
     expect(asSaved({ ...CHANGED, ...broken })).toEqual({ ...CHANGED, ...expected });
+  });
+
+  it('from before there were more drawings and kept colors wears the first drawings, and keeps none', () => {
+    const { versions: _versions, keptColors: _kept, ...older } = newLook('day', 'cats');
+    expect(asSaved(older)).toEqual(newLook('day', 'cats'));
   });
 });

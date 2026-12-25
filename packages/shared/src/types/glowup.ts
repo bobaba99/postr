@@ -22,6 +22,9 @@ export type PieceId =
 /** The pieces that can come from another topic. */
 export type SwappablePieceId = 'scenery' | 'drawing' | 'headingIcons' | 'bottomBorder';
 
+/** The pieces that come in more than one version. */
+export type VariedPieceId = SwappablePieceId | 'headingLines';
+
 /** What the drawings are about. `any` fits every poster. */
 export type TopicId =
   | 'cats'
@@ -58,16 +61,21 @@ export interface LookColors {
   chart2: string;
 }
 
+/** The three colors people set for a whole look. Night follows dark, and chart2 follows chart. */
+export type MixedColor = 'main' | 'dark' | 'chart';
+
 /** The look saved on a poster. */
 export interface PosterLook {
   id: LookId;
   topic: TopicId;
   /** True while the topic follows the poster's title; false once a person picked one. */
   topicFromTitle: boolean;
-  /** The palette in use: 'topic' for the topic's own colors, one of Postr's palettes by name, or 'own'. */
+  /** The colors in use: 'topic' for the topic's own, the name of one of Postr's palettes or of a set that "New colors" made, or 'own'. */
   colorSet: string;
   /** The colors of that palette; null while the topic's own are used. */
   colors: LookColors | null;
+  /** The colors that "New colors" leaves alone: those somebody picked by hand or locked. */
+  keptColors: MixedColor[];
   /** Pieces switched off in Day, Night and Close-up. */
   off: PieceId[];
   /** Pieces switched off in Quiet, which starts with most of them off. */
@@ -80,6 +88,8 @@ export interface PosterLook {
   bannerColors: Partial<Record<LookId, string>>;
   /** Pieces that come from another topic. */
   swaps: Partial<Record<SwappablePieceId, TopicId>>;
+  /** Which version of a piece shows, as a place in the app's lists of drawings. Left out = the first one, as on posters from before there were more. */
+  versions: Partial<Record<VariedPieceId, number>>;
   drawingSide: 'left' | 'right';
   /** 1 = as large as fits. */
   drawingSize: number;

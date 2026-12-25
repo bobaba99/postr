@@ -1,7 +1,8 @@
 /**
  * What scripts/glow-up-check.mjs asks of the pieces of a look, which people
  * can click on the poster: whether words, figures and logos still get their
- * own clicks (`takenFromBlocks`), how easily each piece is hit (`targetsOf`),
+ * own clicks (`takenFromBlocks`), how easily each piece is hit (`targetsOf`)
+ * and each of the drawings (`drawingsOf`, `wearDrawing`),
  * what lies under the name of a picked one (`wordsUnderName`), and whether
  * the drawing stays under the pointer (`dragDrawing`). Everything is read
  * from what the browser finds at a point of the screen.
@@ -57,8 +58,9 @@ const THICK = 24;
  * For each piece: a point where it is easy to hit, and how many pixels it
  * measures there, both ways, up to THICK. Where a piece stands is asked of
  * the app: parts of a drawing can lie far outside of what is seen of them.
+ * With `only`, that piece alone.
  */
-export const targetsOf = (page) => page.evaluate(async (thick) => {
+export const targetsOf = (page, only = null) => page.evaluate(async ([thick, wanted]) => {
   const { useGlowUpStore } = await import('/src/glowup/glowUpStore.ts');
   const { pieces } = useGlowUpStore.getState().drawn;
   const sheet = document.querySelector('#poster-canvas');
@@ -76,7 +78,7 @@ export const targetsOf = (page) => page.evaluate(async (thick) => {
     place.left + zoom * (left + ((right - left) * ((index % columns) + 0.5)) / columns),
     place.top + zoom * (top + ((bottom - top) * (Math.floor(index / columns) + 0.5)) / rows),
   ]);
-  return Object.entries(pieces).filter(([, boxes]) => boxes.length).map(([piece, boxes]) => {
+  return Object.entries(pieces).filter(([piece, boxes]) => boxes.length && (!wanted || piece === wanted)).map(([piece, boxes]) => {
     let best = { piece, size: 0 };
     for (const [x, y] of boxes.flatMap(across)) {
       const size = thicknessAt(piece, x, y);
@@ -85,7 +87,21 @@ export const targetsOf = (page) => page.evaluate(async (thick) => {
     }
     return best;
   });
-}, THICK);
+}, [THICK, only]);
+
+/** Every drawing of every topic, in the two looks that draw it in their own ways. */
+export const drawingsOf = (page) => page.evaluate(async () => {
+  const [{ TOPICS }, { versionsOf }] = await Promise.all([import('/src/glowup/topics/index.ts'), import('/src/glowup/drawing/versions.ts')]);
+  return Object.entries(TOPICS).flatMap(([topic, drawn]) =>
+    Array.from({ length: versionsOf(drawn, 'drawing') }, (_, version) => ['day', 'closeup'].map((id) => ({ id, topic, version }))).flat());
+});
+
+/** Puts one of them on the poster and waits until the sheet and its clickable shapes show it. */
+export const wearDrawing = (page, { id, topic, version }) => page.evaluate(async (chosen) => {
+  const { wear, wornLook } = await import('/src/glowup/wear.ts');
+  wear({ ...wornLook(), id: chosen.id, topic: chosen.topic, topicFromTitle: false, versions: { drawing: chosen.version || undefined } });
+  for (let frame = 0; frame < 2; frame += 1) await new Promise((done) => { requestAnimationFrame(done); });
+}, { id, topic, version });
 
 /** What the name above the sheet says, and the words it lies on. */
 export const wordsUnderName = async (page) => {
@@ -130,7 +146,7 @@ export async function dragDrawing(page, toShare) {
   const sheet = await page.locator('#poster-canvas').first().boundingBox();
   const { width } = page.viewportSize();
   const toX = Math.max(400, Math.min(width - 20, sheet.x + sheet.width * toShare));
-  const { x, y } = (await targetsOf(page)).find(({ piece }) => piece === 'drawing');
+  const [{ x, y }] = await targetsOf(page, 'drawing');
   const middle = () => page.evaluate(() => {
     const { left, right } = document.querySelector('[data-postr-look-editing] [data-frame]').getBoundingClientRect();
     return (left + right) / 2;

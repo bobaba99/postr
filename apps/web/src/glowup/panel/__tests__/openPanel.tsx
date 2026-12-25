@@ -4,7 +4,7 @@
  * words come from posterBoxes.ts.
  */
 import { act, configure, fireEvent, render, screen } from '@testing-library/react';
-import type { Palette, PosterDoc, PosterLook } from '@postr/shared';
+import type { Block, BlockType, Palette, PosterDoc, PosterLook } from '@postr/shared';
 import { afterEach, beforeEach, vi } from 'vitest';
 
 const NOTHING_PAID = { loading: false, hasFailed: false, hasActiveTerm: false, credits: 0, refresh: async () => {} };
@@ -44,19 +44,33 @@ export function freshEachTime(): void {
   });
 }
 
+/** Call it once in a test file with new graphics or colors: the dice fall the same way in every run. */
+export function sameDiceEachTime(): void {
+  beforeEach(() => {
+    let seed = 5;
+    vi.spyOn(Math, 'random').mockImplementation(() => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
+  });
+}
+
+const block = (id: string, type: BlockType, content = ''): Block =>
+  ({ id, type, x: 11, y: 12, w: 458, h: 22, content, imageSrc: null, imageFit: 'contain', tableData: null });
+
 interface Opened {
   title?: string;
   palette?: Palette;
+  /** The poster has a chart that was made in Postr. */
+  hasChart?: boolean;
+  hasTable?: boolean;
   look?: PosterLook;
   /** Without it the tiles stay empty, as before the first measurement: jsdom needs long to draw the pictures. */
   measured?: ReturnType<typeof useGlowUpStore.getState>['measured'];
 }
 
 /** Opens a poster about cats with the panel beside it. */
-export async function openPanel({ title = 'Cats sit closer to the keyboard', palette = DEFAULT_PALETTE, look, measured = null }: Opened = {}) {
+export async function openPanel({ title = 'Cats sit closer to the keyboard', palette = DEFAULT_PALETTE, hasChart = false, hasTable = false, look, measured = null }: Opened = {}) {
   const doc: PosterDoc = {
     version: 1, widthIn: 48, heightIn: 36, palette, fontFamily: DEFAULT_FONT_FAMILY, styles: DEFAULT_STYLES, headingStyle: DEFAULT_HEADING_STYLE,
-    blocks: [{ id: 'title', type: 'title', x: 11, y: 12, w: 458, h: 22, content: title, imageSrc: null, imageFit: 'contain', tableData: null }],
+    blocks: [block('title', 'title', title), ...(hasChart ? [block('chart', 'chart')] : []), ...(hasTable ? [block('table', 'table')] : [])],
     institutions: [], authors: [], references: [],
     ...(look ? { look } : {}),
   };

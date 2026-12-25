@@ -21,6 +21,8 @@
  *             at 0: both are read in one browser)
  *   INK       a word, a line or a figure drawn differently: with the look
  *             hidden and everything in one color, a pixel differs
+ *   LINE      the look's line under a heading stands in another place than the
+ *             poster's own, or both show, or neither does
  *   CONTRAST  words in the title, the names or a heading that stand out less
  *             than 4.5 to 1 from the worst pixel behind them, where the plain
  *             poster's did not
@@ -43,7 +45,8 @@
  *   ERROR     the page threw
  * CONTROLS (a failed one ends the run with 2): the same sheet read twice is
  *   equal; a block moved by one unit shows in MOVE and in INK; white words on
- *   white show in CONTRAST; every look really paints; the computer is fast
+ *   white show in CONTRAST; a look moved by one unit shows in LINE; every look
+ *   really paints; the computer is fast
  *   enough for the sign-in library (see TOO_BUSY).
  *
  * WHAT IT CANNOT SEE: whether a drawing is beautiful; a printer. PLAIN and
@@ -63,8 +66,8 @@ import { POSTERS, prepAssets } from './lib/printPathPosters.mjs';
 import { compareSheets, readSheet } from './lib/printPathRead.mjs';
 import { prepareTiming } from './lib/pptxTiming.mjs';
 import { STUDIES } from './lib/glowUpPosters.mjs';
-import { dragDrawing, takenFromBlocks, targetsOf, wordsUnderName } from './lib/glowUpPieces.mjs';
-import { compareInk, contrastOf, inkOf, marksOn, markupOf, pagesAtOnce, settled, SLOW, TOO_BUSY } from './lib/glowUpRead.mjs';
+import { dragDrawing, drawingsOf, takenFromBlocks, targetsOf, wearDrawing, wordsUnderName } from './lib/glowUpPieces.mjs';
+import { compareInk, contrastOf, inkOf, marksOn, markupOf, misplacedLines, pagesAtOnce, settled, SLOW, TOO_BUSY } from './lib/glowUpRead.mjs';
 
 const PORT = 5900;
 /** The addresses of the drawings: the files of the dev server, and the one file of the production build. */
@@ -83,13 +86,13 @@ const SHEET = '#poster-canvas';
 const PRINTED_SHEET = '#poster-print-root #poster-canvas';
 /** Postr's small logo, a block of its own (export/ackBlock.ts). */
 const LOGO = '__postr_ack_mark__';
-const CLAIMS = ['MOVE', 'INK', 'CONTRAST', 'FIRST', 'UNDO', 'MARKS', 'PLAIN', 'LOAD', 'BUTTON', 'WORDS', 'PICK', 'DRAG', 'ERROR'];
+const CLAIMS = ['MOVE', 'INK', 'LINE', 'CONTRAST', 'FIRST', 'UNDO', 'MARKS', 'PLAIN', 'LOAD', 'BUTTON', 'WORDS', 'PICK', 'DRAG', 'ERROR'];
 
 const argument = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const only = argument('--only')?.split(',') ?? null;
 const part = argument('--part');
 const seen = Object.fromEntries(CLAIMS.map((claim) => [claim, []]));
-const counts = { looks: 0, inked: 0, lines: 0, worst: {}, asked: 0, picked: 0, smallest: Infinity };
+const counts = { looks: 0, inked: 0, lines: 0, worst: {}, asked: 0, picked: 0, drawings: 0, smallest: Infinity };
 const controlFails = [];
 const see = (claim, what) => seen[claim].push(what);
 
@@ -165,6 +168,7 @@ async function checkLook(page, poster, name, plain) {
   const ink = await inkOf(page);
   const { differ, inked, corners } = compareInk(plain.ink, ink);
   if (differ) see('INK', `${where}: ${differ} of ${inked} inked pixels, between ${corners}; pictures: ${keepPictures(where, plain.ink, ink)}`);
+  for (const line of await misplacedLines(page)) see('LINE', `${where}: ${line}`);
   checkContrast(where, plain.contrast, await contrastOf(page));
   if (!(await page.locator('#poster-canvas [data-postr-look] [data-piece]').count())) controlFails.push(`${where}: the look painted nothing`);
   counts.looks += 1;
@@ -261,7 +265,7 @@ async function checkPlainPdf(h, assets, poster) {
   }
 }
 
-/** A wrong poster has to be noticed: a block one unit further, and white words on white. */
+/** A wrong poster has to be noticed: a block one unit further, white words on white, and a look one unit further down. */
 async function checkControls(h, assets, poster) {
   const { context, page } = await open(h, poster, assets);
   try {
@@ -274,6 +278,9 @@ async function checkControls(h, assets, poster) {
     if (!compareSheets(sheet, await read(page, poster.size.w), 0).boxes.length) controlFails.push('a block moved by one unit is not seen by MOVE');
     if (!compareInk(ink, await inkOf(page)).differ) controlFails.push('a block moved by one unit is not seen by INK');
     if (!((await contrastOf(page)).title?.ratio < 1.5)) controlFails.push('white words on white are not seen by CONTRAST');
+    await checkFirstClick(page, { ...poster, first: null });
+    await page.addStyleTag({ content: '#poster-canvas [data-postr-look]{translate:0 1px}' });
+    if (!(await misplacedLines(page)).length) controlFails.push('a look moved by one unit is not seen by LINE');
   } finally {
     await context.close().catch(() => {});
   }
@@ -346,6 +353,25 @@ async function checkClicks(page, where) {
   }
 }
 
+/** Every drawing can be clicked on the poster. Safari finds shapes in its own way, and six posters show few of the drawings. */
+async function checkDrawings(h, assets, poster) {
+  const { context, page, state } = await open(h, poster, assets);
+  try {
+    await checkFirstClick(page, { ...poster, first: null });
+    await page.waitForSelector('[data-postr-look-editing]', { state: 'attached' });
+    for (const drawing of await drawingsOf(page)) {
+      await wearDrawing(page, drawing);
+      const [target] = await targetsOf(page, 'drawing');
+      if (!target) continue; // no room for this one on the poster
+      if (target.size >= EASY_TO_HIT) counts.drawings += 1;
+      else see('PICK', `${drawing.topic} ${drawing.version} in ${drawing.id}: the drawing is ${target.size} px where it is thickest`);
+    }
+    checkErrors('drawings', state.errors);
+  } finally {
+    await context.close().catch(() => {});
+  }
+}
+
 const ZOOM_BUTTON = { larger: 'Zoom in', smaller: 'Zoom out' };
 
 async function checkDrag(page, where, zoom) {
@@ -403,6 +429,7 @@ try {
     ...posters.map((poster) => ({ name: poster.id, run: () => checkPoster(h, assets, poster) })),
     ...withChart.map((poster) => ({ name: `${poster.id} free`, run: () => checkPlainPdf(h, assets, poster) })),
     ...forPieces.map((poster) => ({ name: `${poster.id} pieces`, run: () => checkPieces(h, assets, poster) })),
+    ...(forPieces.length ? [{ name: 'pieces of every topic', run: () => checkDrawings(h, assets, forPieces[0]) }] : []),
   ];
   await runAll(jobs.filter(({ name }) => !part || name.includes(part)));
   for (const claim of CLAIMS) {
@@ -410,7 +437,7 @@ try {
     for (const what of seen[claim].slice(0, 12)) process.stdout.write(`    ${what}\n`);
   }
   const worst = Object.entries(counts.worst).map(([type, { ratio, where }]) => `${type} ${ratio} (${where})`).join(', ');
-  const pieces = counts.picked ? ` ${counts.picked} pieces clicked, the thinnest ${counts.smallest} px; ${counts.asked} points of words and figures.` : '';
+  const pieces = counts.picked ? ` ${counts.picked} pieces clicked, the thinnest ${counts.smallest} px; ${counts.drawings} drawings within reach; ${counts.asked} points of words and figures.` : '';
   process.stdout.write(`${posters.length} posters, ${counts.looks} dressed sheets, ${counts.lines} lines of words, ${(counts.inked / 1e6).toFixed(2)} million inked pixels. Lowest contrast: ${worst}.${pieces}\n`);
   for (const fail of controlFails) process.stdout.write(`[ERROR control] ${fail}\n`);
 } finally {

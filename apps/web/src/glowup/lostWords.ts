@@ -14,11 +14,14 @@ export function lostWords(doc: PosterDoc, { banner, title }: BlockColors): strin
   if (!banner || !title) return '';
   const html = doc.blocks.find((block) => block.type === 'title')?.content ?? '';
   const written = new Map([...html.matchAll(HAND_COLOR)].map(([, declaration = '', color = '']) => [declaration, color]));
-  const lost = [...written].filter(([, color]) => contrast(hexOf(color), banner) < READABLE);
+  const lost = [...written].filter(([, color]) => isLostOn(banner, color));
   if (!lost.length) return '';
   const words = lost.flatMap(([declaration]) => stylesWith(declaration)).map((style) => `[data-block-type="title"] ${style}`);
   return `<style>${words.join(',')}{color:${title}!important}</style>`;
 }
+
+/** True for a letter color that is hard to read on the banner. */
+export const isLostOn = (banner: string, color: string): boolean => contrast(hexOf(color), banner) < READABLE;
 
 /** The declaration alone, first, last and in the middle: a highlight of the same color ("background-color: …") is another one. */
 const stylesWith = (declaration: string): string[] =>

@@ -3,6 +3,7 @@ import type { LookColors, Palette, PieceId, PosterLook } from '@postr/shared';
 import { READABLE, darkEnough } from '../drawing/colors';
 import { colorOf, paperColors } from '../drawing/scheme';
 import { readColor } from '../look';
+import { isPainted } from '../lookDetails';
 import type { LookDetails } from '../lookDetails';
 import { TOPICS } from '../topics';
 import type { SwatchChoice } from './Swatches';
@@ -42,5 +43,11 @@ export function pieceSwatches(piece: PieceId, look: PosterLook, details: LookDet
     .map(({ choice, name }) => ({ name, choice, color: shown(choice) }))
     // The same color twice is one swatch, under its first name.
     .filter(({ color }, index, all) => all.findIndex((other) => isSameColor(other.color, color)) === index)
-    .map(({ name, choice, color }) => ({ name, color, isOn: isSameColor(color, inUse), pick: () => choosePieceColor(piece, choice) }));
+    .map(({ name, choice, color }) => ({
+      name,
+      color,
+      // A set can be made around a painted color. A click on it then lets the piece change with the set again, so it is not marked yet.
+      isOn: isSameColor(color, inUse) && !(isPainted(look, piece) && !choice.startsWith('#')),
+      pick: () => choosePieceColor(piece, choice),
+    }));
 }

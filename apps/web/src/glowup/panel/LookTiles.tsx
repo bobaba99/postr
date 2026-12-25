@@ -8,6 +8,7 @@ import { detailsOf, samePicture, showsPiece } from '../lookDetails';
 import { MOST_LOOKS, saveLook, useSavedLooks } from '../savedLooks';
 import type { SavedLook } from '../savedLooks';
 import { TOPICS } from '../topics';
+import { FreshButtons } from './FreshButtons';
 import { LookPicture, PICTURE } from './LookPicture';
 import { PanelButton } from './PanelButton';
 import type { Say } from './PanelMessage';
@@ -60,6 +61,7 @@ export function LookTiles({ look, basis, say, onWearSaved }: LookTilesProps) {
         ))}
         {look && <SaveTile isDone={Boolean(worn)} onClick={() => !worn && keep(look, say)} />}
       </div>
+      {look && <FreshButtons look={look} say={say} />}
       {look && <div style={hint}>Click a piece on the poster to change it.</div>}
       {worn && <SavedLookFields key={worn.id} saved={worn} say={say} />}
     </Section>

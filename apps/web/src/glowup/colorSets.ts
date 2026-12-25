@@ -1,5 +1,5 @@
 /** Postr's palettes as look colors, and the swatches a person mixes their own colors from. */
-import type { LookColors, Palette } from '@postr/shared';
+import type { LookColors, MixedColor, Palette } from '@postr/shared';
 import { WHITE, contrast, mix } from './drawing/colors';
 
 const BLACK = '#000000';
@@ -33,9 +33,6 @@ export function lookColorsOf(palette: Pick<Palette, 'primary' | 'accent' | 'acce
     chart2: accent2,
   };
 }
-
-/** The three colors people set for a whole look; the others follow from the palette. */
-export type MixedColor = 'main' | 'dark' | 'chart';
 
 export interface Swatch {
   name: string;

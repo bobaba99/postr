@@ -356,7 +356,7 @@ const pawPrint = (color: string) =>
   `<g fill="${color}"><path d="M0-.6C2.3-.6 4.3 1.3 4.3 3.4C4.3 5.2 2.9 5.7 1.7 5.4C.6 5.1-.6 5.1-1.7 5.4C-2.9 5.7-4.3 5.2-4.3 3.4C-4.3 1.3-2.3-.6 0-.6Z"/><ellipse cx="-4.5" cy="-1.2" rx="1.35" ry="1.9" transform="rotate(-28 -4.5 -1.2)"/><ellipse cx="-1.75" cy="-3.7" rx="1.4" ry="2.05" transform="rotate(-8 -1.75 -3.7)"/><ellipse cx="1.75" cy="-3.7" rx="1.4" ry="2.05" transform="rotate(8 1.75 -3.7)"/><ellipse cx="4.5" cy="-1.2" rx="1.35" ry="1.9" transform="rotate(28 4.5 -1.2)"/></g>`;
 
 /** A ball of yarn, 15 units in radius around (0, 0). */
-function yarnBall(color: string): string {
+export function yarnBall(color: string): string {
   const strands = mix(color, WHITE, 0.66);
   return `<circle r="15" fill="${color}"/>
   <g fill="none" stroke="${strands}" stroke-width="1.5" stroke-linecap="round"><path d="M-13.4 3.2C-10.6-5.6-3.6-11.8 5.8-13.2M-11.8 7.6C-8.4-2.4-.6-9.2 9.8-10.8M-8.8 11.2C-5.4 1.2 2.4-5.8 12.4-7.4"/><path d="M-1.6-1.6C4.2 .4 9 5 11.2 9M-4.6 2C1.4 4 5.8 8.4 7.8 12M-7 6.2C-2.2 7.8 1.4 11 3.2 14"/></g>`;

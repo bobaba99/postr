@@ -8,7 +8,8 @@ import { WHITE, visibleOnPaper } from './drawing/colors';
 import { colorOf, paperColors, schemeFor, subjectColors } from './drawing/scheme';
 import type { LookStyle, Scheme } from './drawing/scheme';
 import type { Topic } from './drawing/types';
-import { PIECE_IDS, SWAPPABLE_PIECES, piecesOff } from './look';
+import { versionOf } from './drawing/versions';
+import { PIECE_IDS, SWAPPABLE_PIECES, isVaried, piecesOff } from './look';
 
 export interface PieceDetails {
   /** It is switched on and has what it needs: scenery stands on a banner, and Close-up has none. */
@@ -16,6 +17,8 @@ export interface PieceDetails {
   color: string;
   /** Null for pieces that are the same in every topic. */
   topic: TopicId | null;
+  /** Which of the drawings; 0 is the first. */
+  version: number;
 }
 
 export interface LookDetails {
@@ -27,6 +30,10 @@ export interface LookDetails {
 }
 
 type Topics = Readonly<Record<TopicId, Topic>>;
+
+/** Somebody gave the piece a color that no set of colors changes. */
+export const isPainted = (look: PosterLook, piece: PieceId): boolean =>
+  (piece === 'banner' ? look.bannerColors[look.id] : look.pieceColors[piece])?.startsWith('#') ?? false;
 
 const isSwappable = (piece: PieceId): piece is SwappablePieceId => (SWAPPABLE_PIECES as readonly PieceId[]).includes(piece);
 
@@ -42,7 +49,7 @@ export function detailsOf(look: PosterLook, topics: Topics): LookDetails {
   const own = { ...look.pieceColors, banner: look.bannerColors[look.id] };
   const colors = paperColors(look.colors ?? topics[look.topic].colors, own.chartColors);
   const scheme = schemeFor({ colors, style, own, hasBanner: showsPiece(look, 'banner'), hasScenery: showsPiece(look, 'scenery') });
-  const drawing = topics[look.swaps.drawing ?? look.topic];
+  const drawing = versionOf(topics[look.swaps.drawing ?? look.topic], 'drawing', look.versions.drawing);
   const color: Record<PieceId, string> = {
     banner: scheme.banner ?? colorOf(colors, own.banner) ?? bannerColor(colors, style),
     scenery: colorOf(colors, own.scenery) ?? scheme.scenery?.far ?? colors.main,
@@ -54,7 +61,7 @@ export function detailsOf(look: PosterLook, topics: Topics): LookDetails {
   };
   const pieces = {} as Record<PieceId, PieceDetails>;
   for (const id of PIECE_IDS) {
-    pieces[id] = { shows: showsPiece(look, id), color: color[id], topic: isSwappable(id) ? look.swaps[id] ?? look.topic : null };
+    pieces[id] = { shows: showsPiece(look, id), color: color[id], topic: isSwappable(id) ? look.swaps[id] ?? look.topic : null, version: (isVaried(id) && look.versions[id]) || 0 };
   }
   return { style, colors, scheme, pieces };
 }
@@ -66,7 +73,7 @@ const bannerColor = (colors: LookColors, style: LookStyle): string =>
 function pictureOf(look: PosterLook | null, topics: Topics): string {
   if (!look) return 'plain';
   const { style, colors, scheme, pieces } = detailsOf(look, topics);
-  const shown = PIECE_IDS.map((id) => (pieces[id].shows ? [pieces[id].color, pieces[id].topic] : null));
+  const shown = PIECE_IDS.map((id) => (pieces[id].shows ? [pieces[id].color, pieces[id].topic, pieces[id].version] : null));
   const side = pieces.drawing.shows || pieces.scenery.shows ? look.drawingSide : null;
   const size = pieces.drawing.shows && style !== 'closeup' ? look.drawingSize : null;
   return JSON.stringify([style, colors, scheme.title ?? WHITE, scheme.affiliations, shown, side, size]).toLowerCase();
