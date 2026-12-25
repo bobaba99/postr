@@ -18,8 +18,9 @@
  * PostrExportButton) so the host tab needs no new plumbing beyond
  * the citation style used to render the references block.
  */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
+import { create } from 'zustand';
 import { BusyIndicator, busyProps } from '@/components/BusyIndicator';
 import { usePosterStore } from '@/stores/posterStore';
 import type { CitationStyleKey } from '@/poster/citations';
@@ -53,6 +54,20 @@ interface BuiltFile {
 }
 
 const IDLE: ExportState = { busy: null, done: null, notes: [], failed: false };
+
+/**
+ * The export of each poster, kept outside of the buttons: another tab of the
+ * sidebar takes them off the page while it goes on. Buttons that knew nothing
+ * of it on the way back would make a second file, for a second credit. The
+ * Export tab of another poster has nothing to say about it.
+ */
+const useExports = create<Readonly<Record<string, ExportState>>>(() => ({}));
+const exportOf = (posterId: string): ExportState => useExports.getState()[posterId] ?? IDLE;
+const setExportOf = (posterId: string, change: Partial<ExportState>): void =>
+  useExports.setState({ [posterId]: { ...exportOf(posterId), ...change } });
+const forgetUnlessBusy = (posterId: string): void => {
+  if (!exportOf(posterId).busy) setExportOf(posterId, IDLE);
+};
 
 /** Copy for a checkout the server refused because a term is already
  *  active (409 already_subscribed, P0-2). Generic on purpose — never the
@@ -110,8 +125,9 @@ export function EditableExportButtons({
   const { isGuest } = plan;
   const navigate = useNavigate();
   const posterId = usePosterStore((s) => s.posterId) ?? '';
-  const [state, replaceState] = useState<ExportState>(IDLE);
-  const setState = (change: Partial<ExportState>) => replaceState((now) => ({ ...now, ...change }));
+  const state = useExports((exports) => exports[posterId] ?? IDLE);
+  const setState = (change: Partial<ExportState>) => setExportOf(posterId, change);
+  useEffect(() => () => forgetUnlessBusy(posterId), [posterId]);
   // Anonymous export gate: a guest can edit and preview, but taking an
   // editable file means securing the poster to a real account first. The
   // click opens SecureWorkModal instead of running the writer — the
@@ -146,7 +162,7 @@ export function EditableExportButtons({
     (doc.widthIn > PPTX_MAX_DIMENSION_IN * 2 || doc.heightIn > PPTX_MAX_DIMENSION_IN * 2);
 
   async function run(kind: ExportKind, build: () => Promise<BuiltFile>) {
-    if (!doc || state.busy) return;
+    if (!doc || exportOf(posterId).busy) return;
     // Anonymous gate (before the paywall): a guest never runs the writer.
     // Securing the poster to a real account comes first — the modal drives
     // the in-place conversion, so the work carries over.

@@ -131,6 +131,28 @@ describe('the drawings of a Glow up', () => {
 });
 
 describe('while the export waits for them', () => {
+  it('a look at another tab changes nothing: one file, one credit, and its notes are there on the way back', async () => {
+    const { load, letArrive } = slow();
+    const { servers, files, powerPoint, pressPowerPoint, slideIn } = await openExportTab(load, { credits: 3 });
+    const { openTab } = await import('@/poster/__tests__/editorKit');
+    await pressPowerPoint();
+    openTab(/^layout$/i);
+    expect(powerPoint()).toBeNull();
+    openTab(/^export$/i);
+    expect(powerPoint().disabled).toBe(true);
+    fireEvent.click(powerPoint());
+    openTab(/^layout$/i);
+    letArrive();
+    await slideIn(files);
+    openTab(/^export$/i);
+    expect(await screen.findByText(/^Fonts are referenced by name/)).toBeTruthy();
+    openTab(/^layout$/i);
+    openTab(/^export$/i);
+    expect(screen.queryByText(/^Fonts are referenced by name/), 'read once, and gone the next time').toBeNull();
+    expect(files).toHaveLength(1);
+    expect([servers.countOf('consume-credit'), servers.account.credits]).toEqual([1, 2]);
+  });
+
   it('a heading that moves and gets other words is in the file as it is on the sheet then, with its line', async () => {
     const { load, letArrive } = slow();
     const { files, pressPowerPoint, slideIn } = await openExportTab(load, { hasTerm: true });
@@ -145,6 +167,99 @@ describe('while the export waits for them', () => {
     const line = piecesOf(slide).find(({ name }) => name === 'Glow up: Heading lines')!;
     expect(line.place[1]).toBeGreaterThan(top);
     expect(line.place[1]).toBeLessThan(top + height + inches(0.5));
+  });
+});
+
+describe('another poster that is opened while the export waits', () => {
+  const chart = { id: 'c1', type: 'chart', x: 250, y: 230, w: 210, h: 90, content: '', chartSpec: { form: 'bar' } } as unknown as Block;
+  const NOTHING_EXPORTED = /^The poster was closed before its file was ready, so nothing was exported\.$/;
+  /** The notes about a file, a failure, and a button that is busy. */
+  const wordsAboutAnExport = () => [
+    ...screen.queryAllByText(/^Fonts are referenced by name|nothing was exported|^Something went wrong|Building slides/),
+  ].map(({ textContent }) => textContent);
+
+  /**
+   * PowerPoint is clicked on one poster, and by the time the file can be written (`letArrive`) another one is open. It
+   * is a copy of the first with another title. `comeBack` closes it and opens the Export tab of the first one again.
+   */
+  async function openAnotherOne(changes: Partial<PosterDoc>, writer: Load = arrive) {
+    const { load, letArrive } = slow(writer);
+    vi.doMock('@/export/pptx/writer', load);
+    const { makeDoc, nextTask, openTab, renderEditor } = await import('@/poster/__tests__/editorKit');
+    const blocks = changes.blocks ?? makeDoc().blocks;
+    const tab = await openExportTab(arrive, { credits: 3 }, { ...changes, blocks });
+    const isDrawn = () => waitFor(() => expect(document.querySelectorAll('[data-block-type="chart"] svg[viewBox]')).toHaveLength(blocks.length - 4));
+    await isDrawn();
+    const names: string[] = [];
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { names.push(this.download); });
+    await tab.pressPowerPoint();
+    tab.editor.unmount();
+    const { usePosterStore } = await import('@/stores/posterStore');
+    const second = { ...makeDoc(), ...changes, blocks: blocks.map((block) => (block.id === 't1' ? { ...block, content: 'Quite another poster' } : block)) };
+    const { posterId, doc: first, posterTitle } = usePosterStore.getState();
+    act(() => usePosterStore.getState().setPoster('fixture-2', second, 'Second poster'));
+    const otherEditor = renderEditor();
+    await isDrawn();
+    await waitFor(() => expect(tab.servers.waiting()).toBe(0));
+    await nextTask();
+    openTab(/^export$/i);
+    const comeBack = () => {
+      otherEditor.unmount();
+      act(() => usePosterStore.getState().setPoster(posterId!, first!, posterTitle));
+      renderEditor();
+      openTab(/^export$/i);
+    };
+    expect([tab.powerPoint().disabled, wordsAboutAnExport()], 'the Export tab of the other poster').toEqual([false, []]);
+    return { ...tab, names, comeBack, letArrive };
+  }
+
+  it.each<[string, Partial<PosterDoc>]>([
+    ['a dressed poster', {}],
+    ['a plain poster with a chart', { look: undefined, blocks: [] }],
+  ])('has nothing to do with it: %s has to be copied from its sheet, so there is no file, and the credit stays', async (_which, changes) => {
+    const { makeDoc } = await import('@/poster/__tests__/editorKit');
+    const { servers, files, comeBack, letArrive } = await openAnotherOne('blocks' in changes ? { ...changes, blocks: [...makeDoc().blocks, chart] } : changes);
+    letArrive();
+    await new Promise((resolve) => setTimeout(resolve, 1000)); // longer than a file takes to build
+    expect(wordsAboutAnExport(), 'on the other poster').toEqual([]);
+    comeBack();
+    expect(await screen.findByText(NOTHING_EXPORTED)).toBeTruthy();
+    expect(files).toEqual([]);
+    expect([servers.countOf('consume-credit'), servers.account.credits]).toEqual([0, 3]);
+  });
+
+  it('does not get into the file of a plain poster, which comes as it was clicked, and the notes about it wait on its own Export tab', async () => {
+    const { servers, files, names, slideIn, comeBack, letArrive } = await openAnotherOne({ look: undefined });
+    letArrive();
+    const slide = await slideIn(files);
+    expect(saying(slide, 'Effects of Sample Treatment')).toBeTruthy();
+    expect(slide.some(({ element }) => element.textContent?.includes('Quite another poster'))).toBe(false);
+    expect(names).toEqual(['Lab_meeting_draft_v3.pptx']);
+    expect(servers.countOf('consume-credit')).toBe(1);
+    expect(wordsAboutAnExport(), 'on the other poster').toEqual([]);
+    comeBack();
+    expect(await screen.findByText(/^Fonts are referenced by name/)).toBeTruthy();
+  });
+
+  it('can be saved itself meanwhile: a file and a credit for each', async () => {
+    const { servers, files, names, powerPoint, pressPowerPoint, letArrive } = await openAnotherOne({ look: undefined });
+    await pressPowerPoint();
+    expect(powerPoint().disabled).toBe(true);
+    letArrive();
+    await waitFor(() => expect(files).toHaveLength(2));
+    expect([...names].sort()).toEqual(['Lab_meeting_draft_v3.pptx', 'Second_poster.pptx']);
+    expect([servers.countOf('consume-credit'), servers.account.credits]).toEqual([2, 1]);
+  });
+
+  it('hears nothing of a failure either', async () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { files, comeBack, letArrive } = await openAnotherOne({ look: undefined }, getLost);
+    letArrive();
+    await waitFor(() => expect(errors).toHaveBeenCalledWith('[export:pptx]', expect.anything()));
+    expect(wordsAboutAnExport(), 'on the other poster').toEqual([]);
+    comeBack();
+    expect((await screen.findByRole('alert')).textContent).toMatch(/^Something went wrong/);
+    expect(files).toEqual([]);
   });
 });
 
