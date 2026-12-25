@@ -116,8 +116,7 @@ export const historyFlags = (page) => page.evaluate(async () => {
 /**
  * In the page: the boxes of the top bar's controls, in window px: the bar,
  * the History group, the text-size group (the box holding both of its
- * buttons and the label), Glow up (none in a narrow bar, and none while
- * config/features.ts hides it), Save PDF, and the sidebar's Show button when the
+ * buttons and the label), Save PDF, and the sidebar's Show button when the
  * sidebar is hidden; each button's own top element at its centre; and
  * whether the label wraps (its height against one line).
  */
@@ -157,8 +156,7 @@ export function readBarInPage() {
       return Math.round(n.getBoundingClientRect().height / lh);
     }));
   }
-  // A narrow window has no Glow up button (index.css); every other one has to be there.
-  const buttons = [...bar.querySelectorAll('button')].filter((b) => b.offsetWidth > 0 || !b.hasAttribute('data-postr-glow-up'));
+  const buttons = [...bar.querySelectorAll('button')];
   const covered = buttons.filter((b) => {
     const r = b.getBoundingClientRect();
     const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -169,7 +167,6 @@ export function readBarInPage() {
     bar: { ...box(bar), scrollW: bar.scrollWidth, clientW: bar.clientWidth },
     history: box(document.querySelector('[data-postr-history-buttons]')),
     textSize: box(group),
-    glowUp: box([...bar.querySelectorAll('button[data-postr-glow-up]')].find((b) => b.offsetWidth > 0)),
     print: box(bar.querySelector('[data-postr-topbar-print]')),
     reveal: box(document.querySelector('[data-postr-sidebar-reveal]')),
     labelLines,

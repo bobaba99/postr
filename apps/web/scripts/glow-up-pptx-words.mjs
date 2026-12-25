@@ -53,6 +53,7 @@ import { promisify } from 'node:util';
 import { openEditor, startHarness } from './lib/editorHarness.mjs';
 import { STUDIES } from './lib/glowUpPosters.mjs';
 import { pagesAtOnce, settled } from './lib/glowUpRead.mjs';
+import { PANEL, glowUp } from './lib/glowUpTab.mjs';
 import { downloadPptx } from './lib/keepWorkKit.mjs';
 import { POSTERS, prepAssets } from './lib/printPathPosters.mjs';
 import { TEXT_POSTERS } from './lib/textPosters.mjs';
@@ -219,9 +220,8 @@ async function exported(h, assets, { poster, look, name }) {
   });
   await settled(page);
   if (!isPlain) {
-    const panel = page.locator('#postr-glow-up-panel');
-    await page.locator('button[data-postr-glow-up]').click();
-    await page.waitForSelector('#poster-canvas [data-postr-look] [data-piece]', { state: 'attached' });
+    const panel = page.locator(PANEL);
+    await glowUp(page);
     await panel.getByRole('button', { name: new RegExp(`^${look}\\b`) }).first().click();
     if (off.length) await panel.locator('[data-postr-glow-tab="pieces"]').click();
     for (const piece of off) await panel.getByRole('switch', { name: piece }).click();

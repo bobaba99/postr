@@ -2,8 +2,9 @@
  * Sidebar — the editor's tabbed control panel.
  *
  * Rail order (display labels): layout · style · authors · insert ·
- * edit block · references · figure · issues · versions · export. The
- * comments panel needs SHARING_ENABLED (off, fix 23); readOnly shows only it.
+ * edit block · references · figure · issues · versions · glow up · export.
+ * Glow up needs GLOW_UP_ENABLED. The comments panel needs SHARING_ENABLED
+ * (off, fix 23); readOnly shows only it.
  *
  * The `review` tab (poster/sidebar/ReviewTab.tsx — the Presentation
  * Checker's in-editor surface) is deactivated: its rail tuple and its
@@ -87,7 +88,8 @@ import { EditableExportButtons } from './sidebar/EditableExportButtons';
 // the rail tuple and the mount branch below.
 import { VersionPanel } from './VersionPanel';
 import { GlowUpSection } from '@/glowup/GlowUpSection';
-import { useGlowUpStore } from '@/glowup/glowUpStore';
+import { GLOWING } from '@/glowup/glowing';
+import { loadParts } from '@/glowup/loadParts';
 import { CopyDesignModal } from '@/components/CopyDesignModal';
 import {
   JustRefreshedBanner,
@@ -106,6 +108,7 @@ export type SidebarTab =
   | 'review'
   | 'comments'
   | 'versions'
+  | 'glow'
   | 'export';
 
 /**
@@ -331,7 +334,6 @@ const iconBtnStyle: CSSProperties = {
 
 export function Sidebar(props: SidebarProps) {
   const tab = props.activeTab;
-  const isGlowUpOpen = useGlowUpStore((state) => state.open) && GLOW_UP_ENABLED;
   const setTab = props.onChangeTab;
   const [presetName, setPresetName] = useState('');
   // Transient "just saved" flash on the Save-as-preset button so
@@ -660,6 +662,8 @@ export function Sidebar(props: SidebarProps) {
                   // Comments are deactivated with sharing (config/features.ts).
                   ...(SHARING_ENABLED ? ([['comments', 'comments']] as Array<[SidebarTab, string]>) : []),
                   ['versions', 'versions'],
+                  // Right above Export, and the one label that glows (owner, 2026-12-25).
+                  ...(GLOW_UP_ENABLED ? ([['glow', 'glow up']] as Array<[SidebarTab, string]>) : []),
                   ['export', 'export'],
                 ] as Array<[SidebarTab, string]>))
           ).map(([t, label]) => {
@@ -671,7 +675,9 @@ export function Sidebar(props: SidebarProps) {
                 data-postr-tab
                 type="button"
                 onClick={() => setTab(t)}
-                style={tabStyle(tab === t)}
+                // The drawings start to load as soon as somebody points at the tab.
+                onPointerEnter={t === 'glow' ? () => void loadParts().catch(() => undefined) : undefined}
+                style={t === 'glow' ? { ...tabStyle(tab === t), ...GLOWING, overflow: 'visible' } : tabStyle(tab === t)}
               >
                 {label}
                 {t === 'issues' && issueCount > 0 && (
@@ -759,9 +765,7 @@ export function Sidebar(props: SidebarProps) {
           />
         )}
 
-        {/* The Glow up panel takes the Style tab's place while it is open. */}
-        {tab === 'style' && isGlowUpOpen && <GlowUpSection />}
-        {tab === 'style' && !isGlowUpOpen && (
+        {tab === 'style' && (
           <StyleTab
             paletteName={props.paletteName}
             onChangePalette={props.onChangePalette}
@@ -871,6 +875,8 @@ export function Sidebar(props: SidebarProps) {
             onRestoreVersion={props.onRestoreVersion}
           />
         )}
+
+        {GLOW_UP_ENABLED && tab === 'glow' && <GlowUpSection />}
 
         {tab === 'export' && (
           <ExportTab

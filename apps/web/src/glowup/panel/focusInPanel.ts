@@ -1,5 +1,6 @@
 /** Gives the keyboard a new place in the panel when the button it stood on is about to go. */
-import { PANEL_ID } from '../GlowUpButton';
+
+export const PANEL_ID = 'postr-glow-up-panel';
 
 /** The places it can go to, as selectors. */
 export const OPEN_TAB = '[data-postr-glow-tab][aria-pressed="true"]';

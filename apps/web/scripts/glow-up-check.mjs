@@ -5,8 +5,8 @@
  * real editor, puts every look on them the way a person does, and measures
  * that nothing else happened, on the sheet and in the PDF's document.
  *
- * ENTRY POINTS: "Glow up" in the top bar, the looks in its panel, Undo, and
- *   Save PDF in the top bar. The person holds a term, so Save PDF prints a
+ * ENTRY POINTS: the Glow up tab, "Glow up my poster" and the looks in it, Undo,
+ *   and Save PDF in the top bar. The person holds a term, so Save PDF prints a
  *   dressed poster with its look; for PLAIN the person has bought nothing.
  *
  * POSTERS: lib/printPathPosters.mjs (templates, long titles, figures, tables,
@@ -33,9 +33,10 @@
  *   PLAIN     the free PDF of a dressed poster is another document than the
  *             plain poster's
  *   LOAD      a plain poster loads the drawings before anybody points at the
- *             button
- *   BUTTON    the button covers a neighbor in the top bar, leaves it, or
- *             stands more than 8 px after the text size, at 1440 to 390 px
+ *             tab
+ *   TAB       the Glow up tab stands elsewhere than right above Export, its
+ *             words are wrapped or cut off, another tab glows too, its light
+ *             is missing or moves, or a low window cuts off the last tab
  *   WORDS     with the pieces of the look clickable, a click on a word, a
  *             figure, a table or a logo reaches a piece and not the block
  *   PICK      a click on a piece picks another one or none, a piece offers
@@ -67,6 +68,7 @@ import { compareSheets, readSheet } from './lib/printPathRead.mjs';
 import { prepareTiming } from './lib/pptxTiming.mjs';
 import { STUDIES } from './lib/glowUpPosters.mjs';
 import { dragDrawing, drawingsOf, takenFromBlocks, targetsOf, wearDrawing, wordsUnderName } from './lib/glowUpPieces.mjs';
+import { PANEL, glowUp, openGlowUp } from './lib/glowUpTab.mjs';
 import { compareInk, contrastOf, inkOf, marksOn, markupOf, misplacedLines, pagesAtOnce, settled, SLOW, TOO_BUSY } from './lib/glowUpRead.mjs';
 
 const PORT = 5900;
@@ -86,7 +88,7 @@ const SHEET = '#poster-canvas';
 const PRINTED_SHEET = '#poster-print-root #poster-canvas';
 /** Postr's small logo, a block of its own (export/ackBlock.ts). */
 const LOGO = '__postr_ack_mark__';
-const CLAIMS = ['MOVE', 'INK', 'LINE', 'CONTRAST', 'FIRST', 'UNDO', 'MARKS', 'PLAIN', 'LOAD', 'BUTTON', 'WORDS', 'PICK', 'DRAG', 'ERROR'];
+const CLAIMS = ['MOVE', 'INK', 'LINE', 'CONTRAST', 'FIRST', 'UNDO', 'MARKS', 'PLAIN', 'LOAD', 'TAB', 'WORDS', 'PICK', 'DRAG', 'ERROR'];
 
 const argument = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
 const only = argument('--only')?.split(',') ?? null;
@@ -120,8 +122,7 @@ async function open(h, poster, assets, prepare) {
   return { ...editor, requested };
 }
 
-const button = (page) => page.locator('button[data-postr-glow-up]');
-const panel = (page) => page.locator('#postr-glow-up-panel');
+const panel = (page) => page.locator(PANEL);
 
 async function pickLook(page, name) {
   await panel(page).getByRole('button', { name: new RegExp(`^${name}\\b`) }).first().click();
@@ -177,8 +178,7 @@ async function checkLook(page, poster, name, plain) {
 }
 
 async function checkFirstClick(page, poster) {
-  await button(page).click();
-  await page.waitForSelector('#poster-canvas [data-postr-look] [data-piece]', { state: 'attached' });
+  await glowUp(page);
   await page.mouse.move(5, 895);
   await settled(page);
   if (!poster.first) return;
@@ -286,29 +286,37 @@ async function checkControls(h, assets, poster) {
   }
 }
 
-const WIDTHS = [1440, 1280, 1024, 768, 520, 480, 440, 390];
+/** The heights of a laptop's window, down to a very low one. */
+const HEIGHTS = [900, 720, 600, 540];
 
-async function checkButton(h, assets, poster) {
+async function checkTab(h, assets, poster) {
   const { context, page } = await open(h, poster, assets);
+  const readTabs = () => page.evaluate(() => [...document.querySelectorAll('[data-postr-tab]')].map((tab) => {
+    const words = document.createRange();
+    words.selectNodeContents(tab);
+    const [line, ...more] = words.getClientRects();
+    const { right, bottom } = tab.getBoundingClientRect();
+    const style = getComputedStyle(tab);
+    return { name: tab.firstChild.textContent, isOneLine: more.length === 0, isCut: line.right > right, bottom, light: style.textShadow, moves: style.animationName !== 'none' || tab.getAnimations().length > 0 };
+  }));
   try {
-    for (const width of WIDTHS) {
-      await page.setViewportSize({ width, height: 900 });
+    for (const when of ['closed', 'open']) {
+      if (when === 'open') await openGlowUp(page);
+      const tabs = await readTabs();
+      const at = tabs.findIndex(({ name }) => name === 'glow up');
+      const glow = tabs[at];
+      log(`   tab ${when}: ${tabs.map(({ name }) => name).join(', ')}; light ${glow?.light}`);
+      if (tabs[at + 1]?.name !== 'export' || at + 2 !== tabs.length) see('TAB', `${when}: the tabs are ${tabs.map(({ name }) => name).join(', ')}`);
+      if (!glow.isOneLine || glow.isCut) see('TAB', `${when}: its words are wrapped or cut off`);
+      if (glow.light === 'none' || glow.moves) see('TAB', `${when}: light ${glow.light}, moves: ${glow.moves}`);
+      const others = tabs.filter(({ name, light }) => name !== 'glow up' && light !== 'none');
+      if (others.length) see('TAB', `${when}: ${others.map(({ name }) => name).join(', ')} glow too`);
+    }
+    for (const height of HEIGHTS) {
+      await page.setViewportSize({ width: 1440, height });
       await sleep(250);
-      const { bar, size, glow, save, label } = await page.evaluate(() => {
-        const box = (selector) => {
-          const element = document.querySelector(selector);
-          const { left, right, width: w } = element?.getBoundingClientRect() ?? {};
-          return w ? { left: Math.round(left * 10) / 10, right: Math.round(right * 10) / 10 } : null;
-        };
-        return { bar: box('[data-postr-editor-topbar]'), size: box('[data-postr-text-size]'), glow: box('button[data-postr-glow-up]'), save: box('[data-postr-topbar-print]'), label: box('[data-postr-glow-up-label]') };
-      });
-      log(`   bar ${width} px: text size ${size?.left}–${size?.right}, Glow up ${glow ? `${glow.left}–${glow.right}` : 'hidden'}${glow && !label ? ' (picture)' : ''}, Save PDF ${save?.left}–${save?.right}`);
-      if (!glow) {
-        if (width >= 440) see('BUTTON', `${width} px: hidden`);
-        continue;
-      }
-      if (Math.abs(glow.left - size.right - 8) > 1.5) see('BUTTON', `${width} px: ${Math.round((glow.left - size.right) * 10) / 10} px after the text size`);
-      if (glow.right > save.left || glow.right > bar.right) see('BUTTON', `${width} px: ends at ${glow.right}, Save PDF begins at ${save.left}`);
+      const last = (await readTabs()).at(-1);
+      if (last.bottom > height) see('TAB', `a window of ${height} px ends above the end of ${last.name} (${Math.round(last.bottom)})`);
     }
   } finally {
     await context.close().catch(() => {});
@@ -425,7 +433,7 @@ try {
   const withChart = posters.filter(({ id }) => ['study-cats', 'study-grave', 'user-charts', 'user-tables'].includes(id));
   const jobs = [
     { name: 'controls', run: () => checkControls(h, assets, first) },
-    { name: 'button', run: () => checkButton(h, assets, first) },
+    { name: 'tab', run: () => checkTab(h, assets, first) },
     ...posters.map((poster) => ({ name: poster.id, run: () => checkPoster(h, assets, poster) })),
     ...withChart.map((poster) => ({ name: `${poster.id} free`, run: () => checkPlainPdf(h, assets, poster) })),
     ...forPieces.map((poster) => ({ name: `${poster.id} pieces`, run: () => checkPieces(h, assets, poster) })),

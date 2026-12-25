@@ -1,6 +1,6 @@
 /**
  * The switch that hides Glow up (GLOW_UP_ENABLED, config/features.ts): turned
- * off, the editor has no button, a poster that was saved with a look is shown
+ * off, the editor has no tab for it, a poster that was saved with a look is shown
  * and printed plain, its look waits in the document, and the first-visit tour
  * names no Glow up.
  */
@@ -52,8 +52,9 @@ describe('with Glow up switched off', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('the top bar has no button for it', () => {
-    expect(screen.queryByRole('button', { name: 'Glow up' })).toBeNull();
+  it('the sidebar has no tab for it', () => {
+    const tabs = [...document.querySelectorAll('[data-postr-tab]')].map((tab) => tab.textContent);
+    expect(tabs.slice(-2)).toEqual(['versions', 'export']);
   });
 
   it('a poster that was saved with a look is shown plain, and keeps the look for later', () => {

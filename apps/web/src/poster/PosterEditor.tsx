@@ -2552,10 +2552,6 @@ export function PosterEditor({ readOnly = false }: { readOnly?: boolean } = {}) 
           sidebarOpen={sidebarOpen}
           onRun={runEditorHistory}
           onSavePdf={printPoster}
-          onShowGlowUp={() => {
-            setSidebarOpen(true);
-            setSidebarTab('style');
-          }}
         />
       )}
       <div style={{ flex: 1, display: 'flex', minHeight: 0, minWidth: 0 }}>

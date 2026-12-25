@@ -75,7 +75,7 @@ export async function openPanel({ title = 'Cats sit closer to the keyboard', pal
     ...(look ? { look } : {}),
   };
   usePosterStore.getState().setPoster('poster-1', doc, 'My poster');
-  useGlowUpStore.setState({ open: true, shown: true, measured, titleTopic: title ? 'cats' : 'any' });
+  useGlowUpStore.setState({ shown: true, measured, titleTopic: title ? 'cats' : 'any' });
   render(<GlowUpPanel />);
   await nextTask();
 }

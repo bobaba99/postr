@@ -1,4 +1,4 @@
-/** The place of the Glow up panel in the sidebar: the panel, or what is said while it loads. */
+/** The sidebar's Glow up tab: the panel, or what is said while it loads. */
 import { useEffect } from 'react';
 import { useGlowUpStore } from './glowUpStore';
 import { useParts } from './loadParts';

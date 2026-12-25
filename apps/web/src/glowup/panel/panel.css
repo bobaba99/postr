@@ -37,12 +37,21 @@
   background: #2b2544;
 }
 
+/* Glow up my poster: the colors of the save window's main button. */
+.postr-glow-now {
+  background: #5641b8;
+}
+
 /* New graphics and New colors. */
 .postr-glow-fresh {
   background: #2b2544;
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .postr-glow-now:hover {
+    background: #624cc9;
+  }
+
   .postr-glow-fresh:not([aria-disabled='true']):hover {
     background: #372f5c;
   }

@@ -7,8 +7,8 @@ A status is as old as its document; the code shows what exists today.
 
 ## General
 
-- [Postr — Feature Graph & Refactoring Checklist (v2)](feature-graph.md) · Revised 2026-12-24 — Glow up in the PowerPoint file, New graphics and New colors (docs/features/2026-12-24-glow-up-in- … · 5477 lines
-- [Postr — Manual Admin Testing Flow Map](manual-test-flows.md) · Walk-through checklist for the admin surfaces (payment, sign-up, delete account, download data). Editor is already … · 1059 lines
+- [Postr — Feature Graph & Refactoring Checklist (v2)](feature-graph.md) · Revised 2026-12-25 — Glow up is a tab of its own (docs/features/2026-12-24-glow-up.md; owner: "glow up should be its … · 5479 lines
+- [Postr — Manual Admin Testing Flow Map](manual-test-flows.md) · Walk-through checklist for the admin surfaces (payment, sign-up, delete account, download data). Editor is already … · 1060 lines
 
 ## bugs
 

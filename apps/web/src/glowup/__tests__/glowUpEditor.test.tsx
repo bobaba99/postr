@@ -1,5 +1,5 @@
 /**
- * Glow up in the editor, from the button in the top bar: what the first click
+ * Glow up in the editor, from its tab in the sidebar: what the first click
  * puts on a poster, what stays as it was, and how a look follows the title.
  * jsdom has no layout, so playedLayout.ts plays one.
  */
@@ -27,7 +27,7 @@ vi.mock('@/data/thumbnails', () => ({ captureThumbnail: vi.fn(async () => null) 
 
 import { upsertPoster } from '@/data/posters';
 import { usePosterStore } from '@/stores/posterStore';
-import { NoopResizeObserver, doc, load, makeDoc, nextTask, renderEditor } from '@/poster/__tests__/editorKit';
+import { NoopResizeObserver, doc, findButton, load, makeDoc, nextTask, openTab, renderEditor } from '@/poster/__tests__/editorKit';
 import { useGlowUpStore } from '../glowUpStore';
 import { loadParts } from '../loadParts';
 import { newLook } from '../look';
@@ -38,11 +38,12 @@ function poster(title: string, look?: PosterLook): PosterDoc {
   return { ...made, blocks: made.blocks.map((block) => (block.type === 'title' ? { ...block, content: title } : block)), ...(look ? { look } : {}) };
 }
 
-const button = () => screen.getByRole('button', { name: 'Glow up' });
+/** Without the number of issues beside one of them. */
+const tabNames = () => [...document.querySelectorAll('[data-postr-tab]')].map((each) => each.firstChild?.textContent);
 const sheet = () => document.querySelector<HTMLElement>('#poster-canvas')!;
 const layer = () => sheet().querySelector('[data-postr-look]');
 const pieces = () => [...new Set([...(layer()?.querySelectorAll('[data-piece]') ?? [])].map((group) => group.getAttribute('data-piece')))];
-const panelIsOpen = () => button().getAttribute('aria-expanded') === 'true';
+const panel = () => document.querySelector('#postr-glow-up-panel');
 const drawingOnSheet = () => layer()?.querySelector('[data-piece="drawing"]')?.innerHTML;
 
 async function open(opened: PosterDoc) {
@@ -51,8 +52,15 @@ async function open(opened: PosterDoc) {
   await nextTask();
 }
 
+/** Found by its words and not by its role: while a test holds the clock, the editor's entrance has not shown the sidebar yet. */
+async function openGlowUp() {
+  openTab(/^glow up$/);
+  await waitFor(() => expect(panel()).not.toBeNull());
+}
+
 async function glowUp() {
-  fireEvent.click(button());
+  await openGlowUp();
+  fireEvent.click(findButton('Glow up my poster')!);
   await waitFor(() => expect(layer()).not.toBeNull());
 }
 
@@ -75,13 +83,43 @@ afterEach(() => {
   stopLayout();
 });
 
+describe('the Glow up tab', () => {
+  it('stands right above Export, and its words alone glow, in front or not', async () => {
+    await open(poster('Cats and keyboards'));
+    expect(tabNames()).toEqual(['layout', 'style', 'authors', 'insert', 'edit block', 'references', 'figure', 'issues', 'versions', 'glow up', 'export']);
+    const glowing = () => [...document.querySelectorAll<HTMLElement>('[data-postr-tab]')].filter(({ style }) => style.textShadow).map((each) => each.textContent);
+    expect(glowing()).toEqual(['glow up']);
+    await openGlowUp();
+    expect(glowing()).toEqual(['glow up']);
+  });
+
+  it('opens its panel and changes nothing on the poster', async () => {
+    await open(poster('Cats and keyboards'));
+    const before = doc();
+    await openGlowUp();
+    expect(doc()).toBe(before);
+    expect(layer()).toBeNull();
+  });
+
+  it('gives way to another tab and comes back with the look the poster wears', async () => {
+    await open(poster('Cats and keyboards'));
+    await glowUp();
+    const worn = doc().look;
+    openTab(/^style$/);
+    expect(panel()).toBeNull();
+    expect(useGlowUpStore.getState().shown).toBe(false);
+    await openGlowUp();
+    expect(doc().look).toBe(worn);
+    expect(findButton('Glow up my poster')).toBeUndefined();
+  });
+});
+
 describe('the first click on Glow up', () => {
-  it('dresses a poster about cats in Day with a cat, and opens the panel', async () => {
+  it('dresses a poster about cats in Day with a cat', async () => {
     await open(poster('Cats and keyboards'));
     await glowUp();
     expect(doc().look).toMatchObject({ id: 'day', topic: 'cats', topicFromTitle: true });
     expect(pieces()).toEqual(['banner', 'scenery', 'drawing', 'headingLines', 'headingIcons', 'bottomBorder']);
-    expect(panelIsOpen()).toBe(true);
   });
 
   it('is one step to undo, and leaves nothing behind', async () => {
@@ -133,18 +171,6 @@ describe('the first click on Glow up', () => {
     expect(doc()).toMatchObject(content);
     expect(sheet().firstElementChild, 'the look lies under every block').toBe(layer());
   });
-
-  it('a second click closes the panel and keeps the look', async () => {
-    await open(poster('Cats and keyboards'));
-    await glowUp();
-    const worn = doc().look;
-    fireEvent.click(button());
-    expect(panelIsOpen()).toBe(false);
-    expect(doc().look).toBe(worn);
-    fireEvent.click(button());
-    expect(panelIsOpen(), 'on a dressed poster the button opens the panel').toBe(true);
-    expect(doc().look).toBe(worn);
-  });
 });
 
 describe('a picked piece', () => {
@@ -158,7 +184,7 @@ describe('a picked piece', () => {
   ])('is let go when %s picks blocks, and Delete is about the blocks', async (_how, pickBlocks) => {
     await open(poster('Cats and keyboards', newLook('day', 'cats', true)));
     await waitFor(() => expect(layer()).not.toBeNull());
-    fireEvent.click(button());
+    await openGlowUp();
     await waitFor(() => expect(shapeOf('drawing')).not.toBeNull());
     fireEvent.click(shapeOf('drawing')!);
     expect(useGlowUpStore.getState().selected).toBe('drawing');
@@ -188,7 +214,7 @@ describe('a poster that was saved with a look', () => {
     await open(saved);
     await waitFor(() => expect(pieces()).toContain('drawing'));
     expect(doc().look).toBe(saved.look);
-    expect(panelIsOpen()).toBe(false);
+    expect(panel()).toBeNull();
   });
 
   it('with a broken look is still drawn, with the defaults', async () => {

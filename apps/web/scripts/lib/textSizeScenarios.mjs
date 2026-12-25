@@ -266,7 +266,7 @@ export async function pptx(page) {
  * FIT: the top bar at a window size, the sidebar shown and hidden: no two of
  * its controls overlap, each lies in the bar and the window, the label is on
  * one line, nothing scrolls, each button is the top element at its centre,
- * and the order is History, text size, Glow up (where it shows), Save PDF.
+ * and the order is History, text size, Save PDF.
  */
 export async function fit(page, { sidebar }) {
   if (sidebar === 'hidden') {
@@ -276,10 +276,9 @@ export async function fit(page, { sidebar }) {
   const b = await page.evaluate(readBarInPage);
   if (b.error) throw new Error(b.error);
   if (!b.textSize) throw new NoControl();
-  const boxes = { history: b.history, textSize: b.textSize, glowUp: b.glowUp, print: b.print, reveal: b.reveal };
+  const boxes = { history: b.history, textSize: b.textSize, print: b.print, reveal: b.reveal };
   const outside = Object.entries(boxes).filter(([, x]) => x && (x.t < b.bar.t - 0.5 || x.b > b.bar.b + 0.5 || x.l < -0.5 || x.r > b.window.w + 0.5)).map(([k]) => k);
-  const afterSize = b.glowUp ?? b.print;
-  const order = b.history.r <= b.textSize.l && b.textSize.r <= afterSize.l && afterSize.r <= b.print.r;
+  const order = b.history.r <= b.textSize.l && b.textSize.r <= b.print.l;
   return {
     claims: {
       FITOVER: overlapping(boxes).length > 0,

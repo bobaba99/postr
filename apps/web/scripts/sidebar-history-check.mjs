@@ -69,6 +69,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SWITCH_OFF, switchOffReason, switchesOff } from './lib/editorHarness.mjs';
+import { PANEL, glowUp } from './lib/glowUpTab.mjs';
 
 // ---------------------------------------------------------------- config
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -470,12 +471,6 @@ const S = {
   blocks: () => ({ store: null }),
 };
 
-/** The button in the top bar, until the look is drawn. */
-async function glowUp(page) {
-  await page.click('button[data-postr-glow-up]');
-  await page.waitForFunction(() => document.querySelector('#poster-canvas [data-postr-look] [data-piece]'), null, { timeout: 60_000 });
-}
-
 const SCENARIOS = [
   // ---- controls (must behave correctly or the instrument is wrong)
   // NB: selecting a text block auto-switches the sidebar to "edit block",
@@ -507,18 +502,18 @@ const SCENARIOS = [
     id: 'palette', setting: S.palette, undoPushesExpected: 1, how: 'Style tab → click palette row "Nature / Biology"',
     act: async (page) => { await openTab(page, 'style'); await page.getByRole('button', { name: /Nature \/ Biology/ }).first().click(); },
   },
-  // ---- Glow up (docs/features/2026-12-24-glow-up.md): the button in the top bar, its panel in the Style tab
+  // ---- Glow up (docs/features/2026-12-24-glow-up.md): its own tab, right above Export
   {
-    id: 'glow-up', needs: 'GLOW_UP_ENABLED', setting: S.look, undoPushesExpected: 1, how: 'top bar → "Glow up" on a plain poster',
+    id: 'glow-up', needs: 'GLOW_UP_ENABLED', setting: S.look, undoPushesExpected: 1, how: 'Glow up tab → "Glow up my poster" on a plain poster',
     act: glowUp,
   },
   {
-    id: 'glow-up-one-piece', needs: 'GLOW_UP_ENABLED', setting: S.look, undoPushesExpected: 1, how: 'the Pieces tab of the Glow up panel on a plain poster → the switch of "Heading lines"',
+    id: 'glow-up-one-piece', needs: 'GLOW_UP_ENABLED', setting: S.look, undoPushesExpected: 1, how: 'Glow up tab → Pieces, on a plain poster → the switch of "Heading lines"',
     act: async (page) => {
       await glowUp(page);
       await page.click('[aria-label="Undo"]');
-      await page.locator('#postr-glow-up-panel').getByRole('button', { name: 'Pieces' }).click();
-      await page.locator('#postr-glow-up-panel').getByRole('switch', { name: /heading lines/i }).click();
+      await page.locator(PANEL).getByRole('button', { name: 'Pieces' }).click();
+      await page.locator(PANEL).getByRole('switch', { name: /heading lines/i }).click();
       await page.waitForFunction(() => document.querySelector('#poster-canvas [data-piece="headingLines"]'));
     },
   },

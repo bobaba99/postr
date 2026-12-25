@@ -1,6 +1,6 @@
 /**
- * What the Glow up button, its panel and the poster tell each other while the
- * editor is open. Nothing here is saved: the look itself is part of the poster.
+ * What the Glow up tab and the poster tell each other while the editor is
+ * open. Nothing here is saved: the look itself is part of the poster.
  */
 import { create } from 'zustand';
 import type { LookColors, PieceId, PosterLook, TopicId } from '@postr/shared';
@@ -12,9 +12,7 @@ import type { MeasuredSheet } from './measure';
 export type PanelTab = 'look' | 'pieces';
 
 export interface GlowUpState {
-  /** The panel is open in the Style tab. */
-  open: boolean;
-  /** The panel is on screen: open, and the Style tab is the one in front. */
+  /** The Glow up tab is the one in front. */
   shown: boolean;
   tab: PanelTab;
   /** The piece picked in the panel or on the poster. */
@@ -44,7 +42,6 @@ export interface GlowUpState {
 }
 
 const START: GlowUpState = {
-  open: false,
   shown: false,
   tab: 'look',
   selected: null,

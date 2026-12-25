@@ -203,24 +203,31 @@ describe('what saving takes', () => {
 });
 
 describe('the panel in the editor', () => {
-  it('is a region that the top bar’s button can name, and no dialog', async () => {
+  it('is a region with a heading, and no dialog', async () => {
     await openPanel({ look: DAY });
     const panel = screen.getByRole('region', { name: 'Glow up' });
     expect(panel.id).toBe('postr-glow-up-panel');
     expect(panel.hasAttribute('data-postr-glow-up')).toBe(true);
+    expect(screen.getByRole('heading', { name: 'Glow up' })).not.toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it('Close gives the sidebar back; from the keyboard the focus goes to the button that opened it', async () => {
-    await openPanel({ look: DAY });
-    const opener = document.body.appendChild(document.createElement('button'));
-    opener.setAttribute('aria-controls', 'postr-glow-up-panel');
-    fireEvent.click(button('Close Glow up'), { detail: 1 });
-    expect(useGlowUpStore.getState().open).toBe(false);
-    expect(document.activeElement).not.toBe(opener);
-    fireEvent.click(button('Close Glow up'), { detail: 0 });
-    expect(document.activeElement).toBe(opener);
-    opener.remove();
+  it('offers the one click while the poster is plain; from the keyboard the focus goes on to the tabs under it', async () => {
+    await openPanel();
+    button('Glow up my poster').focus();
+    await click('Glow up my poster');
+    expect(posterLook()).toMatchObject({ id: 'day', topic: 'cats' });
+    expect(findButton('Glow up my poster')).toBeNull();
+    expect(document.activeElement).toBe(button('Look'));
+  });
+
+  it('after Original, the one click brings the look back as it was', async () => {
+    await openPanel({ look: { ...DAY, off: ['scenery'] } });
+    const worn = posterLook();
+    await click('Original');
+    expect(posterLook()).toBeUndefined();
+    await click('Glow up my poster');
+    expect(posterLook()).toEqual(worn);
   });
 
   it('writes none of the words that the Style tab uses for its own controls', async () => {

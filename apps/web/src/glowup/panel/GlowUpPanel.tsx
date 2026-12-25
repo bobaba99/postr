@@ -1,27 +1,27 @@
-/** The Glow up panel, in the place of the Style tab while it is open: pick a look for the poster, then change its topic, colors and pieces. */
+/** The Glow up tab: one click gives the poster a look, and then its topic, colors and pieces can be changed. */
 import { useEffect, useMemo, useState } from 'react';
 import type { MixedColor, PosterLook } from '@postr/shared';
 import { usePosterStore } from '@/stores/posterStore';
-import { PANEL_ID } from '../GlowUpButton';
 import { titleOf } from '../dress';
 import { useGlowUpStore } from '../glowUpStore';
 import type { PanelTab } from '../glowUpStore';
+import { GLOWING } from '../glowing';
 import { withoutChanges } from '../lookChanges';
 import { samePicture } from '../lookDetails';
 import { refreshSavedLooks } from '../savedLooks';
 import { TOPICS } from '../topics';
 import { firstLook, useWornLook } from '../wear';
 import { ColorsSection } from './ColorsSection';
+import { GlowUpNow } from './GlowUpNow';
 import { LookTiles } from './LookTiles';
 import { PanelButton } from './PanelButton';
 import { PanelMessage, useMessage } from './PanelMessage';
 import { PiecesTab } from './PiecesTab';
 import { TopicMenu } from './TopicMenu';
 import { resetChanges } from './clicks';
-import { OPEN_TAB, focusInPanel, isFromKeyboard } from './focusInPanel';
-import { Cross } from './icons';
+import { OPEN_TAB, PANEL_ID, focusInPanel } from './focusInPanel';
 import './panel.css';
-import { CHIP, DIM, caption, column, hint, line, segment, type } from './styles';
+import { CHIP, column, hint, line, segment, type } from './styles';
 import { useFollowHistory } from './useFollowHistory';
 import { usePlanLine } from './usePlanLine';
 
@@ -38,6 +38,7 @@ export function GlowUpPanel() {
   return (
     <div id={PANEL_ID} data-postr-glow-up="" role="region" aria-label="Glow up" className="postr-glow-panel" style={{ ...column(12), paddingTop: 14 }}>
       <Header look={look} onReset={closeColors} />
+      {!look && <GlowUpNow />}
       <Tabs tab={tab} />
       {tab === 'pieces' ? (
         <PiecesTab look={look} basis={basis} />
@@ -71,30 +72,14 @@ function Header({ look, onReset }: { look: PosterLook | null; onReset: () => voi
   };
   return (
     <div style={{ ...line(8), justifyContent: 'space-between', height: 26 }}>
-      <span style={{ ...caption, fontSize: 13 }}>GLOW UP</span>
-      <span style={line(8)}>
-        {isChanged && (
-          <PanelButton className="postr-glow-words" onClick={reset} style={{ ...line(0), ...type(13, 600, '#b8acff'), height: 26, padding: '0 6px' }}>
-            Reset my changes
-          </PanelButton>
-        )}
-        <PanelButton
-          title="Close"
-          aria-label="Close Glow up"
-          onClick={closePanel}
-          style={{ display: 'grid', placeItems: 'center', width: 26, height: 26, marginRight: -6, borderRadius: 6, color: DIM }}
-        >
-          <Cross />
+      <h2 style={{ ...type(19, 700, '#fff'), ...GLOWING, margin: 0 }}>Glow up</h2>
+      {isChanged && (
+        <PanelButton className="postr-glow-words" onClick={reset} style={{ ...line(0), ...type(13, 600, '#b8acff'), height: 26, marginRight: -6, padding: '0 6px' }}>
+          Reset my changes
         </PanelButton>
-      </span>
+      )}
     </div>
   );
-}
-
-/** People who close it from the keyboard go on at the button that opens it again. */
-function closePanel(click: { detail: number }): void {
-  if (isFromKeyboard(click)) document.querySelector<HTMLElement>(`[aria-controls="${PANEL_ID}"]`)?.focus();
-  useGlowUpStore.setState({ open: false, selected: null });
 }
 
 const TABS: readonly { id: PanelTab; name: string }[] = [

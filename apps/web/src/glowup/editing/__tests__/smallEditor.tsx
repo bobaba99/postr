@@ -7,7 +7,6 @@ import type { PieceId, PosterDoc, PosterLook } from '@postr/shared';
 import { HistoryButtons } from '@/poster/HistoryButtons';
 import { TextSizeControl } from '@/poster/TextSizeControl';
 import { breakUndoCoalescing, usePosterStore } from '@/stores/posterStore';
-import { PANEL_ID } from '../../GlowUpButton';
 import { LookLayer } from '../../LookLayer';
 import { LANDSCAPE, box } from '../../__tests__/posterBoxes';
 import { keepDressed } from '../../dress';
@@ -15,6 +14,7 @@ import type { BlockBox } from '../../drawing/placement';
 import type { Box } from '../../drawing/types';
 import { forgetPoster, useGlowUpStore } from '../../glowUpStore';
 import { newLook } from '../../look';
+import { PANEL_ID } from '../../panel/focusInPanel';
 import { TOPICS } from '../../topics';
 import { LookEditing } from '../LookEditing';
 

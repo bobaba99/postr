@@ -3,7 +3,8 @@
  * the Glow up panel, clicks and drags on the pieces, and keys. Used by
  * scripts/glow-up-random-check.mjs. The same seed takes the same steps.
  */
-const PANEL = '#postr-glow-up-panel';
+import { PANEL, openGlowUp } from './glowUpTab.mjs';
+
 const NAMES = ['My look', 'x'.repeat(80), '<b>&"', '   ', '#12ab9f', 'zz'];
 const KEYS = ['Escape', 'ControlOrMeta+z', 'ControlOrMeta+z', 'ControlOrMeta+Shift+z', 'Tab', 'Shift+Tab', 'Enter', 'Space', 'ArrowDown', 'ArrowRight', 'Home', 'End'];
 
@@ -91,8 +92,7 @@ async function pressAKey(page, random) {
 /** Of 100 steps, about 60 are in the panel, 20 on a piece, 4 on its cross and 16 are keys. A closed panel is opened first. */
 async function oneStep(page, random) {
   if (!(await page.locator(PANEL).count())) {
-    await page.locator('button[data-postr-glow-up]').click();
-    await page.locator(PANEL).waitFor();
+    await openGlowUp(page);
     return 'opens the panel';
   }
   const share = random();

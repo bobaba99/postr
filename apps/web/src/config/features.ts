@@ -219,8 +219,7 @@ export const EDITOR_EXTRAS_ENABLED = false;
  * GLOW_UP_ENABLED — Glow up, the paid one-click look of a poster, was
  * approved on 2026-12-24 ("Build it"; docs/features/2026-12-24-glow-up.md).
  * What is switched off while this is false:
- *   - poster/EditorTopBar.tsx: no "Glow up" button
- *   - poster/Sidebar.tsx: no Glow up section in the Style tab
+ *   - poster/Sidebar.tsx: no Glow up tab
  *   - glowup/useDressedSheet.ts: a poster that has a look is drawn plain,
  *     and the drawings are not loaded
  *   - poster/PosterEditor.tsx: Save PDF opens the print window right away,
