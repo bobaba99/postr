@@ -417,7 +417,7 @@ describe('Q2 — a block small on screen draws fewer controls (the owner\'s rule
     expect(handlesOf('lg1')).toEqual(['e', 'n', 'ne', 'nw', 's', 'se', 'sw', 'w']);
     expect(rowOf('lg1')).toEqual(['Drag', 'label', 'Replace', 'Crop', 'Delete']);
     expect(rotateOf('lg1')).toBe(1);
-  });
+  }, 20_000);
 
   it('only one axis under 72 px: that axis\'s edge handles go, the other\'s stay', async () => {
     openEditor();

@@ -16,6 +16,7 @@
  * docs/plans/2026-07-28-payment-and-paywall.md.
  */
 import { createCheckout, type BillingSku } from '@/data/billing';
+import { noteCheckout, type Owned } from '@/data/purchase';
 import type { Lang } from '@/i18n/lang';
 
 /** The paid plans a pricing CTA can pre-select. Mirrors BillingSku. */
@@ -86,10 +87,12 @@ export function resolveCheckoutPlan(planParam: string | null): CheckoutPlan | nu
  * back-navigation doesn't re-trigger. Throws on failure so the caller can
  * surface an error (the user is still on our page at that point). `lang`
  * is the page's language: a French page opens a French checkout (fix 26).
+ * `owned` is what the account holds before the purchase.
  */
-export async function startCheckoutForPlan(plan: CheckoutPlan, lang: Lang = 'en'): Promise<void> {
+export async function startCheckoutForPlan(plan: CheckoutPlan, owned: Owned, lang: Lang = 'en'): Promise<void> {
   const url = await createCheckout(plan, lang);
   clearCheckoutIntent();
+  noteCheckout(owned);
   // Full navigation (not the SPA router) — Stripe's checkout is off-origin.
   window.location.assign(url);
 }

@@ -1,5 +1,5 @@
 /**
- * AutosaveStatusPill — a small top-right overlay that shows the
+ * AutosaveStatusPill — a small pill, top right over the workspace, that shows the
  * current save state. Friction principle: never blocks, never steals
  * focus, never requires interaction. The pill is purely informational.
  *
@@ -68,9 +68,6 @@ export function AutosaveStatusPill({ status, lastSavedAt }: AutosaveStatusPillPr
       aria-live="polite"
       title={title}
       style={{
-        position: 'absolute',
-        top: 32,
-        right: 16,
         display: 'flex',
         alignItems: 'center',
         gap: 6,
@@ -83,7 +80,6 @@ export function AutosaveStatusPill({ status, lastSavedAt }: AutosaveStatusPillPr
         fontWeight: 600,
         letterSpacing: 0.2,
         border: '1px solid #2a2a3a',
-        zIndex: 14,
         userSelect: 'none',
         pointerEvents: 'none',
       }}

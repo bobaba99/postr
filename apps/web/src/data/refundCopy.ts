@@ -3,7 +3,7 @@
  * 2026-09-11): a pack is refundable in full only while no export credit
  * has been used (then nothing, not even in part); a term is refundable
  * within 14 days of a charge only if no paid export was taken in that
- * period.
+ * period. A PDF saved with Glow up and a PowerPoint file are paid exports.
  *
  * Pack wording names the CREDIT, not "the first export": credits are one
  * pooled counter (users.export_credits), so the server refuses a pack
@@ -32,14 +32,14 @@
  */
 import type { Bilingual, Lang } from '@/i18n/lang';
 
-/** One line per self-serve plan. A free PDF export never counts. */
+/** One line per self-serve plan. A plain PDF never counts; a PDF saved with Glow up is a paid export. */
 export const REFUND_LINES: Bilingual<{ readonly term: string; readonly pack: string }> = {
   en: {
-    term: 'Full refund within 14 days of a charge if you haven’t taken a paid export.',
+    term: 'Full refund within 14 days of a charge, before any Glow up or PowerPoint export.',
     pack: 'Full refund until you use an export credit. No refund after, even in part.',
   },
   fr: {
-    term: 'Remboursement intégral dans les 14\u00a0jours suivant une facturation si vous n’avez fait aucune exportation payante.',
+    term: 'Remboursement intégral dans les 14\u00a0jours suivant une facturation, avant toute exportation «\u00a0Glow up\u00a0» ou PowerPoint.',
     pack: 'Remboursement intégral jusqu’à ce que vous utilisiez un crédit d’exportation. Aucun remboursement ensuite, même partiel.',
   },
 };
@@ -54,7 +54,15 @@ export type RefundLinePlan = keyof typeof REFUND_LINE;
  * once (the in-editor paywall).
  */
 export const REFUND_LINE_BOTH =
-  'Term: full refund within 14 days of a charge if you haven’t taken a paid export. Pack: full refund until you use an export credit, none after, even in part.';
+  'Term: full refund within 14 days of a charge, before any Glow up or PowerPoint export. Pack: full refund until you use an export credit, none after, even in part.';
+
+/**
+ * The box a buyer in the editor ticks before the buy buttons work, so that a
+ * paid export or a used credit ends the EU right to withdraw. Terms §7.2 names
+ * both places that show it: the PowerPoint paywall and the Glow up save window.
+ */
+export const ACCESS_NOW_LINE =
+  'I want access right away and understand I lose my 14-day refund right once I take a paid export or use a credit.';
 
 /** Where the full rule lives (Terms §7.2 anchor; TermsFr.tsx has the same id). */
 export const REFUND_TERMS_PATH = '/terms#refunds';

@@ -131,8 +131,8 @@
       "edits": [
         [
           "src/i18n/pricing.ts",
-          "Pay only for editable PowerPoint exports.",
-          "Pay only for editable PowerPoint or LaTeX exports."
+          "by topic, or an editable PowerPoint file.",
+          "by topic, or an editable PowerPoint or LaTeX file."
         ]
       ]
     },
@@ -141,8 +141,8 @@
       "edits": [
         [
           "src/i18n/pricing.ts",
-          "'Three PowerPoint exports.'",
-          "'Three PowerPoint or LaTeX exports.'"
+          "'Or 1 credit saves one PowerPoint file, Glow up included.'",
+          "'Or 1 credit saves one PowerPoint or LaTeX file, Glow up included.'"
         ]
       ]
     },
@@ -151,8 +151,8 @@
       "edits": [
         [
           "src/profile/SubscriptionPanel.tsx",
-          "Your term is active — PowerPoint export is unlocked, no watermark.",
-          "Your term is active — PowerPoint and LaTeX export are unlocked, no watermark."
+          "Your term is active — PowerPoint export and PDFs with Glow up are",
+          "Your term is active — PowerPoint and LaTeX export and PDFs with Glow up are"
         ]
       ]
     },
@@ -161,8 +161,8 @@
       "edits": [
         [
           "src/i18n/auth.ts",
-          "'You already have an active term — PowerPoint export is unlocked.',",
-          "'You already have an active term — PowerPoint and LaTeX export are unlocked.',"
+          "'You already have an active term — PowerPoint export is unlocked, and so are PDFs with Glow up.',",
+          "'You already have an active term — PowerPoint and LaTeX export are unlocked, and so are PDFs with Glow up.',"
         ]
       ]
     },
@@ -171,8 +171,8 @@
       "edits": [
         [
           "src/i18n/billing.ts",
-          "Editable PowerPoint exports are unlocked",
-          "Editable PowerPoint and LaTeX exports are unlocked"
+          "Editable PowerPoint exports and PDFs with Glow up are unlocked",
+          "Editable PowerPoint and LaTeX exports and PDFs with Glow up are unlocked"
         ]
       ]
     },
@@ -191,8 +191,8 @@
       "edits": [
         [
           "src/seo/routes.json",
-          "Postr Pricing: Free PDF Export, Paid PowerPoint Export",
-          "Postr Pricing: Free PDF Export, Paid PowerPoint & LaTeX"
+          "Postr Pricing: Free Plain PDF, Paid Glow up and PowerPoint",
+          "Postr Pricing: Free PDF, Paid Glow up, PowerPoint & LaTeX"
         ]
       ]
     },
@@ -211,8 +211,8 @@
       "edits": [
         [
           "index.html",
-          "Editing and PDF export are free; PowerPoint exports are paid.",
-          "Editing and PDF export are free; PowerPoint and LaTeX exports are paid."
+          "Editing and a plain PDF are free; Glow up PDFs and PowerPoint are paid.",
+          "Editing and a plain PDF are free; Glow up PDFs, PowerPoint and LaTeX are paid."
         ]
       ]
     },
@@ -281,8 +281,8 @@
       "edits": [
         [
           "src/seo/routes.json",
-          "or a pack of 3, CA$9.99 + applicable taxes.\"",
-          "or a pack of 3, CA$9.99.\""
+          "or 3 credits, CA$9.99 + applicable taxes.\"",
+          "or 3 credits, CA$9.99.\""
         ]
       ]
     },
@@ -311,8 +311,8 @@
       "edits": [
         [
           "src/seo/routes.json",
-          "the 4-month term, CA$18.99 + applicable taxes, or a pack of 3",
-          "the 4-month term, CA$18.99, or a pack of 3"
+          "the 4-month term, CA$18.99 + applicable taxes, or 3 credits",
+          "the 4-month term, CA$18.99, or 3 credits"
         ]
       ]
     },

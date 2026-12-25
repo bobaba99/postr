@@ -1,6 +1,6 @@
 /**
  * SecureWorkModal — prompts an anonymous editor to secure their poster
- * to a permanent account. Same modal for two triggers; `reason` only
+ * to a permanent account. Same modal for three triggers; `reason` only
  * changes the copy. Conversion is in place (convertGuest*), never a
  * fresh signUp, so the poster carries over.
  */
@@ -8,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { convertGuestWithGoogle, convertGuestWithEmail } from '@/lib/convertGuest';
 
 interface Props {
-  reason: 'export' | 'leave';
+  reason: 'export' | 'leave' | 'glowup';
   onClose: () => void;
   onConverted?: () => void;
 }
@@ -28,6 +28,11 @@ const COPY = {
     title: 'Keep this poster',
     body: 'Create a free account so this poster is here next time you visit. Guest posters may be deleted after 14 days.',
     dismiss: 'Not now',
+  },
+  glowup: {
+    title: 'Create an account first',
+    body: 'Your poster is saved to a guest session. Create a free account to keep it. Saving with Glow up then needs a paid term or pack.',
+    dismiss: 'Cancel',
   },
 } as const;
 

@@ -1,0 +1,139 @@
+/* What inline styles cannot say about the Glow up panel: hover, press, focus and motion. Everything else is in styles.ts. */
+
+/* The reset is a class, because an inline `all: unset` would win over every rule below. */
+.postr-glow-button {
+  all: unset;
+  box-sizing: border-box;
+  cursor: pointer;
+}
+
+.postr-glow-press {
+  transition:
+    transform var(--dur-press) var(--ease-out),
+    background-color 140ms ease,
+    border-color 140ms ease;
+}
+
+.postr-glow-press:active {
+  transform: scale(0.97);
+}
+
+/* A topic in the menu, and in the open part of a piece. */
+.postr-glow-row[aria-pressed='true'] {
+  background: #372f5c;
+}
+
+/* The topic in use, which opens the menu. */
+.postr-glow-chip {
+  border: 1px solid #2a2a3a;
+}
+
+/* Main, Dark and Charts. */
+.postr-glow-ink {
+  background: #1a1a26;
+}
+
+.postr-glow-ink[data-open] {
+  background: #2b2544;
+}
+
+/* Glow up my poster: the colors of the save window's main button. */
+.postr-glow-now {
+  background: #5641b8;
+}
+
+/* New graphics and New colors. */
+.postr-glow-fresh {
+  background: #2b2544;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .postr-glow-now:hover {
+    background: #624cc9;
+  }
+
+  .postr-glow-fresh:not([aria-disabled='true']):hover {
+    background: #372f5c;
+  }
+
+  .postr-glow-row:not([aria-pressed='true']):hover {
+    background: #2a2a3c;
+  }
+
+  .postr-glow-chip:hover {
+    border-color: #4a4a60;
+  }
+
+  .postr-glow-ink:hover {
+    background: #23232f;
+  }
+
+  .postr-glow-words:hover {
+    text-decoration: underline;
+  }
+}
+
+/* The app draws its focus ring in a darker violet; this one stands out on the panel's own violets.
+ * As everywhere in the app, buttons show it to people who move with the keyboard. */
+:where(html:not([data-postr-input-modality='pointer'])) .postr-glow-panel button:focus-visible,
+:where(html:not([data-postr-input-modality='pointer'])) .postr-glow-any > input:focus-visible + span,
+.postr-glow-panel input[type='text']:focus-visible {
+  outline: 2px solid #b8acff !important;
+  outline-offset: 2px !important;
+}
+
+.postr-glow-track {
+  transition: background-color var(--dur-fast) ease;
+}
+
+.postr-glow-knob {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.postr-glow-pop {
+  transform-origin: 50% 0;
+  animation: postr-glow-pop var(--dur-fast) var(--ease-out);
+}
+
+.postr-glow-fade {
+  animation: postr-glow-fade var(--dur-fast) var(--ease-out);
+}
+
+.postr-glow-rise {
+  animation: postr-glow-rise 200ms var(--ease-out);
+}
+
+@keyframes postr-glow-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes postr-glow-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes postr-glow-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .postr-glow-pop,
+  .postr-glow-rise {
+    animation: postr-glow-fade var(--dur-fast) ease;
+  }
+
+  .postr-glow-press:active {
+    transform: none;
+  }
+
+  .postr-glow-knob {
+    transition: none;
+  }
+}

@@ -1,0 +1,96 @@
+/*
+ * The save window of Glow up: the colors of its buttons, its focus ring, and one column in a narrow browser window.
+ * The press of a button, the transitions of its colors and the window's own entrance come from index.css.
+ */
+
+.postr-glow-save-window .postr-glow-save-main {
+  border: 0;
+  background: #5641b8;
+  color: #fff;
+  cursor: pointer;
+}
+
+.postr-glow-save-window .postr-glow-save-second {
+  border: 1px solid #4a4170;
+  background: #1d1a2b;
+  color: #e2e2e8;
+  cursor: pointer;
+}
+
+.postr-glow-save-window .postr-glow-save-free {
+  border: 1px solid #3a3a4c;
+  background: #1d1d2a;
+  color: #e2e2e8;
+  cursor: pointer;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .postr-glow-save-window .postr-glow-save-main:hover {
+    background: #624cc9;
+  }
+
+  .postr-glow-save-window .postr-glow-save-second:hover,
+  .postr-glow-save-window .postr-glow-save-free:hover {
+    border-color: #6d5fb0;
+  }
+}
+
+/* After the hover colors, so that a button that waits for the tick box stays dark under the pointer. */
+.postr-glow-save-window .postr-glow-save-main:disabled {
+  background: #332b5e;
+  cursor: not-allowed;
+}
+
+.postr-glow-save-window .postr-glow-save-second:disabled,
+.postr-glow-save-window .postr-glow-save-free:disabled {
+  border-color: #2b2938;
+  background: #17171f;
+  cursor: not-allowed;
+}
+
+/* For people who move with the keyboard, as in index.css, whose own ring is `!important` and darker. */
+:where(html:not([data-postr-input-modality='pointer'])) .postr-glow-save-window :is(button, input, a):focus-visible {
+  outline: 2px solid #b8acff !important;
+  outline-offset: 2px !important;
+}
+
+.postr-glow-save-sides {
+  display: grid;
+  /* 420 and 272 px in the window at its full width, and in the same proportion when it has less. */
+  grid-template-columns: minmax(0, 420fr) minmax(0, 272fr);
+  gap: 30px;
+}
+
+@media (max-width: 719px) {
+  .postr-glow-save-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A plain picture with charts comes a moment after the window. */
+.postr-glow-save-picture {
+  animation: postr-glow-save-fade-in var(--dur-fast) var(--ease-out);
+}
+
+/* For people who ask for less motion, index.css shows and hides a window at once. This one fades, and nothing moves. */
+@media (prefers-reduced-motion: reduce) {
+  .postr-glow-save-dark[data-postr-modal-backdrop] {
+    animation: postr-glow-save-fade-in var(--dur-fast) var(--ease-out) !important;
+  }
+
+  .postr-glow-save-dark[data-postr-modal-backdrop][data-state='closing'] {
+    animation: postr-glow-save-fade-out 140ms var(--ease-out) forwards !important;
+  }
+}
+
+@keyframes postr-glow-save-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes postr-glow-save-fade-out {
+  to {
+    opacity: 0;
+  }
+}

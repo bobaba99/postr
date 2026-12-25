@@ -13,7 +13,7 @@ import { PublicHeader } from '@/components/PublicHeader';
 import { STATIC_ROUTE_META } from '@/seo/siteMeta';
 import { useDocumentMeta } from '@/seo/useDocumentMeta';
 
-const LAST_UPDATED = '6 octobre 2026';
+const LAST_UPDATED = '24 décembre 2026';
 const CONTACT_EMAIL = 'support@resila.ai';
 
 export default function CookiesFr() {
@@ -102,9 +102,9 @@ export default function CookiesFr() {
               'Jusqu’à la suppression de votre compte, la fin de la session ou l’effacement des données du navigateur',
             ],
             [
-              'postr.style-presets, postr.custom-palettes, postr.checklist-templates, postr.scratch-pad, postr.scratch-note',
+              'postr.style-presets, postr.custom-palettes, postr.glow-up-looks, postr.checklist-templates, postr.scratch-pad, postr.scratch-note',
               'localStorage',
-              'Les préréglages de style, palettes de couleurs, modèles de liste de vérification et notes du bloc-notes (Scratch Pad) que vous enregistrez dans l’éditeur, afin qu’ils soient là à votre prochaine visite. L’entrée des préréglages de style est créée vide la première fois que vous ouvrez l’éditeur.',
+              'Les préréglages de style, palettes de couleurs, habillages «\u00a0Glow up\u00a0», modèles de liste de vérification et notes du bloc-notes (Scratch Pad) que vous enregistrez dans l’éditeur, afin qu’ils soient là à votre prochaine visite. L’entrée des préréglages de style est créée vide la première fois que vous ouvrez l’éditeur.',
               'Jusqu’à ce que vous les supprimiez, supprimiez votre compte dans ce navigateur ou effaciez les données du navigateur.',
             ],
             [
@@ -136,6 +136,12 @@ export default function CookiesFr() {
               'localStorage',
               'Le script de graphique que vous placez dans la vérification de figure d’une affiche, son langage, ainsi que le script, la taille et le bloc image de votre dernière vérification, pour les retrouver quand vous revenez à cette affiche. Le nom de la clé contient l’identifiant de l’affiche. Ils sont conservés uniquement dans ce navigateur et ne sont pas envoyés à nos serveurs.',
               'Jusqu’à ce que vous vidiez la zone de code, supprimiez l’affiche ou votre compte dans ce navigateur, ou effaciez les données du navigateur. Seules les 10 affiches modifiées le plus récemment gardent un script. Un script très long n’est pas enregistré : il est perdu quand vous rechargez la page ou fermez l’onglet.',
+            ],
+            [
+              'postr.purchase',
+              'localStorage',
+              'Permet à Postr de vous dire qu’un achat est en route, jusqu’à ce que Stripe confirme le paiement. L’entrée contient le nombre de crédits d’exportation que vous aviez avant le paiement, si un forfait à terme était actif et le moment de votre retour de la page de paiement.',
+              'Jusqu’à ce que l’achat s’affiche dans votre compte, que vous reveniez en arrière depuis la page de paiement, que vous supprimiez votre compte dans ce navigateur ou que vous effaciez les données du navigateur. Si vous laissez la page de Stripe ouverte, le paiement suivant remplace l’entrée.',
             ],
             [
               'postr.tab-id',
@@ -248,9 +254,9 @@ export default function CookiesFr() {
         <SectionHeading n="5" title="Comment contrôler les témoins" />
         <Body>
           La suppression de ces entrées vous déconnecte. Elle efface aussi les
-          préréglages, palettes, modèles, notes du bloc-notes, scripts de
-          graphique et données de profil qui ne sont conservés que dans votre
-          navigateur. Les affiches, la rétroaction et les paramètres enregistrés
+          préréglages, palettes, habillages «&nbsp;Glow up&nbsp;», modèles, notes du
+          bloc-notes, scripts de graphique et données de profil qui ne sont
+          conservés que dans votre navigateur. Les affiches, la rétroaction et les paramètres enregistrés
           avec votre compte restent sur nos serveurs, et vos affiches et
           paramètres reviennent quand vous vous reconnectez. Si vous utilisez
           Postr en tant qu’invité, sans compte, la session de connexion est la

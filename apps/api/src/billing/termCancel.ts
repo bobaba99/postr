@@ -1,5 +1,6 @@
 /**
- * Cancel a term subscription immediately after a refund (P0-1 / H-11).
+ * Cancel a term subscription immediately after a refund (P0-1 / H-11), or
+ * when its payment is disputed (billing/disputes.ts).
  *
  * Refunds and cancellation are independent in Stripe: refunding the
  * PaymentIntent does nothing to the subscription, which would bill again

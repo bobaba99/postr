@@ -47,7 +47,7 @@ Built from these inputs in this folder:
 | 6 | Arrange and check | Drag and resize where needed, or press Auto-Arrange. Fix what the Issues tab lists. | Every drag lands on a ½ in grid (§3.5). Issues lists overflow, overlap, empty blocks, empty figures, and template text or sample numbers still in place (§3.12). | Drag, handles, arrow keys |
 | 7 | Export | Save PDF (top bar or Export tab, or ⌘P), or PowerPoint (paid). | The PDF page is the poster's size (inv 7.1). | File › Export › Create PDF, Ctrl+P |
 
-Theme and text size can change at any step. Each is one control (§3.6, §3.7).
+Theme and text size can change at any step. Each is one control (§3.6, §3.7). Glow up dresses the finished poster in one click, before the export or at any time (§3.15); a poster goes from blank to PDF without it.
 
 ---
 
@@ -399,11 +399,12 @@ At today's default ratios (title 2.8 × body, heading 1.6 × body), the bottom s
 | Save PDF (top bar or Export), Preview › Print / Save PDF, or ⌘P / Ctrl+P in the editor | All call one print function (change; OF-07, and ⌘P is new). |
 | Before printing | The selection is cleared (change; OF-08). The editor stays visible while Postr measures. |
 | The print page | Its page is the poster's size (inv 7.1). It sets `print-color-adjust: exact` (and the `-webkit-` form), so backgrounds print without the "Background graphics" box (change; knowledge, UNVERIFIED per browser). |
-| The print window | It holds the only list of print-dialog steps: Save as PDF, Margins None, and the paper size if the dialog asks. The sidebar says one line: "Your browser's print window opens. Choose Save as PDF." |
+| The print window | It holds the only list of print-dialog steps: Save as PDF, Margins None, and the paper size if the dialog asks. The sidebar says one line: "When your browser's print window opens, choose Save as PDF." |
 | The browser blocks the window | Today's alert (inv 7.1). Unchanged. |
-| The credit line | On every free PDF (inv 7.1). Unchanged; owner policy (OF-16). |
-| PowerPoint (.pptx) | Paid. Unchanged: posters over 56 in on a side export at half size; over 112 in the button is off (inv 7.2). |
-| A chart block in PowerPoint | A picture of the chart as the editor draws it, at its box, in the poster's font: 300 px per printed inch, fewer for a chart over about 186 sq in (the picture is at most 4096² px; a chart filling a 48 × 36 in poster gets about 110); its caption and note are text boxes; a chart that cannot be drawn is left out and the Export tab says so. The pictures are copied from the poster as the editor shows it, so the export waits, up to 10 s, while a chart is still drawing or Preview hides the poster (back in the editor within the wait, the file comes); past that nothing is exported and nothing spent, and the Export tab says "A chart is still drawing, so nothing was exported. Try again in a moment." or "The poster was hidden in Preview, so its charts could not be copied and nothing was exported. Try again." Leaving the editor during the wait exports nothing and spends nothing. (Record 31, `docs/fixes/31-exports-charts.md`, and its review rounds 1 and 2; built after the owner kept chart blocks, 2026-10-07; native editable charts are Later.) |
+| The credit line | On every plain PDF, which is free. A PDF saved with Glow up is paid and carries none (§3.15; owner, 2026-12-24; OF-16). |
+| The poster wears a look that nobody has paid for | "Save this poster" asks first: with Glow up, or plain and free (§3.15). |
+| PowerPoint (.pptx) | Paid. A poster that wears a look has it in the file too, as PowerPoint's own shapes behind the words (§3.15). Unchanged: posters over 56 in on a side export at half size; over 112 in the button is off (inv 7.2). |
+| A chart block in PowerPoint | A picture of the chart as the editor draws it, at its box, in the poster's font: 300 px per printed inch, fewer for a chart over about 186 sq in (the picture is at most 4096² px; a chart filling a 48 × 36 in poster gets about 110); its caption and note are text boxes; a chart that cannot be drawn is left out and the Export tab says so. The pictures are copied from the poster as the editor shows it, so the export waits, up to 10 s, while a chart is still drawing or Preview hides the poster (back in the editor within the wait, the file comes); past that nothing is exported and nothing spent, and the Export tab says "A chart is still drawing, so nothing was exported. Try again in a moment." or "The poster was hidden in Preview, so it could not be copied and nothing was exported. Try again." Leaving the editor during the wait exports nothing and spends nothing. (Record 31, `docs/fixes/31-exports-charts.md`, and its review rounds 1 and 2; built after the owner kept chart blocks, 2026-10-07; native editable charts are Later.) |
 | An empty block in any export | The editor's hints ("+ Upload figure", "Add references in Refs tab →", "Add authors in sidebar →", "+ Logo", a chart's loading or failure message) never reach the PDF, the thumbnail or the PowerPoint file: an empty figure, logo, authors, references or chart block prints as empty space (record 31; §3.1 rule 6's rule for prompts). Numbering is not a hint and still prints: an empty heading keeps its section number ("1.") in the PDF and the PowerPoint file, and an empty figure with a caption place keeps its "Figure N." label in the PDF (the PowerPoint file leaves that figure out, so its later numbers skip one). Whether these print is an owner question (record 31 §10). |
 
 **Check before building** (UNVERIFIED): which of Chrome, Edge, Safari and Firefox make a PDF page of the poster's size, and whether Chrome still offers a paper size once `@page` size is set. Write the result into the print window's steps; the docs record none.
@@ -440,6 +441,34 @@ Correction (lead, 2026-10-07): an earlier draft hid this on the reading that the
 | A table whose cells all still equal the template's sample (`INSPECTED poster/templates.ts:73`) | Warning: "This table still has the sample numbers." | Change |
 
 **Out of scope:** spelling; a readability score; checking text against the guideline sizes.
+
+---
+
+### 3.15 Glow up: one click dresses the poster
+
+**Copies** (`PPT`): Designer's finished looks on the Design tab; Design › Variants for the colors. In PowerPoint a design moves things; here the layout stays.
+
+Added 2026-12-24 (owner: "Build it"). Feature documents `docs/features/2026-12-24-glow-up.md`, `docs/features/2026-12-24-glow-up-in-powerpoint.md` (owner: "yes it needs to work with the export too") and `docs/features/2026-12-24-new-graphics-and-colors.md`; switch `GLOW_UP_ENABLED`.
+
+| When | Then |
+|---|---|
+| Glow up on a plain poster | It wears Day in the topic its title names, as one undo step, and the panel opens in the place of the Style tab. A title about a grave illness, a death or violence opens on Quiet. |
+| What a look may change | It adds shapes under the blocks and changes the colors of the title, names, headings, heading lines and charts. Fonts, sizes, places and line breaks stay. |
+| The title changes | The topic follows, until the person picks one. |
+| A look, a topic, a color, a piece | One click each, one undo step each. "Reset my changes" takes back the colors, the drawings and the pieces; the look and the topic stay. Original is the plain poster. |
+| New graphics, New colors | Other drawings of the same topic, or another set of colors that go together, as often as somebody clicks. Words, figures and layout stay. |
+| Main, Dark or Charts was picked by hand, or its lock is closed | "New colors" keeps that color and chooses the others to go with it. |
+| Somebody wants one certain drawing | An opened piece in the Pieces tab shows a small picture of each; a click puts it on the poster. |
+| A click on the poster while the panel is open | On a piece: picks it. On a word, a figure, a table or a logo: picks the block, as always. |
+| Save as mine | The look, to put on other posters, in this browser. At most 24. |
+| Save PDF, the look is paid for (the term runs, or a credit unlocked this poster) | Prints with the look, and without Postr's marks. |
+| Save PDF, nobody has paid yet | "Save this poster": buy or use a credit, or save the plain PDF for free. The look stays on the poster either way. |
+| PowerPoint (.pptx) of a dressed poster | The slide shows the poster as it is in the editor. Each piece of the look is a group of shapes with its name, to move, recolor or delete, and the words stay text. One credit saves one file, with or without a look; unlocking a poster's PDF is separate. |
+| A saved look is broken, or from a newer version | Each unreadable part falls back to its default; the poster always opens. |
+
+**Bulk control:** the whole look is one click; colors change for all pieces at once, and so do the drawings.
+
+**Out of scope (Later):** a lock for single drawings; drawings uploaded by the person; saved looks that follow the account to another computer.
 
 ---
 
@@ -518,7 +547,8 @@ KEEP = in the MVP as it is. SIMPLIFY = in the MVP, cut down or fixed as stated. 
 | 6.3 | Autosave and status pill | SIMPLIFY | Retry on failure (OF-05); ⌘S saves now (§3.9). |
 | 6.4 | Versions | SIMPLIFY | Made only from the Versions tab, not by ⌘S (§3.9; D8). |
 | 6.5 | Two-tab and leave warnings | KEEP | Automatic. |
-| 7.1 | Save PDF | SIMPLIFY | One print path for every entry, ⌘P included; backgrounds print by themselves; one set of steps; nothing selected (§3.10). |
+| 7.1 | Save PDF | SIMPLIFY | One print path for every entry, ⌘P included; backgrounds print by themselves; one set of steps; nothing selected (§3.10). A dressed poster asks first unless it is paid for (§3.15). |
+| new | Glow up | ADD | One click after the work is done; free to try, paid to save (§3.15; owner, 2026-12-24). |
 | 7.2 | PowerPoint (.pptx), paid | KEEP | The way back to PowerPoint. |
 | 7.3 | LaTeX | HIDE | Already off (`features.ts:84`). |
 | 7.4 | Save as `.postr` | HIDE | A backup with no import is a dead end (D3). |
@@ -647,6 +677,7 @@ Treated as decided, not asked:
 - Pasted text loses its colour and highlight, so the theme wins (principle 4).
 - Heading, figure and table numbers follow the reading order and change live (§3.5 A).
 - New blocks start empty and show grey prompts that never print, as PowerPoint's placeholders do (§3.1).
+- Glow up (owner, 2026-12-24): every look is free to try; a PDF with the look takes the term, or one pack credit per poster for good; Day comes first; Postr's marks leave a PDF saved with Glow up; the plain PDF stays free; a PowerPoint file has the look in it (§3.15).
 
 ---
 

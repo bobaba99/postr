@@ -47,9 +47,9 @@ vi.mock('@/data/consent', () => ({
 }));
 
 const planState = {
-  value: { loading: false, hasActiveTerm: false, isGuest: false },
+  value: { loading: false, hasActiveTerm: false, credits: 0, isGuest: false },
   /** What `refresh()` resolves with — the server's fresh view of the row. */
-  refreshed: { loading: false, hasActiveTerm: false, isGuest: false },
+  refreshed: { loading: false, hasActiveTerm: false, credits: 0, isGuest: false },
 };
 const refreshMock = vi.fn(async () => planState.refreshed);
 vi.mock('@/hooks/usePlan', () => ({
@@ -77,8 +77,8 @@ const permanentSession = {
 beforeEach(() => {
   vi.clearAllMocks();
   authSpies.getSession.mockResolvedValue(permanentSession);
-  planState.value = { loading: false, hasActiveTerm: false, isGuest: false };
-  planState.refreshed = { loading: false, hasActiveTerm: false, isGuest: false };
+  planState.value = { loading: false, hasActiveTerm: false, credits: 0, isGuest: false };
+  planState.refreshed = { loading: false, hasActiveTerm: false, credits: 0, isGuest: false };
 });
 
 describe('/auth?plan=term resume (P0-2)', () => {
@@ -86,12 +86,12 @@ describe('/auth?plan=term resume (P0-2)', () => {
     checkout.startCheckoutForPlan.mockResolvedValue(undefined);
     renderAt('/auth?plan=term');
 
-    await waitFor(() => expect(checkout.startCheckoutForPlan).toHaveBeenCalledWith('term', 'en'));
+    await waitFor(() => expect(checkout.startCheckoutForPlan).toHaveBeenCalledWith('term', planState.refreshed, 'en'));
     expect(checkout.startCheckoutForPlan).toHaveBeenCalledTimes(1);
   });
 
   it('skips checkout and explains when the term is already active', async () => {
-    planState.value = { loading: false, hasActiveTerm: true, isGuest: false };
+    planState.value = { loading: false, hasActiveTerm: true, credits: 0, isGuest: false };
     renderAt('/auth?plan=term');
 
     expect(await screen.findByText(/You already have an active term/i)).toBeInTheDocument();
@@ -105,7 +105,7 @@ describe('/auth?plan=term resume (P0-2)', () => {
   });
 
   it('waits for the plan before deciding (no premature checkout while loading)', async () => {
-    planState.value = { loading: true, hasActiveTerm: false, isGuest: false };
+    planState.value = { loading: true, hasActiveTerm: false, credits: 0, isGuest: false };
     renderAt('/auth?plan=term');
 
     await new Promise((r) => setTimeout(r, 0));
@@ -113,17 +113,17 @@ describe('/auth?plan=term resume (P0-2)', () => {
   });
 
   it('a pack intent is unaffected by an active term', async () => {
-    planState.value = { loading: false, hasActiveTerm: true, isGuest: false };
+    planState.value = { loading: false, hasActiveTerm: true, credits: 0, isGuest: false };
     checkout.startCheckoutForPlan.mockResolvedValue(undefined);
     renderAt('/auth?plan=pack');
 
-    await waitFor(() => expect(checkout.startCheckoutForPlan).toHaveBeenCalledWith('pack', 'en'));
+    await waitFor(() => expect(checkout.startCheckoutForPlan).toHaveBeenCalledWith('pack', planState.refreshed, 'en'));
     expect(screen.queryByText(/You already have an active term/i)).toBeNull();
   });
 
   it('maps a 409 already_subscribed to the friendly message once a fresh plan read confirms the term', async () => {
     checkout.startCheckoutForPlan.mockRejectedValue(new AlreadySubscribedError());
-    planState.refreshed = { loading: false, hasActiveTerm: true, isGuest: false };
+    planState.refreshed = { loading: false, hasActiveTerm: true, credits: 0, isGuest: false };
     renderAt('/auth?plan=term');
 
     expect(await screen.findByText(/You already have an active term/i)).toBeInTheDocument();
@@ -133,7 +133,7 @@ describe('/auth?plan=term resume (P0-2)', () => {
 
   it('a 409 the fresh plan read CONTRADICTS falls back to the generic message (never "you own a term" the app cannot see)', async () => {
     checkout.startCheckoutForPlan.mockRejectedValue(new AlreadySubscribedError());
-    planState.refreshed = { loading: false, hasActiveTerm: false, isGuest: false };
+    planState.refreshed = { loading: false, hasActiveTerm: false, credits: 0, isGuest: false };
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
     renderAt('/auth?plan=term');
 

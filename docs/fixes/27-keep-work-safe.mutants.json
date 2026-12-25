@@ -53,8 +53,8 @@
       "edits": [
         [
           "src/export/pptx/writer.ts",
-          "      const runsCells: PptxGenJS.TableCell[] = paragraphsToTextProps(\n        parseRichText(data.cells[r * data.cols + c] ?? ''),\n      );",
-          "      const runsCells: PptxGenJS.TableCell[] = parseRichText(data.cells[r * data.cols + c] ?? '')\n        .flatMap((p) => p.runs)\n        .map((run) => ({ text: run.text, options: runOptions(run) }));"
+          "wordsOf(data.cells[r * data.cols + c] ?? '', cellSize, ctx).runs;",
+          "wordsOf(data.cells[r * data.cols + c] ?? '', cellSize, ctx).runs\n        .map((run) => ({ ...run, options: { ...run.options, breakLine: false } }));"
         ]
       ]
     },

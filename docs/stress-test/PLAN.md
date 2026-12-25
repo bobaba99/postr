@@ -839,11 +839,9 @@ it gave them; not re-measured for this list, so UNVERIFIED here).
   replace-import in the same editor mount leaves the flag set, which
   re-arranges that poster on its next open, over manual edits; a `.postr`
   backup is therefore not a restore.
-- **MEDIUM — billing: a term renewal stays refundable after a re-export,
-  and pack refunds are pooled.** `termRefundEligible` reads
-  `first_paid_export_at`, stamped once ever, so an export taken after a
-  renewal does not end that charge's refund (the code is more generous than
-  Terms §7.2); `packRefundEligible` refuses every pack once any credit of
+- **MEDIUM — billing: pack refunds are pooled.** (The half of this entry
+  about terms is closed: `termRefundEligible` reads the day of the latest
+  paid export, `last_paid_export_at`.) `packRefundEligible` refuses every pack once any credit of
   any pack is spent, so a second pack bought after the first was used is not
   refundable before its own first export, and a pack holder with an active
   term has no self-serve pack refund (INSPECTED by the audit; claims
@@ -867,7 +865,8 @@ it gave them; not re-measured for this list, so UNVERIFIED here).
   (§9); a clean-up job would let it state periods.
 - **MEDIUM — extend "Download my data".** `export_my_data` returns the
   account snapshot, posters, gallery entries and feedback only: not versions,
-  logos, uploaded images, billing records or email choices (INSPECTED by the
+  logos, uploaded images, billing records, email choices or which posters a
+  credit unlocked for Glow up (`glow_up_unlocks`, 2026-12-24) (INSPECTED by the
   audit; claims g5-…-134, g7-…-58). The Privacy Policy offers the rest by
   email within 30 days (Law 25 s. 27 portability).
 - **LOW — paid exports name Postr in their file properties.** The PPTX's
@@ -1242,7 +1241,7 @@ evidence label of each.
   editor shows it, waiting up to 10 s while Preview hides it (back within
   the wait, the file comes); past that, or with the editor left, nothing
   is written or spent, and the Export tab says "The poster was hidden in
-  Preview, so its charts could not be copied and nothing was exported. Try
+  Preview, so it could not be copied and nothing was exported. Try
   again." (`pptx-export-check.mjs` preview-export, preview-return-export,
   preview-slow-export, leave-export).
 - ~~**A chart still loading when the user exports** is left out of the file,
@@ -1565,7 +1564,7 @@ evidence label of each.
   text).
 - **⌘/Ctrl + Space**, PowerPoint's clear character formatting: not built;
   the bar's Clear does it.
-- **The PowerPoint file's subscript baseline is -40000** (pptxgenjs's
+- **The subscript baseline of a plain PowerPoint file is -40000** (pptxgenjs's
   value; MEASURED, `TE3x`), deeper than PowerPoint's own subscript
   (UNVERIFIED in PowerPoint: the manual flow §42 opens the file).
 

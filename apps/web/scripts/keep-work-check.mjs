@@ -24,8 +24,10 @@
  * review round 2's cells), lib/keepWorkLeaveRound3.mjs (its review round
  * 3's), lib/keepWorkTextEdit.mjs (record 39, text editing like PowerPoint:
  * the format bar's x² and x₂, PowerPoint's superscript and subscript keys,
- * sub- and superscript kept everywhere, the "/" symbol menu; `--only TE`);
- * helpers lib/keepWorkKit.mjs.
+ * sub- and superscript kept everywhere, the "/" symbol menu; `--only TE`),
+ * lib/keepWorkLateAnswers.mjs (an answer that arrives after the user has
+ * gone on, docs/bugs/2026-12-24-restored-version-lands-on-another-poster.md;
+ * `--only V`); helpers lib/keepWorkKit.mjs.
  *
  * CLAIMS (a claim is OBSERVED when the defect is present)
  *   E1   " ZQA", Enter, "ZQB" in a text block: the stored text has no line
@@ -438,6 +440,23 @@
  *     is pressed with the mouse only. WebKit's ⌘C / ⌘V use the macOS
  *     pasteboard, shared with other runs on the machine (TE3c, TE3sc, the
  *     pastes): run WebKit alone, and again when a reading looks wrong.
+ *   V1 V1r V1a V1t  Versions › Restore on poster A, the version held back
+ *        until poster B is open: B shows A's words, B's row is changed, A
+ *        has lost its newer word, B is told "Version restored"
+ *   V2 V2u V2b  the same without leaving: the version is not restored, one
+ *        Undo does not bring the newer word back, "Before restore" lacks it
+ *        (guards)
+ *   V3 V3u  words typed while the version is on its way: missing from
+ *        "Before restore", or not brought back by one Undo
+ *   V4 V4r V4b V4m  words typed while a picture that was stored inside the
+ *        poster moves to storage: gone from the sheet, from the row, after
+ *        Undo and Redo; the picture not moved (a guard)
+ *   V5 V6  a reference, an author typed in by hand while a pasted list is
+ *        read: gone (V5p V6p: the pasted ones missing, guards)
+ *   V7 V7r  a pasted list of references of poster A, read once poster B is
+ *        open: on B's sheet, in B's row
+ *   V8 V8r  a picture chosen on poster A, stored once A's copy is open (the
+ *        same block ids): on the copy's sheet, in its row
  *
  * RUN (from apps/web; apps/web/.env points at the fake backend)
  *   node scripts/keep-work-check.mjs [--only id,id] [--json file]
@@ -465,6 +484,7 @@ import { LEAVE_ROUND2 } from './lib/keepWorkLeaveRound2.mjs';
 import { LEAVE_ROUND2_PATHS, closeBfBrowser } from './lib/keepWorkLeaveRound2Paths.mjs';
 import { LEAVE_ROUND3 } from './lib/keepWorkLeaveRound3.mjs';
 import { TEXT_EDIT } from './lib/keepWorkTextEdit.mjs';
+import { LATE_ANSWERS } from './lib/keepWorkLateAnswers.mjs';
 
 const PORT = Number(process.env.PORT ?? 5820);
 const argVal = (name) => {
@@ -474,9 +494,9 @@ const argVal = (name) => {
 };
 const ONLY = argVal('--only')?.split(',') ?? null;
 const JSON_OUT = argVal('--json');
-const SCENARIOS = [...SAVE.filter((s) => s.control), ...LEAVE.filter((s) => s.control), ...ENTER, ...SAVE.filter((s) => !s.control), ...ELSEWHERE, ...LIMITS, ...LEAVE.filter((s) => !s.control), ...LEAVE_ROUND1, ...LEAVE_ROUND2, ...LEAVE_ROUND2_PATHS, ...LEAVE_ROUND3, ...TEXT_EDIT];
+const SCENARIOS = [...SAVE.filter((s) => s.control), ...LEAVE.filter((s) => s.control), ...ENTER, ...SAVE.filter((s) => !s.control), ...ELSEWHERE, ...LIMITS, ...LEAVE.filter((s) => !s.control), ...LEAVE_ROUND1, ...LEAVE_ROUND2, ...LEAVE_ROUND2_PATHS, ...LEAVE_ROUND3, ...TEXT_EDIT, ...LATE_ANSWERS];
 /** Scenarios allowed to make a version (K7): they press ⌘S, Save version or Restore (K9, K10 and K11 press none). */
-const MAKES_VERSIONS = /^(K[1-8]-|H1-|H4-|H6-|H7-)/;
+const MAKES_VERSIONS = /^(K[1-8]-|H1-|H4-|H6-|H7-|V[1-3]-)/;
 
 let h;
 try {

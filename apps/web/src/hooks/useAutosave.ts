@@ -81,6 +81,7 @@ import { captureThumbnail } from '@/data/thumbnails';
 import { supabase } from '@/lib/supabase';
 import { reportUiSignal } from '@/lib/diagnostics';
 import { sheetInches } from '@/poster/constants';
+import { openPosterDoc } from '@/poster/openPosterDoc';
 import type { PosterDoc } from '@postr/shared';
 
 export type AutosaveStatus = 'idle' | 'saving' | 'saved' | 'error';
@@ -343,6 +344,8 @@ export function useAutosave(
     void Promise.all([openedFor, supabase.auth.getUser()]).then(([owner, { data: userData }]) => {
       const uid = userData?.user?.id;
       if (!uid || uid !== owner) return;
+      // The picture is taken from the sheet on screen: by now it can be another poster's.
+      if (!openPosterDoc(id)) return;
       return captureThumbnail(uid, id).then((path) => {
         if (path) void upsertPoster(id, { thumbnailPath: path });
       });

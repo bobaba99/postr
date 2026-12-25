@@ -463,7 +463,7 @@ describe('record 31, review round 1 — the export reads the page once, after ev
 });
 
 describe('record 31, review round 2 — the export copies the charts only from the poster as the editor shows it', () => {
-  const HIDDEN = 'The poster was hidden in Preview, so its charts could not be copied and nothing was exported. Try again.';
+  const HIDDEN = 'The poster was hidden in Preview, so it could not be copied and nothing was exported. Try again.';
   const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
   const slideOf = async (b: Blob) => strFromU8(unzipSync(await blobBytes(b))['ppt/slides/slide1.xml']!);
   async function clickPowerPoint() {

@@ -16,6 +16,7 @@
  * Unknown `<` sequences are treated as literal text, so legacy
  * plain-text content like "x < y" survives unmangled.
  */
+import { listsAsShown, oneListAtATime, type ListPlace, type ListWalker, type OpenText, type ShownListPlace } from './listWalker';
 
 export interface RichRun {
   text: string;
@@ -31,12 +32,13 @@ export interface RichRun {
   highlight: string | null;
 }
 
-export interface RichParagraph {
+export interface RichParagraph extends ListPlace {
   runs: RichRun[];
-  /** Set when the paragraph is a list item. */
-  list: 'ordered' | 'unordered' | null;
-  /** 1-based number within its ordered list, null otherwise. */
-  listIndex: number | null;
+}
+
+/** A line of a text, with its place in the lists as the poster shows them. */
+export interface ShownLine extends ShownListPlace {
+  runs: RichRun[];
 }
 
 interface StyleState {
@@ -200,13 +202,17 @@ const STYLE_TAGS = new Set([
  * table cell saved before fix 27). Trailing empty
  * paragraphs are dropped; empty input returns [].
  */
-export function parseRichText(html: string): RichParagraph[] {
-  const paragraphs: RichParagraph[] = [];
+export const parseRichText = (html: string): RichParagraph[] => readRichText(html, oneListAtATime);
+
+/** The lines of a text, with its lists as the poster shows them, for the PowerPoint file of a poster with a look. */
+export const linesAsShown = (html: string): ShownLine[] => readRichText(html, listsAsShown);
+
+function readRichText<Place extends ListPlace>(
+  html: string,
+  walkLists: (text: OpenText) => ListWalker<Place>,
+): (Place & { runs: RichRun[] })[] {
+  const paragraphs: (Place & { runs: RichRun[] })[] = [];
   let runs: RichRun[] = [];
-  let currentList: 'ordered' | 'unordered' | null = null;
-  let currentListIndex: number | null = null;
-  let inListItem = false;
-  let olCounter = 1;
 
   /** Style stack — index 0 is the base state. */
   const stack: Array<{ tag: string; state: StyleState }> = [
@@ -215,13 +221,10 @@ export function parseRichText(html: string): RichParagraph[] {
   const top = (): StyleState => stack[stack.length - 1]!.state;
 
   const flushParagraph = () => {
-    paragraphs.push({
-      runs,
-      list: inListItem ? currentList : null,
-      listIndex: inListItem && currentList === 'ordered' ? currentListIndex : null,
-    });
+    paragraphs.push({ runs, ...lists.placeOfLine() });
     runs = [];
   };
+  const lists = walkLists({ hasWords: () => runs.length > 0, endLine: flushParagraph });
 
   const pushText = (raw: string) => {
     if (!raw) return;
@@ -271,31 +274,15 @@ export function parseRichText(html: string): RichParagraph[] {
     }
 
     if (tag.name === 'ol' || tag.name === 'ul') {
-      if (!tag.closing) {
-        if (runs.length > 0) flushParagraph();
-        currentList = tag.name === 'ol' ? 'ordered' : 'unordered';
-        olCounter = tag.name === 'ol' ? parseOlStart(tag.attrs) : 1;
-      } else {
-        if (inListItem) {
-          flushParagraph();
-          inListItem = false;
-        }
-        currentList = null;
-        currentListIndex = null;
-      }
+      if (tag.closing) lists.closeList();
+      else if (tag.name === 'ol') lists.openList('ordered', parseOlStart(tag.attrs));
+      else lists.openList('unordered', 1);
       continue;
     }
 
     if (tag.name === 'li') {
-      if (!tag.closing) {
-        if (inListItem || runs.length > 0) flushParagraph();
-        inListItem = true;
-        currentListIndex = olCounter;
-        olCounter += 1;
-      } else {
-        flushParagraph();
-        inListItem = false;
-      }
+      if (tag.closing) lists.closeItem();
+      else lists.openItem();
       continue;
     }
 
@@ -314,7 +301,7 @@ export function parseRichText(html: string): RichParagraph[] {
     }
   }
 
-  if (runs.length > 0 || inListItem) flushParagraph();
+  lists.endText();
 
   // Drop trailing empty paragraphs (a dangling <br> shouldn't emit
   // an empty line in the export).
@@ -324,7 +311,7 @@ export function parseRichText(html: string): RichParagraph[] {
   return paragraphs;
 }
 
-function isEmptyParagraph(p: RichParagraph): boolean {
+function isEmptyParagraph(p: Pick<RichParagraph, 'list' | 'runs'>): boolean {
   return p.list === null && p.runs.every((r) => r.text.length === 0);
 }
 

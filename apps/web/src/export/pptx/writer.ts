@@ -19,10 +19,11 @@
  * (chartPicture.ts, record 31).
  */
 import type PptxGenJS from 'pptxgenjs';
-import type { Block, PosterDoc, TypeStyle } from '@postr/shared';
-import { planPptxScale } from '../units';
+import type { Block, PosterDoc } from '@postr/shared';
+import { unitsToInches, planPptxScale } from '../units';
+import { effectiveTop } from '@/poster/blockGeometry';
 import { PX } from '@/poster/constants';
-import { parseRichText, splitItalicMarkers } from '../richText';
+import { splitItalicMarkers } from '../richText';
 import {
   computeCaptionNumbers,
   computeHeadingNumbers,
@@ -38,31 +39,44 @@ import { stripAckBlock } from '../stripAckBlock';
 import { colophonMarkPngDataUri } from '../colophonMarkPng';
 import {
   POSTER_LAYOUT,
+  buildFittingMasters,
   buildMasters,
   resolveMasterPalette,
   safeFontFamily,
 } from './masters';
 import { patchThemeColors } from './themePatch';
 import { browserRasterizeSvg, type SvgRasterizer } from './rasterizeSvg';
+import { addHeading } from './headingShape';
 import {
   addMutedText,
+  addNote,
   bytesToBase64,
   captionSplit,
   captionText,
   hex,
+  lineSpacing,
   normalizeRotation,
   orEmptyRun,
-  paragraphsToTextProps,
   pt,
-  rect,
+  styleOptions,
+  wordBox,
+  wordsInOneGo,
+  wordsOf,
   type Ctx,
 } from './shapeKit';
 import { addChart, type ChartPicture } from './chartShape';
 import { editorChartPicture, type ChartDraw, type ChartDrawer } from './chartPicture';
 import { SheetNotShownError } from '@/charts/chartDrawing';
+import type { LookOnPaper } from '@/glowup/dress';
+import { paletteUnder } from '@/glowup/blockColors';
+import { isLostOn } from '@/glowup/lostWords';
+import { pieceName } from '@/glowup/look';
+import { lookObjects } from './look/lookObjects';
+import { withLook } from './look/slidePatch';
 
-// Moved to shapeKit.ts (record 31); still exported from here for callers.
-export { normalizeRotation, paragraphsToTextProps };
+// Moved to shapeKit.ts (record 31) and words.ts; still exported from here for callers.
+export { paragraphsToTextProps } from './words';
+export { normalizeRotation };
 
 export interface PptxExportOptions extends ExportContentOptions {
   /** Injectable for tests / server pipelines. */
@@ -93,6 +107,12 @@ export interface PptxExportOptions extends ExportContentOptions {
    * or gone) stops the export: nothing is written.
    */
   drawChart?: ChartDrawer;
+  /**
+   * The poster's Glow up as a paid file shows it (glowup/dress.ts,
+   * lookOnPaper): its pieces lie behind the words as groups of shapes, and
+   * the words take its colors. Null or left out for a plain poster.
+   */
+  look?: LookOnPaper | null;
   // `attribution` (the paid-plan seam) is inherited from
   // ExportContentOptions, which also threads it into the references
   // formatter so the credit entry honours the same seam.
@@ -107,27 +127,18 @@ export interface PptxExportResult {
   warnings: string[];
 }
 
-function styleOptions(
-  style: TypeStyle,
-  ctx: Ctx,
-  fallbackColor: string,
-): PptxGenJS.TextPropsOptions {
-  return {
-    fontFace: ctx.font,
-    fontSize: pt(style.size, ctx.scale),
-    bold: style.weight >= 600,
-    italic: style.italic,
-    color: hex(style.color, fallbackColor),
-    lineSpacingMultiple: style.lineHeight,
-  };
-}
-
 // ── block emitters ───────────────────────────────────────────────────
 
+/** The title takes the look's color, and so does a word whose own color would vanish on the banner, as on the sheet. */
 function addTitle(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
-  slide.addText(orEmptyRun(paragraphsToTextProps(parseRichText(b.content))), {
-    ...rect(b, ctx.scale),
-    ...styleOptions(ctx.doc.styles.title, ctx, hex(ctx.doc.palette.primary, '111111')),
+  const st = ctx.doc.styles.title;
+  const { banner, title } = ctx.look ?? {};
+  const isLost = (color?: string) => color !== undefined && banner !== undefined && title !== undefined && isLostOn(banner, `#${color}`);
+  const runs = wordsInOneGo(b.content, st.size, ctx).runs
+    .map(({ text, options }) => ({ text, options: { ...options, ...(isLost(options?.color) && { color: undefined }) } }));
+  slide.addText(orEmptyRun(runs), {
+    ...wordBox(b, ctx),
+    ...styleOptions({ ...st, color: title ?? st.color }, ctx, hex(ctx.doc.palette.primary, '111111')),
     align: 'center',
     valign: 'top',
     rotate: normalizeRotation(b.rotation),
@@ -137,9 +148,10 @@ function addTitle(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
 function addAuthors(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const st = ctx.doc.styles.authors;
   const content = deriveAuthorsContent(ctx.doc.authors, ctx.doc.institutions);
-  const primary = hex(ctx.doc.palette.primary, '111111');
-  const accent = hex(ctx.doc.palette.accent, '0F4C75');
-  const muted = hex(ctx.doc.palette.muted, '6B7280');
+  const palette = paletteUnder(ctx.look, 'authors', ctx.doc.palette);
+  const primary = hex(palette.primary, '111111');
+  const accent = hex(palette.accent, '0F4C75');
+  const muted = hex(palette.muted, '6B7280');
   const runs: PptxGenJS.TextProps[] = [];
 
   content.authors.forEach((a, i) => {
@@ -173,63 +185,20 @@ function addAuthors(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   if (runs.length === 0) return;
 
   slide.addText(runs, {
-    ...rect(b, ctx.scale),
+    ...wordBox(b, ctx),
     fontFace: ctx.font,
     fontSize: pt(st.size, ctx.scale),
     color: primary,
     align: 'center',
     valign: 'top',
-    lineSpacingMultiple: Math.min(1.2, st.lineHeight),
+    lineSpacingMultiple: lineSpacing(Math.min(1.2, st.lineHeight), ctx),
   });
 }
 
-function addHeading(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
-  const st = ctx.doc.styles.heading;
-  const hs = ctx.doc.headingStyle;
-  const accent = hex(ctx.doc.palette.accent, '0F4C75');
-  const n = ctx.headingNumbers[b.id];
-  const runs = orEmptyRun(paragraphsToTextProps(parseRichText(b.content)));
-  const withNumber: PptxGenJS.TextProps[] =
-    n && n > 0 ? [{ text: `${n}. `, options: {} }, ...runs] : runs;
-
-  const box = rect(b, ctx.scale);
-  const opts: PptxGenJS.TextPropsOptions = {
-    ...box,
-    ...styleOptions(st, ctx, accent),
-    align: hs.align === 'center' ? 'center' : 'left',
-    valign: 'top',
-    rotate: normalizeRotation(b.rotation),
-  };
-  if (hs.fill) {
-    opts.fill = { color: accent, transparency: 88 };
-  }
-  if (hs.border === 'box') {
-    opts.line = { color: accent, width: Math.max(0.5, 1 * ctx.scale) };
-  }
-  slide.addText(withNumber, opts);
-
-  if (hs.border === 'bottom' || hs.border === 'thick') {
-    slide.addShape('line', {
-      x: box.x,
-      y: box.y + box.h,
-      w: box.w,
-      h: 0,
-      line: { color: accent, width: (hs.border === 'thick' ? 2.4 : 1) * ctx.scale },
-    });
-  } else if (hs.border === 'left') {
-    slide.addShape('line', {
-      x: box.x,
-      y: box.y,
-      w: 0,
-      h: box.h,
-      line: { color: accent, width: 2.5 * ctx.scale },
-    });
-  }
-}
-
 function addText(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
-  slide.addText(orEmptyRun(paragraphsToTextProps(parseRichText(b.content))), {
-    ...rect(b, ctx.scale),
+  const words = wordsOf(b.content, ctx.doc.styles.body.size, ctx);
+  slide.addText(orEmptyRun(words.runs), {
+    ...wordBox(b, ctx, words),
     ...styleOptions(ctx.doc.styles.body, ctx, hex(ctx.doc.palette.primary, '111111')),
     align: 'left',
     valign: 'top',
@@ -283,9 +252,15 @@ function addImage(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
     addMutedText(slide, captionText(b, ctx, 'Figure'), caption, ctx);
   }
   if (note) {
-    addMutedText(slide, paragraphsToTextProps(parseRichText(b.note ?? '')), note, ctx);
+    addNote(slide, b, note, ctx);
   }
 }
+
+/** The room around the words of a cell and the distance of its lines on the sheet (TableBlock in poster/blocks.tsx; 1.5 is the page's own). */
+const cellAsShown = (ctx: Ctx): Pick<PptxGenJS.TextPropsOptions, 'margin' | 'lineSpacingMultiple'> => {
+  const [ends, sides] = [2, 4].map((units) => unitsToInches(units) * ctx.scale) as [number, number];
+  return { margin: [ends, sides, ends, sides], lineSpacingMultiple: lineSpacing(1.5, ctx) };
+};
 
 function addTable(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const data = b.tableData;
@@ -295,7 +270,7 @@ function addTable(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   }
   const { caption, content, note } = captionSplit(b, ctx);
   const primary = hex(ctx.doc.palette.primary, '111111');
-  const cellPt = pt(ctx.doc.styles.body.size * 0.9, ctx.scale);
+  const cellSize = ctx.doc.styles.body.size * (ctx.look ? 1 : 0.9);
 
   const rows: PptxGenJS.TableRow[] = [];
   for (let r = 0; r < data.rows; r++) {
@@ -305,15 +280,14 @@ function addTable(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
       // into one run list joined the words either side of an Enter typed
       // in the cell ("Measure ZQEZQF", MEASURED, fix 27,
       // docs/fixes/27-keep-work-safe.md).
-      const runsCells: PptxGenJS.TableCell[] = paragraphsToTextProps(
-        parseRichText(data.cells[r * data.cols + c] ?? ''),
-      );
+      const runsCells: PptxGenJS.TableCell[] = wordsOf(data.cells[r * data.cols + c] ?? '', cellSize, ctx).runs;
       row.push({
         text: runsCells.length > 0 ? runsCells : '',
         options: {
           bold: r === 0 ? true : undefined,
-          border: tableCellBorders(data, r, c, ctx.doc.palette, ctx.scale),
+          border: tableCellBorders(data, r, c, ctx.doc.palette, ctx.scale, Boolean(ctx.look)),
           valign: 'middle',
+          ...(ctx.look && cellAsShown(ctx)),
         },
       });
     }
@@ -331,8 +305,9 @@ function addTable(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
     y: content.y,
     w: content.w,
     colW,
+    rowH: ctx.look?.figures[b.id]?.rows.map((height) => unitsToInches(height) * ctx.scale),
     fontFace: ctx.font,
-    fontSize: cellPt,
+    fontSize: pt(cellSize, ctx.scale),
     color: primary,
     autoPage: false,
   });
@@ -341,21 +316,23 @@ function addTable(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
     addMutedText(slide, captionText(b, ctx, 'Table'), caption, ctx);
   }
   if (note) {
-    addMutedText(slide, paragraphsToTextProps(parseRichText(b.note ?? '')), note, ctx);
+    addNote(slide, b, note, ctx);
   }
 }
 
 function addReferences(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const st = ctx.doc.styles.body;
-  const accent = hex(ctx.doc.palette.accent, '0F4C75');
+  const accent = hex(paletteUnder(ctx.look, 'references', ctx.doc.palette).accent, '0F4C75');
   const entries = formatReferencesForExport(ctx.doc.references, ctx.options);
   // A poster with no references: the editor shows only its hint there and
   // the PDF nothing, so the file writes nothing either, not a "References"
   // title over an empty list (record 31).
   if (entries.length === 0) return;
   const entryPt = pt(st.size * 0.88, ctx.scale);
+  /** On a poster with a look: the sheet's room below the title and below each entry, in poster units (RefsBlock in poster/blocks.tsx). */
+  const roomBelow = (units: number) => ctx.look && { paraSpaceAfter: pt(units, ctx.scale) };
   const runs: PptxGenJS.TextProps[] = [
-    { text: 'References', options: { bold: true, color: accent, breakLine: true } },
+    { text: 'References', options: { bold: true, color: accent, breakLine: true, ...roomBelow(3) } },
   ];
   entries.forEach((entry, i) => {
     const segs = splitItalicMarkers(entry);
@@ -366,18 +343,20 @@ function addReferences(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
           italic: seg.italic || undefined,
           fontSize: entryPt,
           breakLine: si === segs.length - 1 && i < entries.length - 1,
+          ...roomBelow(2),
+          ...(ctx.look && { transparency: 15 }), // the sheet draws the entries a little paler
         },
       });
     });
   });
   slide.addText(runs, {
-    ...rect(b, ctx.scale),
+    ...wordBox(b, ctx),
     fontFace: ctx.font,
     fontSize: pt(st.size, ctx.scale),
     color: hex(ctx.doc.palette.primary, '111111'),
     align: 'left',
     valign: 'top',
-    lineSpacingMultiple: 1.2,
+    lineSpacingMultiple: ctx.look ? lineSpacing(1.15, ctx) : 1.2,
   });
 }
 
@@ -478,7 +457,9 @@ export async function exportPosterPptx(
 
   // Named layouts, offered in PowerPoint's New Slide / Layout gallery.
   // The first is the empty `POSTER_LAYOUT` used by the poster slide.
-  for (const master of buildMasters(doc, plan.slideWidthIn, plan.slideHeightIn, plan.scale)) {
+  // Under a look they fit a slide of any size; a plain file stays as it was.
+  const layoutsFor = options.look ? buildFittingMasters : buildMasters;
+  for (const master of layoutsFor(doc, plan.slideWidthIn, plan.slideHeightIn, plan.scale)) {
     pptx.defineSlideMaster(master);
   }
 
@@ -516,6 +497,7 @@ export async function exportPosterPptx(
     headingNumbers: computeHeadingNumbers(doc.blocks, doc.widthIn * PX),
     assets,
     options,
+    look: options.look ? { ...options.look.colors, ...options.look.places } : undefined,
     warnings,
   };
 
@@ -524,7 +506,8 @@ export async function exportPosterPptx(
   // has no object to inherit from — so every block below keeps the
   // exact geometry, size and colour it had before masters existed.
   const slide = pptx.addSlide({ masterName: POSTER_LAYOUT });
-  // Background: the poster's own fill colour, and nothing else.
+  // Background: the poster's own fill colour, and nothing else. A look's
+  // pieces are shapes above it (look/lookObjects.ts), put in at the end.
   //
   // An earlier build flattened the acknowledgement mark into a
   // generated background IMAGE so it could not be selected or deleted.
@@ -536,7 +519,9 @@ export async function exportPosterPptx(
   // for paid ones — and this is a plain solid fill.
   slide.background = { color: hex(doc.palette.bg, 'FFFFFF') };
 
-  for (const b of doc.blocks) {
+  for (const saved of doc.blocks) {
+    // Under a look the words stand where the sheet has them, below a title of any length.
+    const b = { ...saved, y: effectiveTop(saved, ctx.look?.titleOverflow) };
     switch (b.type) {
       case 'title':
         addTitle(slide, b, ctx);
@@ -629,11 +614,19 @@ export async function exportPosterPptx(
   // that still pass it are not broken; `pptxTemplateSlides.test.ts`
   // pins that it stays inert.
 
-  const buffer = (await pptx.write({ outputType: 'arraybuffer' })) as ArrayBuffer;
+  const written = new Uint8Array((await pptx.write({ outputType: 'arraybuffer' })) as ArrayBuffer);
+  const { look } = options;
+  const dressed = look ? withLook(written, lookObjects({
+    markup: look.markup,
+    nameOf: (piece) => pieceName(piece, look.look),
+    width: doc.widthIn * PX,
+    height: doc.heightIn * PX,
+    scale: plan.scale,
+  })) : written;
   // Last step: the poster's palette as the deck's theme colours, which
   // pptxgenjs itself cannot write. Falls back to the library's bytes
   // untouched if anything about the theme part is unexpected.
-  const bytes = patchThemeColors(new Uint8Array(buffer), resolveMasterPalette(doc.palette));
+  const bytes = patchThemeColors(dressed, resolveMasterPalette(doc.palette));
   return {
     bytes,
     scaled: plan.scaled,

@@ -2,8 +2,9 @@
  * Sidebar — the editor's tabbed control panel.
  *
  * Rail order (display labels): layout · style · authors · insert ·
- * edit block · references · figure · issues · versions · export. The
- * comments panel needs SHARING_ENABLED (off, fix 23); readOnly shows only it.
+ * edit block · references · figure · issues · versions · glow up · export.
+ * Glow up needs GLOW_UP_ENABLED. The comments panel needs SHARING_ENABLED
+ * (off, fix 23); readOnly shows only it.
  *
  * The `review` tab (poster/sidebar/ReviewTab.tsx — the Presentation
  * Checker's in-editor surface) is deactivated: its rail tuple and its
@@ -19,6 +20,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
   ADJUSTMENTS_ENABLED,
+  GLOW_UP_ENABLED,
   EDITOR_EXTRAS_ENABLED,
   GALLERY_PUBLIC_ENABLED,
   IMPORT_ENABLED,
@@ -71,6 +73,7 @@ import { auditPaletteCB } from './colorblind';
 import { CommentsPanel } from './CommentsPanel';
 import { RichTextEditor, type SelectionInfo } from './RichTextEditor';
 import { holdDragStep } from './dragStep';
+import { openPosterDoc } from './openPosterDoc';
 import { DockedFormatToolbar, FloatingFormatToolbar } from './FloatingFormatToolbar';
 import { FigureTab, type FigureMode } from './sidebar/FigureTab';
 import type { PosterTableRef } from '@/charts/ladder/DataStep';
@@ -84,6 +87,9 @@ import { EditableExportButtons } from './sidebar/EditableExportButtons';
 // keeps the dormant module type-checked; restore the import together with
 // the rail tuple and the mount branch below.
 import { VersionPanel } from './VersionPanel';
+import { GlowUpSection } from '@/glowup/GlowUpSection';
+import { GLOWING } from '@/glowup/glowing';
+import { loadParts } from '@/glowup/loadParts';
 import { CopyDesignModal } from '@/components/CopyDesignModal';
 import {
   JustRefreshedBanner,
@@ -102,6 +108,7 @@ export type SidebarTab =
   | 'review'
   | 'comments'
   | 'versions'
+  | 'glow'
   | 'export';
 
 /**
@@ -655,6 +662,8 @@ export function Sidebar(props: SidebarProps) {
                   // Comments are deactivated with sharing (config/features.ts).
                   ...(SHARING_ENABLED ? ([['comments', 'comments']] as Array<[SidebarTab, string]>) : []),
                   ['versions', 'versions'],
+                  // Right above Export, and the one label that glows (owner, 2026-12-25).
+                  ...(GLOW_UP_ENABLED ? ([['glow', 'glow up']] as Array<[SidebarTab, string]>) : []),
                   ['export', 'export'],
                 ] as Array<[SidebarTab, string]>))
           ).map(([t, label]) => {
@@ -666,7 +675,9 @@ export function Sidebar(props: SidebarProps) {
                 data-postr-tab
                 type="button"
                 onClick={() => setTab(t)}
-                style={tabStyle(tab === t)}
+                // The drawings start to load as soon as somebody points at the tab.
+                onPointerEnter={t === 'glow' ? () => void loadParts().catch(() => undefined) : undefined}
+                style={t === 'glow' ? { ...tabStyle(tab === t), ...GLOWING, overflow: 'visible' } : tabStyle(tab === t)}
               >
                 {label}
                 {t === 'issues' && issueCount > 0 && (
@@ -864,6 +875,8 @@ export function Sidebar(props: SidebarProps) {
             onRestoreVersion={props.onRestoreVersion}
           />
         )}
+
+        {GLOW_UP_ENABLED && tab === 'glow' && <GlowUpSection />}
 
         {tab === 'export' && (
           <ExportTab
@@ -1205,7 +1218,7 @@ function ExportTab(props: {
           dialog's steps (the MVP design doc §3.10; record 30). The two
           lists used to disagree. */}
       <div style={{ fontSize: 12, color: '#6b7280', marginTop: 6, lineHeight: 1.5 }}>
-        Your browser’s print window opens. Choose Save as PDF.
+        When your browser’s print window opens, choose Save as PDF.
       </div>
 
       <div style={labelStyle}>✎ Editable formats</div>
@@ -1713,11 +1726,19 @@ function AuthorManager(props: {
       return;
     }
 
+    // The answer took a moment: it joins the lists as they are by now. If
+    // the user is on another poster, the text waits in this one's box.
+    const poster = openPosterDoc(props.draftScope);
+    if (!poster) {
+      setPasteFeedback(null);
+      return;
+    }
+
     // Reconcile parsed institutions against the live list. Match
     // by case-insensitive exact name so re-pasting a byline
     // doesn't create duplicate "Acme State University" rows.
     const lowerNameToId = new Map<string, string>();
-    for (const inst of props.institutions) {
+    for (const inst of poster.institutions) {
       lowerNameToId.set(inst.name.trim().toLowerCase(), inst.id);
     }
     const newInstitutions: Institution[] = [];
@@ -1744,9 +1765,9 @@ function AuthorManager(props: {
     }));
 
     if (newInstitutions.length > 0 && props.onChangeInstitutions) {
-      props.onChangeInstitutions([...props.institutions, ...newInstitutions]);
+      props.onChangeInstitutions([...poster.institutions, ...newInstitutions]);
     }
-    props.onChange([...props.authors, ...addedAuthors]);
+    props.onChange([...poster.authors, ...addedAuthors]);
     setPasteText('');
 
     const parts: string[] = [
@@ -2060,8 +2081,14 @@ function RefsTab(props: {
       }
       added = chunks.map((raw) => ({ id: nanoid(8), authors: [], rawText: raw }));
     }
-    props.onChangeReferences([...props.references, ...added]);
     setParsing(false);
+    // As for the authors: onto the list as it is by now, or not yet at all.
+    const poster = openPosterDoc(props.draftScope);
+    if (!poster) {
+      setPasteFeedback(null);
+      return;
+    }
+    props.onChangeReferences([...poster.references, ...added]);
     setPasteText('');
     setPasteFeedback(
       `✓ Added ${added.length} reference${added.length === 1 ? '' : 's'}.`,
@@ -2077,7 +2104,8 @@ function RefsTab(props: {
       const text = (ev.target?.result as string) ?? '';
       let parsed = parseBibtex(text);
       if (!parsed.length) parsed = parseRis(text);
-      if (parsed.length) props.onChangeReferences([...props.references, ...parsed]);
+      const poster = openPosterDoc(props.draftScope);
+      if (parsed.length && poster) props.onChangeReferences([...poster.references, ...parsed]);
     };
     reader.readAsText(f);
   };

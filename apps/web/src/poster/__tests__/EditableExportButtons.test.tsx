@@ -99,6 +99,11 @@ describe('EditableExportButtons loading feedback', () => {
 
     // The animated dot is the class the reduced-motion rules target.
     expect(document.querySelector('.postr-busy-dot')).not.toBeNull();
+
+    // Let it finish: a running export outlives its buttons.
+    await waitFor(() => expect(gate.release).toBeDefined());
+    gate.release!();
+    await waitFor(() => expect(document.querySelector('.postr-busy-dot')).toBeNull());
   });
 
   it('marks the export region busy while a writer runs', async () => {

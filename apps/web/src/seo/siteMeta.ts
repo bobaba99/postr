@@ -279,7 +279,7 @@ export function editorMeta(
     APP_ROUTE_META['/p'] ??
     noindexMeta(
       'Conference Poster Editor | Postr',
-      'Build and edit a conference poster with print sizing, structured authors, citations, readable figures, and free print-ready PDF export.',
+      'Build and edit a conference poster with print sizing, structured authors, citations, readable figures, and a free plain PDF ready to print.',
     );
   const trimmed = posterTitle?.trim();
   const title = trimmed
