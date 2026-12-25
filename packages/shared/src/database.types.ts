@@ -778,6 +778,16 @@ export type Database = {
       consume_export_credit: { Args: { p_user_id: string }; Returns: number }
       consume_review_credit: { Args: { p_user_id: string }; Returns: number }
       export_my_data: { Args: never; Returns: Json }
+      fulfill_pack: {
+        Args: {
+          p_credits: number
+          p_customer_id: string
+          p_session_id: string
+          p_sku: string
+          p_user_id: string
+        }
+        Returns: boolean
+      }
       grant_export_credits: {
         Args: { p_amount: number; p_user_id: string }
         Returns: number

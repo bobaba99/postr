@@ -6,8 +6,8 @@
  * The security that a client can't grant itself a plan lives in the DB
  * trigger (tested in supabase/tests/billing_plan_test.sql); this file
  * covers the webhook's own correctness: term = subscription (derives the
- * expiry from the subscription's item-level period end), pack = one-time
- * credits (paid-only + idempotent), and the guards.
+ * expiry from the subscription's item-level period end), and the guards.
+ * The packs, paid once, have a file of their own: billing.pack.test.ts.
  */
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import express from 'express';
@@ -28,14 +28,11 @@ const DAY = 24 * 60 * 60 * 1000;
 
 /**
  * A fake Supabase that records `.update(...)` payloads and serves canned
- * reads. Enough surface for fulfillCheckout: users update, users select
- * (the pack credit read + the term forward-only expiry read), and the
- * billing_fulfilled_sessions select/insert idempotency path.
+ * reads. Enough surface for fulfillCheckout: users update, and users select
+ * (the term forward-only expiry read).
  */
 function fakeSupabase(opts: {
-  currentCredits?: number;
   currentExpiry?: string | null;
-  alreadyFulfilled?: boolean;
   /** The user id the reconciliation lookup should resolve to (by sub/customer). */
   lookupUserId?: string | null;
   /** The subscription id / status the users row currently stores (guards). */
@@ -79,11 +76,6 @@ function fakeSupabase(opts: {
           const selectingId = cols === 'id';
           return {
             eq: () => ({
-              single: () =>
-                Promise.resolve({
-                  data: { export_credits: opts.currentCredits ?? 0 },
-                  error: null,
-                }),
               maybeSingle: () =>
                 Promise.resolve({
                   data: selectingId
@@ -91,18 +83,14 @@ function fakeSupabase(opts: {
                       opts.lookupUserId
                       ? { id: opts.lookupUserId }
                       : null
-                    : table === 'billing_fulfilled_sessions'
-                      ? opts.alreadyFulfilled
-                        ? { session_id: 's' }
-                        : null
-                      : {
-                          plan: 'term',
-                          plan_expires_at: opts.currentExpiry ?? null,
-                          stripe_subscription_id:
-                            opts.storedSubscriptionId === undefined ? 'sub_1' : opts.storedSubscriptionId,
-                          subscription_status:
-                            opts.storedStatus === undefined ? 'active' : opts.storedStatus,
-                        },
+                    : {
+                        plan: 'term',
+                        plan_expires_at: opts.currentExpiry ?? null,
+                        stripe_subscription_id:
+                          opts.storedSubscriptionId === undefined ? 'sub_1' : opts.storedSubscriptionId,
+                        subscription_status:
+                          opts.storedStatus === undefined ? 'active' : opts.storedStatus,
+                      },
                   error: null,
                 }),
             }),
@@ -112,7 +100,7 @@ function fakeSupabase(opts: {
     },
     rpc(fn: string, args: Record<string, unknown>) {
       rpcs.push({ fn, args });
-      return Promise.resolve({ data: (opts.currentCredits ?? 0) + 3, error: null });
+      return Promise.resolve({ data: null, error: null });
     },
   } as unknown as SupabaseClient;
 
@@ -315,43 +303,6 @@ describe('fulfillCheckout — term (subscription)', () => {
   });
 });
 
-describe('fulfillCheckout — pack (one-time)', () => {
-  it('grants 3 export credits atomically via the RPC', async () => {
-    const fake = fakeSupabase({ currentCredits: 2 });
-    await fulfillCheckout(
-      fake.client,
-      fakeStripe({}),
-      session({ mode: 'payment', subscription: undefined, metadata: { user_id: 'user-1', sku: 'pack' } }),
-    );
-    const grant = fake.rpcs.find((r) => r.fn === 'grant_export_credits');
-    expect(grant).toBeTruthy();
-    expect(grant?.args).toEqual({ p_user_id: 'user-1', p_amount: 3 });
-    expect(fake.inserts.some((i) => i.table === 'billing_fulfilled_sessions')).toBe(true);
-  });
-
-  it('is idempotent — an already-fulfilled session grants nothing', async () => {
-    const fake = fakeSupabase({ currentCredits: 2, alreadyFulfilled: true });
-    await fulfillCheckout(
-      fake.client,
-      fakeStripe({}),
-      session({ mode: 'payment', subscription: undefined, metadata: { user_id: 'user-1', sku: 'pack' } }),
-    );
-    expect(fake.rpcs).toHaveLength(0);
-    expect(fake.inserts).toHaveLength(0);
-  });
-
-  it('does nothing for an unpaid pack session', async () => {
-    const fake = fakeSupabase();
-    await fulfillCheckout(
-      fake.client,
-      fakeStripe({}),
-      session({ mode: 'payment', subscription: undefined, payment_status: 'unpaid', metadata: { user_id: 'user-1', sku: 'pack' } }),
-    );
-    expect(fake.updates).toHaveLength(0);
-    expect(fake.rpcs).toHaveLength(0);
-  });
-});
-
 describe('fulfillCheckout — guards', () => {
   it('throws when user_id / sku metadata is missing', async () => {
     const fake = fakeSupabase();
@@ -494,49 +445,6 @@ describe('packRefundEligible — full refund only while no credit has been consu
   it('nothing granted → no_pack_purchase', () => {
     expect(packRefundEligible({ remainingCredits: 0, grantedCredits: 0 }))
       .toEqual({ ok: false, reason: 'no_pack_purchase' });
-  });
-});
-
-describe('fulfillCheckout — review_pack (one-time)', () => {
-  it('grants 3 review credits atomically via the grant_review_credits RPC', async () => {
-    const fake = fakeSupabase();
-    await fulfillCheckout(
-      fake.client,
-      fakeStripe({}),
-      session({ mode: 'payment', subscription: undefined, metadata: { user_id: 'user-1', sku: 'review_pack' } }),
-    );
-    const grant = fake.rpcs.find((r) => r.fn === 'grant_review_credits');
-    expect(grant).toBeTruthy();
-    expect(grant?.args).toEqual({ p_user_id: 'user-1', p_amount: 3 });
-    // never touches the export-credit pool
-    expect(fake.rpcs.some((r) => r.fn === 'grant_export_credits')).toBe(false);
-    // The fulfilled-session marker records 0 export credits: the
-    // export-pack refund selection (`credits_granted > 0`) must never
-    // pick a review purchase — review-SKU refunds are manual (D8).
-    const marker = fake.inserts.find((i) => i.table === 'billing_fulfilled_sessions');
-    expect(marker?.payload.credits_granted).toBe(0);
-  });
-
-  it('is idempotent — an already-fulfilled session grants nothing', async () => {
-    const fake = fakeSupabase({ alreadyFulfilled: true });
-    await fulfillCheckout(
-      fake.client,
-      fakeStripe({}),
-      session({ mode: 'payment', subscription: undefined, metadata: { user_id: 'user-1', sku: 'review_pack' } }),
-    );
-    expect(fake.rpcs).toHaveLength(0);
-    expect(fake.inserts).toHaveLength(0);
-  });
-
-  it('does nothing for an unpaid review_pack session', async () => {
-    const fake = fakeSupabase();
-    await fulfillCheckout(
-      fake.client,
-      fakeStripe({}),
-      session({ mode: 'payment', subscription: undefined, payment_status: 'unpaid', metadata: { user_id: 'user-1', sku: 'review_pack' } }),
-    );
-    expect(fake.updates).toHaveLength(0);
-    expect(fake.rpcs).toHaveLength(0);
   });
 });
 

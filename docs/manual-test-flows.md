@@ -354,9 +354,9 @@ The account-first checkout is the highest-risk surface. Each scenario below is a
 - [ ] `/billing/success` → once credits show: **"You have 3 export credits to use whenever. One credit unlocks Glow up on a poster for good, or saves one PowerPoint file. Credits never expire."**
 - [ ] Editor hint: **"3 export credits left in your pack — each PowerPoint export uses one. Credits never expire."**
 - **Edges (Stripe sandbox):**
-  - [ ] **Replay the event** → idempotent, credits NOT double-granted (`billing_fulfilled_sessions` unique key).
+  - [ ] **Replay the event**, also twice at the same moment → credits granted once (`fulfill_pack`: session, credits and customer id in one transaction).
   - [ ] Unpaid async completion → no grant until `async_payment_succeeded`.
-  - [ ] `grant_export_credits` RPC error → 500 → Stripe retries.
+  - [ ] `fulfill_pack` error → 500, nothing granted and nothing on record → Stripe retries.
 - **✓ verify:** `export_credits=3`, `plan` **still 'free'**, `plan_expires_at` unchanged, `stripe_customer_id` set, one `billing_fulfilled_sessions` row.
 - **Self-serve pack refund (owner's rule, 2026-09-11 — no refund after ANY paid export, both SKUs):** on `/profile` with credits > 0 → "Refund export pack" → `POST /billing/refund {kind:'pack'}` → eligible ONLY while `export_credits` still covers every credit the account's unrefunded packs granted (one pack: `export_credits = 3`; `billing/packRefund.ts packRefundEligible`) → **full** refund of the MOST RECENT unrefunded pack's PaymentIntent (`refunds.create({ payment_intent })`, no `amount` — the whole charge, key `pack-refund:{session_id}`) → ledger row `kind='pack', credits_revoked=3, session_id` → `revoke_export_credits(3)` → response `{ ok, amount_cents: 999, subscription_cancelled: false }`.
   - [ ] Copy under the button: **"A pack is refundable in full only while none of your export credits has been used. Refunding removes its 3 credits from your account."**

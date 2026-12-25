@@ -15,7 +15,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(32);
+select plan(38);
 
 -- --------------------------------------------------------------------------
 -- Functions exist
@@ -32,6 +32,8 @@ select has_function('public', 'grant_review_credits', array['uuid', 'integer']::
   'grant_review_credits(uuid, integer) exists');
 select has_function('public', 'unlock_glow_up', array['uuid', 'uuid']::name[],
   'unlock_glow_up(uuid, uuid) exists');
+select has_function('public', 'fulfill_pack', array['text', 'uuid', 'text', 'integer', 'text']::name[],
+  'fulfill_pack(text, uuid, text, integer, text) exists');
 
 -- --------------------------------------------------------------------------
 -- Return types
@@ -46,6 +48,8 @@ select function_returns('public', 'grant_review_credits', array['uuid', 'integer
   'grant_review_credits(uuid, integer) returns integer');
 select function_returns('public', 'unlock_glow_up', array['uuid', 'uuid']::name[], 'jsonb',
   'unlock_glow_up(uuid, uuid) returns jsonb');
+select function_returns('public', 'fulfill_pack', array['text', 'uuid', 'text', 'integer', 'text']::name[], 'boolean',
+  'fulfill_pack() returns boolean');
 
 -- --------------------------------------------------------------------------
 -- security definer — all three read/write across RLS boundaries on purpose
@@ -60,6 +64,8 @@ select is_definer('public', 'grant_review_credits', array['uuid', 'integer']::na
   'grant_review_credits(uuid, integer) is security definer');
 select is_definer('public', 'unlock_glow_up', array['uuid', 'uuid']::name[],
   'unlock_glow_up(uuid, uuid) is security definer');
+select is_definer('public', 'fulfill_pack', array['text', 'uuid', 'text', 'integer', 'text']::name[],
+  'fulfill_pack() is security definer');
 
 -- --------------------------------------------------------------------------
 -- Pinned search_path — a security definer function without one is open to
@@ -105,6 +111,14 @@ select ok(
       and exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')
   ),
   'unlock_glow_up() pins search_path');
+select ok(
+  exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'fulfill_pack'
+      and exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')
+  ),
+  'fulfill_pack() pins search_path');
 
 -- --------------------------------------------------------------------------
 -- Wiring + grants
@@ -157,6 +171,12 @@ select ok(
 select ok(
   not has_function_privilege('authenticated', 'public.unlock_glow_up(uuid, uuid)', 'EXECUTE'),
   'authenticated cannot execute unlock_glow_up(uuid, uuid)');
+select ok(
+  not has_function_privilege('anon', 'public.fulfill_pack(text, uuid, text, integer, text)', 'EXECUTE'),
+  'anon cannot execute fulfill_pack()');
+select ok(
+  not has_function_privilege('authenticated', 'public.fulfill_pack(text, uuid, text, integer, text)', 'EXECUTE'),
+  'authenticated cannot execute fulfill_pack()');
 
 select * from finish();
 rollback;

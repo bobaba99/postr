@@ -46,7 +46,6 @@ import { getSupabaseAdmin as defaultGetSupabaseAdmin } from './supabaseAdmin.js'
 import { createRateLimiter } from './rateLimit.js';
 import { isSkuSellable, readFeatureFlags, type FeatureFlags } from './features.js';
 import {
-  PACK_EXPORT_CREDITS,
   finiteCents,
   type RefundKind,
   type RefundResult,
@@ -66,6 +65,7 @@ import {
   subscriptionIdFromInvoice,
 } from './billing/invoicePayments.js';
 import { recordRefundAndRevoke } from './billing/refundLedger.js';
+import { fulfillPack } from './billing/packFulfillment.js';
 import { refundPack } from './billing/packRefund.js';
 import { answerGlowUpUnlock, readPosterId } from './billing/glowUpUnlock.js';
 import {
@@ -82,9 +82,6 @@ export type { RefundKind, RefundResult } from './billing/constants.js';
 /** The SKUs the client can ask to buy. */
 export type BillingSku = 'term' | 'pack' | 'review_pack' | 'review_addon';
 
-/** How many review credits a review-pack purchase grants. Placeholder —
- * repriced from Phase-0 token-cost numbers in Task 28. */
-const REVIEW_PACK_CREDITS = 3;
 /** Buyer's-remorse refund window for the term (days). 14 = EU/UK legal floor. */
 const TERM_REFUND_WINDOW_DAYS = 14;
 // The term's 4-month cadence now lives in the Stripe recurring price
@@ -720,72 +717,11 @@ export async function fulfillCheckout(
     return;
   }
 
-  // review_pack — grant review credits. Mirrors the pack branch exactly:
-  // paid-only, idempotent via billing_fulfilled_sessions, atomic RPC grant.
-  if (sku === 'review_pack') {
-    if (session.payment_status !== 'paid') return;
-
-    // Idempotency: record fulfilled session ids so a retry can't double-grant.
-    const alreadyFulfilled = await sessionAlreadyFulfilled(supabase, session.id);
-    if (alreadyFulfilled) return;
-
-    // Grant credits atomically (SET review_credits = review_credits + N in
-    // one statement, via the Task-8 RPC) so two distinct concurrent
-    // fulfillments can't lose a grant on a stale read. service_role can
-    // run it; the billing-column guard permits the write.
-    const { error: grantErr } = await supabase.rpc(
-      'grant_review_credits' as never,
-      { p_user_id: userId, p_amount: REVIEW_PACK_CREDITS } as never,
-    );
-    if (grantErr) throw new Error(`review_pack credit grant: ${grantErr.message}`);
-
-    // Record the Stripe customer id separately (not part of the atomic
-    // credit math). Guarded write, service_role.
-    if (customerId) {
-      await supabase
-        .from('users')
-        .update({ stripe_customer_id: customerId })
-        .eq('id', userId);
-    }
-
-    // Record 0 (not REVIEW_PACK_CREDITS): the export-pack refund flow
-    // picks the newest fulfilled session with credits_granted > 0, so a
-    // nonzero marker here would let a review purchase be mistaken for an
-    // export pack — refunding the wrong charge and revoking export
-    // credits. Review-SKU refunds are manual via the dashboard (D8), so
-    // this row must stay out of that selection; it exists ONLY for
-    // idempotency.
-    await markSessionFulfilled(supabase, session.id, userId, 0);
-    return;
-  }
-
-  // pack — grant credits. Only fulfill paid sessions.
+  // pack / review_pack — a one-time payment that gives credits. Only a paid
+  // session does; the database gives them once, however often the event
+  // comes (billing/packFulfillment.ts).
   if (session.payment_status !== 'paid') return;
-
-  // Idempotency: record fulfilled session ids so a retry can't double-grant.
-  const alreadyFulfilled = await sessionAlreadyFulfilled(supabase, session.id);
-  if (alreadyFulfilled) return;
-
-  // Grant credits atomically (SET export_credits = export_credits + N in
-  // one statement, via the RPC) so two distinct concurrent pack
-  // fulfillments can't lose a grant on a stale read. service_role can run
-  // it; the billing-column guard permits the write.
-  const { error: grantErr } = await supabase.rpc(
-    'grant_export_credits' as never,
-    { p_user_id: userId, p_amount: PACK_EXPORT_CREDITS } as never,
-  );
-  if (grantErr) throw new Error(`pack credit grant: ${grantErr.message}`);
-
-  // Record the Stripe customer id separately (not part of the atomic
-  // credit math). Guarded write, service_role.
-  if (customerId) {
-    await supabase
-      .from('users')
-      .update({ stripe_customer_id: customerId })
-      .eq('id', userId);
-  }
-
-  await markSessionFulfilled(supabase, session.id, userId, PACK_EXPORT_CREDITS);
+  await fulfillPack(supabase, { sessionId: session.id, userId, sku, customerId });
 }
 
 /**
@@ -1206,40 +1142,6 @@ async function refundTerm(
 // recordRefundAndRevoke now lives in billing/refundLedger.ts (the ledger's
 // UNIQUE(stripe_refund_id) is the idempotency gate; the term revoke also
 // writes subscription_status='canceled').
-
-/**
- * Idempotency ledger for pack purchases — a session id that has already
- * granted credits must not grant again. Uses a dedicated table so a
- * webhook retry (or a duplicate delivery) is a no-op. The term path is
- * naturally idempotent (absolute expiry) and does not need this.
- */
-async function sessionAlreadyFulfilled(
-  supabase: SupabaseClient,
-  sessionId: string,
-): Promise<boolean> {
-  const { data } = await supabase
-    .from('billing_fulfilled_sessions')
-    .select('session_id')
-    .eq('session_id', sessionId)
-    .maybeSingle();
-  return !!data;
-}
-
-async function markSessionFulfilled(
-  supabase: SupabaseClient,
-  sessionId: string,
-  userId: string,
-  creditsGranted: number,
-): Promise<void> {
-  const { error } = await supabase
-    .from('billing_fulfilled_sessions')
-    .insert({ session_id: sessionId, user_id: userId, credits_granted: creditsGranted });
-  // A unique-violation here means a concurrent retry already recorded it
-  // — benign, so it's not re-thrown.
-  if (error && !/duplicate key|unique/i.test(error.message)) {
-    throw new Error(`mark fulfilled: ${error.message}`);
-  }
-}
 
 /** Map a SKU to its configured Stripe price id (env-driven). */
 function priceIdForSku(sku: BillingSku | undefined): string | null {

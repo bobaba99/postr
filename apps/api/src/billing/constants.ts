@@ -7,6 +7,10 @@
 /** How many export credits a pack purchase grants. */
 export const PACK_EXPORT_CREDITS = 3;
 
+/** How many review credits a review-pack purchase grants. Placeholder —
+ * repriced from Phase-0 token-cost numbers in Task 28. */
+export const REVIEW_PACK_CREDITS = 3;
+
 /**
  * The pack price in cents (CA$9.99). A self-serve pack refund is always
  * the WHOLE pack (billing/packRefund.ts — never a per-credit proration);
