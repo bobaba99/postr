@@ -1,5 +1,7 @@
 # Postr — Feature Graph & Refactoring Checklist (v2)
 
+**Revised 2026-12-25 — PowerPoint files of plain posters follow the sheet** (`docs/bugs/2026-12-24-powerpoint-text-looser-than-the-poster.md`, `docs/bugs/2026-12-25-lists-lose-their-marks-in-files.md`, `docs/bugs/2026-12-25-soft-line-break-breaks-the-powerpoint-file.md`, `docs/bugs/2026-12-25-empty-layouts-with-a-height-below-zero.md`; owner: "fix"). Every file is written one way now: places, heights and widths come from the sheet (`export/pptx/placesOnSheet.ts`, new), lines are as far apart as there, lists have their marks, and `export/pptx/finishFile.ts` (new; it takes the place of `themePatch.ts` and `look/slidePatch.ts`) tidies the finished file. A look adds its pieces and its colors, and nothing else. A paste turns PowerPoint's soft line break into a line break (`poster/pasteClean.ts`). Updated: §6.8, §6.11.
+
 **Revised 2026-12-25 — Glow up is a tab of its own** (`docs/features/2026-12-24-glow-up.md`; owner: "glow up should be its own tab right before export on the left and the text needs to different, have glow effect (static) as the menu title"). The sidebar has a `glow up` tab right above Export, whose name glows (`glowup/glowing.ts`, new; it stands still); a plain poster gets its first look from `Glow up my poster` in it (`glowup/panel/GlowUpNow.tsx`, new). The button in the top bar is gone (`glowup/GlowUpButton.tsx` deleted), and the Style tab always shows its own content. Updated: the top bar line, the tab rail and Style tab lines, §6.18.
 
 **Revised 2026-12-24 — Glow up in the PowerPoint file, New graphics and New colors** (`docs/features/2026-12-24-glow-up-in-powerpoint.md`, `docs/features/2026-12-24-new-graphics-and-colors.md`; owner: "yes it needs to work with the export too"). The PowerPoint file of a dressed poster has its look as named groups of PowerPoint's own shapes behind the words (`export/pptx/look/*`, new; `glowup/dress.ts` `lookOnPaper`), its charts in the colors that the sheet shows, and its lines as far apart as on the poster; the file of a plain poster is the same as before, and the app's own reader leaves the groups out. Two buttons under the pictures of the looks make other drawings and other colors (`glowup/fresh/*`, new); Main, Dark and Charts have a lock each; an opened piece shows a small picture of each of its drawings. One credit saves one PowerPoint file, with or without a look, or unlocks one poster's PDF with Glow up. Updated: the price sentences (§6.2, §6.3, §6.4, §6.6, §6.8), the PowerPoint reader (§6.9), the export (§6.11), §6.18, §7.
@@ -2060,7 +2062,7 @@ Mounted from: imported `Sidebar.tsx:64`, rendered `Sidebar.tsx:796-802` under `t
 - [ ] `Refund terms` — link — `EditableExportButtons.tsx` — opens `/terms#refunds` in new tab
 - [ ] `Get the term` — button — `EditableExportButtons.tsx` — `startCheckout('term')` → API `createCheckout` (billing) then `window.location.href = url`; guests → `stashCheckoutIntent` + navigate `/auth?plan=term`; disabled until checkbox ticked
 - [ ] `Get the pack` — button — `EditableExportButtons.tsx` — `startCheckout('pack')`, same flow
-- [ ] `✓ Saved` / busy `Building slides…` / `▤ PowerPoint (.pptx)` — button (`data-postr-export-pptx`) — `EditableExportButtons.tsx` — dynamic-imports `@/export/pptx/writer`, and for a poster that wears a look also waits for the drawings (`glowup/loadParts.ts`) and hands the writer the look (`lookOnPaper`, §6.18); builds the file, settles it with the server (`payForExport.ts`: `consumeExportCredit`, 1 export credit with or without a look, or `markPaidExport` on term), then downloads `{title}.pptx`; a guest's click opens the account window (`SecureWorkModal`, reason `export`); disabled when busy/over-112″/no plan
+- [ ] `✓ Saved` / busy `Building slides…` / `▤ PowerPoint (.pptx)` — button (`data-postr-export-pptx`) — `EditableExportButtons.tsx` — dynamic-imports `@/export/pptx/writer`, and for a poster that wears a look also waits for the drawings (`glowup/loadParts.ts`) and hands the writer the look (`lookOnPaper`, §6.18); hands it for every poster where the sheet shows things (`placesOn`, §6.11), as the sheet is when the file is written, or as it was at the click behind Preview; builds the file, settles it with the server (`payForExport.ts`: `consumeExportCredit`, 1 export credit with or without a look, or `markPaidExport` on term), then downloads `{title}.pptx`; a guest's click opens the account window (`SecureWorkModal`, reason `export`); disabled when busy/over-112″/no plan
 - [ ] `✓ Saved` / busy `Writing LaTeX…` / `⌨ LaTeX source (.zip)` — button (`data-postr-export-latex`) and its hint — **not rendered while `LATEX_EXPORT_ENABLED` is false** (fix 25); `handleLatex` imports `@/export/latex/exportLatex` only inside `if (LATEX_EXPORT_ENABLED)`, downloads `{title}-latex.zip`; same credit flow. Locked by `poster/__tests__/latexHidden.test.tsx` (guest, free, pack, term)
 - [ ] paywall panel (heading + copy + checkbox + refund rule + 2 buy buttons) — conditional panel — `EditableExportButtons.tsx` — shown when `!plan.loading && !canExport && !isGuest && !plan.purchaseOnItsWay`; a purchase on its way has its own line in this place (`BILLING_COPY.en.onItsWay`, `i18n/billing.ts`)
 
@@ -2758,9 +2760,12 @@ flowchart LR
   EEB["EditableExportButtons (§6.8)"] -->|"exportPosterPptx"| PW["export/pptx/writer.ts → {title}.pptx"]
   EEB -->|"waitForChartsReadable (record 31 R1-F2, R2-F1)"| CD["charts/chartDrawing.ts (the sheet shown, no chart on it drawing, ≤ 10 s; gone: stop)"]
   EEB -->|"the poster wears a look"| LP["glowup/dress.ts lookOnPaper (§6.18): the look as a paid print shows it"]
-  LP -->|"look: its SVG layer, its colors, and where the sheet drew the words"| PW
+  LP -->|"look: its SVG layer and its colors"| PW
+  EEB -->|"glowup/measure.ts, at the click and again when the file is written"| PS["export/pptx/placesOnSheet.ts: where the sheet drew the words, of every poster"]
+  PS -->|"places"| PW
   PW --> LO["export/pptx/look/lookObjects.ts (readLayer.ts → paths.ts, area.ts, lines.ts → shapeXml.ts): a group of shapes per piece"]
-  LO --> SP["export/pptx/look/slidePatch.ts (first on the slide, behind the words)"]
+  LO --> SP["export/pptx/finishFile.ts (the look first on the slide, behind the words; every file: paragraphs, theme colors, forbidden characters)"]
+  PW --> SP
   PW -->|"drawChart (record 31): read all, then draw"| CP["export/pptx/chartPicture.ts (the editor's chart svg, in the colors the sheet shows → PNG, 300 px/in)"]
   CP --> CF["export/pptx/chartFont.ts (the poster's web font inside the picture)"]
   CP --> RS["export/pptx/rasterizeSvg.ts"]
@@ -2914,13 +2919,17 @@ No UI — logic only. In a file with a look, lines are as thick and as pale as o
 - [ ] `{layoutName}` (one of the six names from masters.ts) — small muted label at top-right of each empty template slide — `templateSlides.ts:202`
 - [ ] Each appended slide is named `{TEMPLATE_SLIDE_PREFIX}{layoutName}` — `templateSlides.ts:198`
 
-#### `export/pptx/themePatch.ts` — post-write theme1.xml colour substitution
+#### `export/pptx/finishFile.ts` — the steps over the finished file
 
-No UI — logic only. Silent-degradation note: failure keeps Office swatches (cosmetic, by design).
+No UI — logic only. For every file: the poster's palette as the theme's colors (an unknown theme keeps the Office swatches, by design), each paragraph's settings once at its start, numbers that count for themselves, line breaks as tall as their letters, and no character that XML forbids. For a dressed poster: the look's objects first on the slide; a slide with another form than expected ends the export: no file, no credit spent.
+
+#### `export/pptx/placesOnSheet.ts` — where the sheet shows things
+
+No UI — logic only. `placesOn(measured, doc)`: how far a long title pushes the rest down, how tall headings, turned texts and tables are, how much room a heading's words have, and where a figure's picture, caption and note are. `NOT_MEASURED` for a sheet that was never on screen: the saved blocks count then.
 
 #### `export/pptx/writer.ts` — PosterDoc → .pptx via pptxgenjs
 
-The option `look` is a dressed poster's look (`glowup/dress.ts` `lookOnPaper`; a plain poster has none). With it the title, the names, the headings and "References" take the look's colors by the sheet's own rules (`glowup/blockColors.ts`, `glowup/lostWords.ts`), lines stand as far apart as on the poster, and every word stands where the sheet shows it: below a title with more lines than its block, inside a table as tall as on the sheet, in a caption and a note (`places`, measured by `glowup/measure.ts`). `headingShape.ts` draws the poster's own line, bar, box or tint of a heading as thick and as pale as the sheet, where the look leaves it to the poster. The look's pieces go in as shapes (`look/*`, below). The file of a plain poster stays as it was.
+Lines stand as far apart as on the poster, and every word stands where the sheet shows it: below a title with more lines than its block, inside a table as tall as on the sheet, in a caption and a note (the option `places`, `placesOnSheet.ts`). `headingShape.ts` draws the poster's own line, bar, box or tint of a heading as thick and as pale as the sheet. The option `look` is a dressed poster's look (`glowup/dress.ts` `lookOnPaper`; a plain poster has none): the title, the names, the headings and "References" take its colors by the sheet's own rules (`glowup/blockColors.ts`, `glowup/lostWords.ts`), its heading lines replace the poster's own, and its pieces go in as shapes (`look/*`, below).
 
 **Copy** (user-facing warnings surfaced in the export UI via `warnings[]`)
 - [ ] `Fonts are referenced by name, not embedded — install "{doc.fontFamily}" (https://fonts.google.com/specimen/{Family+Name}) before opening, or PowerPoint will substitute and reflow lines.` — always-on warning — `writer.ts:617-619`
@@ -2961,11 +2970,11 @@ No UI. `documentHasWebFont(family)` (a loaded FontFace of that family); `embedde
 
 #### `export/pptx/shapeKit.ts` — the emitters' shared pieces (record 31)
 
-No UI. Moved unchanged from `writer.ts`: `Ctx`, `rect`, `pt`, `hex`, `captionSplit`, `captionText`, `addMutedText` (now with an optional turn), `normalizeRotation` (re-exported), `bytesToBase64`. Since Glow up also `Ctx.look` (the look's colors, and the places and heights that the sheet drew), `inset` and `wordBox` (the sheet's margin of 0.1 in) and `lineSpacing`: PowerPoint counts from its own single spacing, about 1.2 times the size of the letters, so a file with a look divides by that. The file of a plain poster keeps its numbers (`docs/bugs/2026-12-24-powerpoint-text-looser-than-the-poster.md`).
+No UI. Moved from `writer.ts`: `Ctx`, `rect`, `pt`, `hex`, `captionSplit`, `captionText`, `addMutedText` (with an optional turn), `normalizeRotation` (re-exported), `bytesToBase64`. `Ctx.places` has the places and heights that the sheet drew, `Ctx.colors` the colors of a look; `inset` and `wordBox` are the sheet's margin of 0.1 in. `lineSpacing`: PowerPoint counts from its own single spacing, about 1.2 times the size of the letters, so a line height is divided by that (`docs/bugs/2026-12-24-powerpoint-text-looser-than-the-poster.md`).
 
 #### `export/pptx/words.ts` — the words of a text as runs for the PowerPoint file
 
-No UI. `paragraphsToTextProps` (re-exported from `writer.ts`) for a plain poster; `shownWords` for one with a look: lists in PowerPoint's own levels, with the sheet's marks, indents and room. Plain files read lists with one level only (`docs/bugs/2026-12-25-lists-lose-their-marks-in-files.md`).
+No UI. `shownWords`: lists in PowerPoint's own levels, with the sheet's marks, indents and room (`docs/bugs/2026-12-25-lists-lose-their-marks-in-files.md`).
 
 #### `export/pptx/look/*` — a look as PowerPoint's own shapes (Glow up, 2026-12-24)
 
@@ -2974,8 +2983,8 @@ No UI. Feature document: `docs/features/2026-12-24-glow-up-in-powerpoint.md`. Ev
 - [ ] `paths.ts`, `area.ts`, `lines.ts` — outlines and their transforms; what cut-off shapes have in common, worked out as polygons (PowerPoint has no clips); lines as areas, broken lines as strokes
 - [ ] `shapeXml.ts` — a shape as a PowerPoint freeform; each object is marked as decoration, so a screen reader passes over it
 - [ ] `lookObjects.ts`, `names.ts` — a group per piece, under its name in the panel: "Glow up: Banner" ("Glow up: Title line" in Close-up), "Glow up: Scenery", "Glow up: Drawing", "Glow up: Bottom border"; the line and the icon of each heading are objects of their own, "Glow up: Heading lines" and "Glow up: Heading icons", to move along with it. Half as large for a poster over 56 in
-- [ ] `slidePatch.ts` — puts them into the finished file as the first objects on the slide, and writes each paragraph's settings once: the lines of a numbered heading hang at the tab stop where its words begin (`headingShape.ts`), and lists count for themselves; a slide with another form than expected ends the export: no file, no credit spent
-- Tests: `export/__tests__/pptxLook.test.ts` (the whole file), `export/pptx/look/__tests__/*` (each step), `glowup/save/__tests__/powerPointFile.test.tsx` and `powerPointLoading.test.tsx` (from the click). Harness: `scripts/glow-up-pptx-check.mjs` compares each look on the poster with LibreOffice's drawing of the file, and `scripts/glow-up-pptx-words.mjs` compares the place and the letters of every word; PowerPoint itself is opened by hand (`docs/manual-test-flows.md` §47)
+- [ ] `../finishFile.ts` puts them into the finished file as the first objects on the slide
+- Tests: `export/__tests__/pptxAsOnSheet.test.ts` (what holds for a plain and for a dressed poster), `export/__tests__/pptxLook.test.ts` (what a look adds), `export/pptx/look/__tests__/*` (each step), `glowup/save/__tests__/powerPointFile.test.tsx` and `powerPointLoading.test.tsx` (from the click). Harness: `scripts/glow-up-pptx-check.mjs` compares each look on the poster with LibreOffice's drawing of the file, and `scripts/glow-up-pptx-words.mjs` compares the place and the letters of every word; PowerPoint itself is opened by hand (`docs/manual-test-flows.md` §47)
 
 #### `export/stripEditorChrome.ts` — no UI, logic only
 
@@ -3006,7 +3015,7 @@ No UI — logic only.
 
 #### `export/richText.ts` — sanitized-HTML → styled-run parser shared by both writers
 
-No UI — logic only. `parseRichText` gives the lines of plain PowerPoint files and of LaTeX files, `linesAsShown` those of a file with a look; both ask `export/listWalker.ts` where a line stands in its lists. Paragraph boundaries: `<br>`, a newline, `<li>`, and since fix 27 `<div>` and `<p>` (a table cell saved before fix 27 can hold the browser's `<div>` from Enter; it was written into the PowerPoint cell as text). The PowerPoint writer's table cells keep their paragraphs (`wordsOf`, `pptx/writer.ts addTable`; they were flattened into one run list, which joined a cell's lines: fix 27).
+No UI — logic only. `linesAsShown` gives the lines of PowerPoint files, `parseRichText` those of LaTeX files (hidden); both ask `export/listWalker.ts` where a line stands in its lists. Paragraph boundaries: `<br>`, a newline, `<li>`, and since fix 27 `<div>` and `<p>` (a table cell saved before fix 27 can hold the browser's `<div>` from Enter; it was written into the PowerPoint cell as text). The PowerPoint writer's table cells keep their paragraphs (`wordsOf`, `pptx/writer.ts addTable`; they were flattened into one run list, which joined a cell's lines: fix 27).
 
 #### `export/units.ts` — unit conversions + the PowerPoint 56-inch ceiling policy
 

@@ -48,9 +48,15 @@ function unwrap(el: Element) {
   el.replaceWith(...Array.from(el.childNodes));
 }
 
-/** Escape plain text for HTML (the characters markup is made of). */
+/**
+ * How PowerPoint writes the line break of Shift and Enter in plain text. The character is invisible in a poster and
+ * forbidden in a PowerPoint file (docs/bugs/2026-12-25-soft-line-break-breaks-the-powerpoint-file.md).
+ */
+const SOFT_LINE_BREAK = /\v/g;
+
+/** Escape plain text for HTML (the characters markup is made of), each line end as one. */
 export function escapeText(text: string): string {
-  return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return text.replace(SOFT_LINE_BREAK, '\n').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 /**
@@ -150,7 +156,7 @@ const byLines = (s: string) => s.replace(/\r\n?|\t/g, '\n').replace(/\n+/g, '\n'
  * HTML's text with its spaces and line breaks as written.
  */
 export function parsePasted(html: string, text = ''): Document {
-  const doc = new DOMParser().parseFromString(html, 'text/html');
+  const doc = new DOMParser().parseFromString(html.replace(SOFT_LINE_BREAK, '<br>'), 'text/html');
   doc.querySelectorAll(NOT_SHOWN).forEach((el) => el.remove());
   const written = byLines(writtenText(doc.body));
   if (!written || !byLines(text).includes(written)) collapseSourceWhitespace(doc.body);

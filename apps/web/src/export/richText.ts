@@ -204,7 +204,7 @@ const STYLE_TAGS = new Set([
  */
 export const parseRichText = (html: string): RichParagraph[] => readRichText(html, oneListAtATime);
 
-/** The lines of a text, with its lists as the poster shows them, for the PowerPoint file of a poster with a look. */
+/** The lines of a text, with its lists as the poster shows them, for PowerPoint files. */
 export const linesAsShown = (html: string): ShownLine[] => readRichText(html, listsAsShown);
 
 function readRichText<Place extends ListPlace>(

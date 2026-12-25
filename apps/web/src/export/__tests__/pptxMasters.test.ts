@@ -229,6 +229,57 @@ describe('theme carries the poster styling to NEW slides', () => {
   });
 });
 
+/** The empty layouts that PowerPoint offers for a new slide: where each of their boxes lies, and the size of the slide. */
+async function layoutsOn(widthIn: number, heightIn: number) {
+  const { entries } = await generate({ widthIn, heightIn });
+  const xml = (part: string) => new DOMParser().parseFromString(decode(entries[part]), 'application/xml');
+  const sides = (element: Element, names: [string, string]) => names.map((name) => Number(element.getAttribute(name))) as [number, number];
+  const boxes = Object.keys(entries).filter((part) => /^ppt\/slideLayouts\/slideLayout\d+\.xml$/.test(part)).flatMap((part) =>
+    [...xml(part).getElementsByTagName('p:sp')].map((shape) => {
+      const [x, y] = sides(shape.getElementsByTagName('a:off')[0]!, ['x', 'y']);
+      const [width, height] = sides(shape.getElementsByTagName('a:ext')[0]!, ['cx', 'cy']);
+      return { x, y, width, height, holdsWords: shape.getElementsByTagName('p:ph').length > 0 };
+    }));
+  return { boxes, slide: sides(xml('ppt/presentation.xml').getElementsByTagName('p:sldSz')[0]!, ['cx', 'cy']) };
+}
+
+describe('the empty layouts for a new slide', () => {
+  // The format forbids a height below zero. On a slide lower than 24.5 inches the boxes for text got one.
+  it.each([
+    ['36 by 24 inches', 36, 24],
+    ['A1 on its side', 33.1, 23.4],
+    ['72 by 48 inches, which PowerPoint takes at half size', 72, 48],
+    ['a slide that somebody brought along', 13.33, 7.5],
+    ['the smallest sheet that Postr draws', 3, 3],
+    ['a strip of 4 by 36 inches', 4, 36],
+    ['a strip of 10 by 57 inches, at half size too', 10, 57],
+  ])('lie on the slide with all their boxes, each with a width and a height: %s', async (_size, widthIn, heightIn) => {
+    const { boxes, slide: [right, bottom] } = await layoutsOn(widthIn, heightIn);
+    expect(boxes.length).toBeGreaterThan(30);
+    const isOnTheSlide = ({ x, y, width, height }: (typeof boxes)[number]) => x >= 0 && y >= 0 && width > 0 && height >= 0 && x + width <= right + 1 && y + height <= bottom + 1;
+    expect(boxes.filter((box) => !isOnTheSlide(box) || (box.holdsWords && box.height === 0))).toEqual([]);
+  });
+
+  it.each([
+    ['a low slide has the widths of a taller one', 'width', [36, 24], [36, 48]],
+    ['a narrow slide has the heights of a wider one, and with them the room for lines', 'height', [10, 48], [48, 48]],
+  ] as const)('are made smaller only along the side that is short of room: %s', async (_which, side, small, roomy) => {
+    const [sides, usual] = await Promise.all([small, roomy].map(async ([width, height]) => (await layoutsOn(width, height)).boxes.map((box) => box[side])));
+    expect(sides).toEqual(usual);
+  });
+
+  it('set lines as far apart and draw the line under a heading as thick and as pale as the sheet', async () => {
+    const { entries } = await generate({ headingStyle: { border: 'bottom', fill: false, align: 'left' } });
+    const layout = layoutsByName(entries).get(LAYOUT_THREE_COL)!;
+    // Lines of 1.15 and 1.55 times the letters; PowerPoint counts from 1.2 times the letters.
+    const spacingOf = (type: string) => new RegExp(`type="${type}"[\\s\\S]*?<a:spcPct val="(\\d+)"`).exec(layout)![1];
+    expect([spacingOf('title'), spacingOf('body')]).toEqual(['95800', '129200']);
+    const [line] = /<a:ln w="\d+".*?<\/a:ln>/s.exec(layout)!;
+    expect(line).toContain(`w="${Math.round(0.15 * 914_400)}"`);
+    expect(line).toContain('<a:alpha val="27000"/>');
+  });
+});
+
 describe('applyThemeColors', () => {
   const p = resolveMasterPalette(makeFixtureDoc().palette);
 

@@ -125,7 +125,7 @@ describe('the drawings of a Glow up', () => {
     const slide = await slideIn(files);
     expect(piecesOf(slide)).toEqual([]);
     expect(letterColor(saying(slide, 'Effects of'), 'Effects of Sample Treatment'), 'the poster’s own color').toBe('1A1A26');
-    expect(settings(saying(slide, 'Our own words'), 'a:spcPct', 'val'), 'the line spacing of a plain file').toEqual(['140000']);
+    expect(settings(saying(slide, 'Our own words'), 'a:spcPct', 'val'), 'lines 1.4 times the letters apart, as on the sheet').toEqual(['116700']);
     expect(load).not.toHaveBeenCalled();
   });
 });
@@ -233,6 +233,7 @@ describe('another poster that is opened while the export waits', () => {
     letArrive();
     const slide = await slideIn(files);
     expect(saying(slide, 'Effects of Sample Treatment')).toBeTruthy();
+    expect(saying(slide, 'Methods we used').place[3], 'as tall as its own sheet drew it, on a block of 3 inches').toBe(inches(1.2));
     expect(slide.some(({ element }) => element.textContent?.includes('Quite another poster'))).toBe(false);
     expect(names).toEqual(['Lab_meeting_draft_v3.pptx']);
     expect(servers.countOf('consume-credit')).toBe(1);

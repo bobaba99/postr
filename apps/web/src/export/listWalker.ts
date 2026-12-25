@@ -40,7 +40,7 @@ export interface ListWalker<Place> {
 }
 
 /**
- * The way of plain PowerPoint files and of LaTeX files. It knows one list at a time: the items after an inner list lose
+ * The way of LaTeX files, an export that is hidden. It knows one list at a time: the items after an inner list lose
  * their marks, and every line of an item has one (docs/bugs/2026-12-25-lists-lose-their-marks-in-files.md).
  */
 export function oneListAtATime(text: OpenText): ListWalker<ListPlace> {

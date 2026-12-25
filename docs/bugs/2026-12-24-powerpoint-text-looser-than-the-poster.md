@@ -1,6 +1,6 @@
 ---
-summary: A plain poster's PowerPoint file differs from the poster (looser lines, thin heading lines, names across a long title, low tables, notes over the next heading); fixed for files with Glow up
-status: open
+summary: A plain poster's PowerPoint file differed from the poster (looser lines, thin heading lines, names across a long title, low tables, notes over the next heading); every file takes places, lines and widths from the sheet now
+status: fixed
 ---
 
 # A plain poster's PowerPoint file differs from the poster
@@ -75,7 +75,7 @@ in another color, weight, slant or size than on the sheet. The same posters with
 - **Method:** in files with Glow up, a tab and a hanging indent at the place where the sheet has the words of a heading,
   and a frame as wide as these words need; the sheet's indent for lists, and its room above and below them; lowered
   letters as low as there; a picture's own proportions; the middle of a turned text where the sheet has it; and each
-  paragraph's settings once (`tidied` in `export/pptx/look/slidePatch.ts`). The check now compares every word, list
+  paragraph's settings once (`tidied`, today in `export/pptx/finishFile.ts`). The check now compares every word, list
   numbers and turned words included, and has eleven more posters with these cases.
 - **Result:** on 12 posters with these cases, the stricter check finds 45 of 130 parts out of place before, and 79 words
   or list marks that are missing or besides; after, 0 and 0. All 34 posters in four looks, 30,040 words: 0 missing, 0 parts
@@ -83,26 +83,54 @@ in another color, weight, slant or size than on the sheet. The same posters with
   one word apart (user-long, texts-lists).
 - **Fixed:** in files with Glow up.
 
+### Attempt 4 (2026-12-25, plain files)
+
+- **Hypothesis:** the way of the files with Glow up is right for every file, and a look only adds its pieces and colors.
+- **Method:** one way of writing in place of two. The sheet is measured for plain posters too, at the click and again when
+  the file is written; the old way is gone from `writer.ts`, `shapeKit.ts`, `headingShape.ts`, `tableBorders.ts`,
+  `words.ts` and `masters.ts`. 153 tests ask the same of a plain and of a dressed poster: 72 of them were red on the
+  code before. Then the browser check on all 34 practice posters, plain and with the Day look.
+- **Result:** the table above, for plain files: 361 of 435 parts out of place before, 0 after; words on each other in 9
+  files, 0 after; 83 parts in another style, 0 after; 7,510 words, 0 missing. With Day: 0, 0, 0 and 0, as before. In both,
+  two lines that are full to within half a percent break one word apart (MEASURED). Reading the places off the sheet
+  takes 1 ms on the first poster, 16 ms with 60 more blocks of 400 words (MEASURED in Chromium). 32 of 32 mistakes
+  planted in the new code are noticed by the tests.
+- **Fixed:** yes, in every file.
+
 ## Cause
 
-In `export/pptx/`, `styleOptions` (`shapeKit.ts`) and `addAuthors` (`writer.ts`) pass on a CSS line height as
-`lineSpacingMultiple`, and the references get a fixed 1.2 where the sheet has 1.15. `addHeading` (`headingShape.ts`) takes
+In `export/pptx/`, `styleOptions` (`shapeKit.ts`) and `addAuthors` (`writer.ts`) passed on a CSS line height as
+`lineSpacingMultiple`, and the references got a fixed 1.2 where the sheet has 1.15. `addHeading` (`headingShape.ts`) took
 widths in points that the poster has in tenths of an inch: 1, 2.4 and 2.5 pt for 1.5, 3 and 3 units (`headingBorderStyle`
-in `poster/blocks.tsx`). The writer also reads every block's saved place and height, which the sheet corrects when it
+in `poster/blocks.tsx`). The writer also read every block's saved place and height, which the sheet corrects when it
 draws (`effectiveTop` in `poster/blockGeometry.ts` for the title that pushes the rest).
 
-**Same cause elsewhere:** `masters.ts` hands on the same line heights for the layouts that empty slides start from.
+**Same cause elsewhere:** `masters.ts` handed on the same line heights for the layouts that empty slides start from; fixed
+here too. The slides of paper-to-slides (hidden) have a writer of their own, `deckWriter.ts`, which hands them on.
 
 ## Fix
 
-Files with Glow up have it already: everything behind `ctx.look` in `export/pptx/writer.ts`, `shapeKit.ts` and
-`headingShape.ts`. For plain files: measure the sheet for them too, and take the same way.
+The owner said "fix" on December 25, 2026. `glowup/measure.ts` reads the sheet, `export/pptx/placesOnSheet.ts` says what
+the writer needs of it, and `export/pptx/finishFile.ts` goes over the finished file: each paragraph's settings once, at
+its start. The file shows the poster as it is when the file is written. Behind Preview, or once another poster is open,
+it shows the poster as it was at the click, words and places from the same moment. If the sheet was never on screen, the
+file is written from the saved blocks, as before.
+
+**Guarded by:** `is the same for both but for the look’s pieces and its colors`,
+`stand in lines as far apart as there: %s`,
+`below a title with more lines than its block, everything but the title is as far down as the sheet pushes it`,
+`stands with its caption and its note where the sheet has them, at %s`,
+`a heading of a plain poster has %s under it, where and as thick as on the sheet` in
+`apps/web/src/export/__tests__/pptxAsOnSheet.test.ts`, and through the editor's own button
+`below a title with more lines than its block, every word stands where the sheet pushed it, and so does a look` in
+`apps/web/src/glowup/save/__tests__/powerPointFile.test.tsx`.
 
 ## Still open
 
-- The owner's yes for plain files.
-- The library writes a paragraph's settings before every run of that paragraph; the file format has them once, at its
-  start, as files with Glow up do. PowerPoint's reaction is UNVERIFIED; the library is in wide use.
+- Microsoft PowerPoint itself: UNVERIFIED. LibreOffice draws the files, and the published schema of the format reads them.
+- A PowerPoint file that somebody saved before December 25, 2026 stays as it is; a new export has the new places.
+- A turned figure keeps an estimate for the place of its caption, and a picture that covers its area (`cover`) is
+  stretched, in every file.
 
 ## Lesson
 

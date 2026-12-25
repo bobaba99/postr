@@ -1,6 +1,6 @@
 ---
-summary: The PowerPoint file of a low plain poster (a slide under 24.5 inches) offers empty layouts with boxes of a height below zero, which the format forbids; fixed for files with Glow up
-status: open
+summary: The PowerPoint file of a low plain poster (a slide under 24.5 inches) offered empty layouts with boxes of a height below zero, which the format forbids; the layouts fit the slide of every file now
+status: fixed
 ---
 
 # Empty layouts with a height below zero in PowerPoint files
@@ -55,42 +55,46 @@ With Glow up, seven posters from 24 × 18 to 60 × 40 inches: 0 and 0. On a plai
   tests: a low slide keeps the widths, a narrow one keeps the heights.
 - **Result:** 0 of 22,388 sizes lose a line. In 7,338,464 boxes, 0 lie off the slide, 0 have a side of zero or below,
   and 0 lie on each other. The same check on the old code finds the heights below zero of the table above.
-- **Fixed:** in files with Glow up, which are new. Plain files wait for the owner's yes.
+- **Fixed:** in files with Glow up, which are new.
+
+### Attempt 3 (2026-12-25, plain files)
+
+- **Hypothesis:** plain files need the same layouts.
+- **Method:** `buildMasters` is the fitting one for every poster; the five posters of the table above, saved plain.
+- **Result:** 52 boxes in each file, 0 with a height or a width below zero, 0 that begin below the slide (MEASURED).
+- **Fixed:** yes, in every file.
 
 ## Cause
 
-`buildMasters` in `apps/web/src/export/pptx/masters.ts` takes the title band, the headings and the gaps as fixed inches
-and gives the text what remains of the height: in the layout "Billboard", 0.58 of the slide's height less 14.2 inches.
+`buildMasters` in `apps/web/src/export/pptx/masters.ts` took the title band, the headings and the gaps as fixed inches
+and gave the text what remains of the height: in the layout "Billboard", 0.58 of the slide's height less 14.2 inches.
 
-**Same cause elsewhere:** what remains after a subtraction fell below zero in two more places, both in files with
-Glow up, and both are fixed here:
+**Same cause elsewhere:** what remains after a subtraction fell below zero in three more places, all fixed here:
 
 - The frame of a heading takes 2 or 3 units of its width. In a block of 1 or 2 units, which an imported PowerPoint file
   can bring, the frame got a width of up to 0.2 inches below zero. It keeps one unit now.
 - A wide picture can be dragged so small that no height is left. The sheet shows nothing of it, and the file had it 1 by
   1 inch large, or 0.001 inches below zero in width. It has a side of 0.001 inches now.
 
-One place is left, in plain files too: a turned figure with its caption at the side, in a block under 0.1 inches wide.
-That takes an imported file and then a change to a far smaller sheet. The slides of paper-to-slides have one fixed size
-(INSPECTED).
+- A turned figure with its caption at the side, in a block narrower than the gap between the two: the gap takes a tenth
+  of such a block at most.
+
+The slides of paper-to-slides have one fixed size (INSPECTED).
 
 ## Fix
 
-`buildFittingMasters` in the same file draws the layouts for a slide of at least 24 by 33 inches, about the smallest
-sides on Postr's list, then makes them smaller along the side that is short of room. At the sizes on the list, the
-layouts are the same as before. Files with Glow up use it. For plain files: call it for every poster in `writer.ts`, and
-take out `buildMasters` as a name of its own.
+`buildMasters` draws the layouts for a slide of at least 24 by 33 inches, about the smallest sides on Postr's list, then
+makes them smaller along the side that is short of room. At the sizes on the list the boxes are where they were.
 
-**Guarded by** four tests in `apps/web/src/export/__tests__/pptxLook.test.ts`, for files with Glow up:
-`lie on the slide with all their boxes, each with a width and a height: %s`,
-`are made smaller only along the side that is short of room: %s`,
-`keeps a width above zero in each of its parts where its block is narrower than the frame: %s, %s wide` and
-`a picture that %s on the sheet is so in the file too`. A fifth keeps the usual sizes:
-`are those of a plain poster at the sizes on Postr’s list: %s`.
+**Guarded by:** `lie on the slide with all their boxes, each with a width and a height: %s` and
+`are made smaller only along the side that is short of room: %s` in `apps/web/src/export/__tests__/pptxMasters.test.ts`;
+`keeps a width above zero in each of its parts where its block is narrower than the frame: %s, %s wide`,
+`a picture that %s on the sheet is so in the file too` and
+`that somebody turned, in a block narrower than the gap beside its caption, keeps a width above zero` in
+`pptxAsOnSheet.test.ts`.
 
 ## Still open
 
-- The owner's yes for plain files.
 - What PowerPoint itself says about such a file: UNVERIFIED.
 - The letters in the layouts keep the poster's own size. On a slide under about 19 inches high, some boxes are lower than
   one line of them.

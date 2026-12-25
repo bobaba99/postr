@@ -9,7 +9,6 @@ import { plainText } from '@/poster/startingText';
 import { usePosterStore } from '@/stores/posterStore';
 import { SheetNotShownError } from '@/charts/chartDrawing';
 import { drawLook, type BlockColors } from './drawing/lookLayer';
-import type { BlockBox, FigureBox } from './drawing/placement';
 import { CLIP_ID, useGlowUpStore } from './glowUpStore';
 import { readColor, readLook } from './look';
 import { followTitle } from './lookChanges';
@@ -63,44 +62,15 @@ export interface LookOnPaper {
   /** The inside of the SVG layer. */
   markup: string;
   colors: BlockColors;
-  places: PlacesOnSheet;
-}
-
-/** What the saved numbers of a poster do not tell: where the sheet draws what grows with its words. By the id of the block. */
-export interface PlacesOnSheet {
-  /** How far a title with more lines than its block pushes everything else down (poster/blockGeometry.ts, effectiveTop). */
-  titleOverflow: number;
-  /** Of headings, and of turned blocks: those turn around the middle of what the sheet draws. */
-  heights: Readonly<Record<string, number>>;
-  /** Of headings with a number: how far from its left edge the words begin. */
-  wordsBesideNumber: Readonly<Record<string, number>>;
-  /** Of headings: how wide the room for the words is, which may be more than their block has. */
-  wordsWidth: Readonly<Record<string, number>>;
-  /** Upright ones with a caption, a note or rows. */
-  figures: Readonly<Record<string, FigureBox>>;
 }
 
 /** The poster's look for a file that is not a copy of the sheet; null for a plain poster. The poster on screen stays as it is. */
-export function lookOnPaper(sheet: HTMLElement | null, doc: PosterDoc): LookOnPaper | null {
+export function lookOnPaper(measured: MeasuredSheet | null, doc: PosterDoc): LookOnPaper | null {
   const saved = readLook(doc.look);
   if (!saved) return null;
-  const measured = sheet ? measuredNow(sheet) : null;
-  if (!measured) throw new SheetNotShownError(sheet ? 'hidden' : 'gone');
+  if (!measured) throw new SheetNotShownError('hidden');
   const { look, drawn } = drawOn(measured, doc, saved, { forPaidPrint: true, forOtherComputers: true });
-  return { look, markup: drawn.markup, colors: drawn.colors, places: placesOf(measured, doc) };
-}
-
-function placesOf({ blocks }: MeasuredSheet, doc: PosterDoc): PlacesOnSheet {
-  const heightOf = ({ h, turnedHeight }: BlockBox) => turnedHeight ?? h;
-  const title = doc.blocks.find((block) => block.type === 'title');
-  const shownTitle = blocks.find((block) => block.id === title?.id);
-  return {
-    titleOverflow: title && shownTitle ? Math.max(0, heightOf(shownTitle) - title.h) : 0,
-    heights: Object.fromEntries(blocks.filter(({ type, turnedHeight }) => type === 'heading' || turnedHeight).map((block) => [block.id, heightOf(block)])),
-    wordsBesideNumber: Object.fromEntries(blocks.flatMap(({ id, wordsBesideNumber }) => (wordsBesideNumber ? [[id, wordsBesideNumber]] : []))),
-    wordsWidth: Object.fromEntries(blocks.flatMap(({ id, wordsWidth }) => (wordsWidth ? [[id, wordsWidth]] : []))),
-    figures: Object.fromEntries(blocks.flatMap(({ id, figure }) => (figure ? [[id, figure]] : []))),
-  };
+  return { look, markup: drawn.markup, colors: drawn.colors };
 }
 
 /** Behind Preview the sheet is hidden, and the last measurement stands. */

@@ -75,7 +75,7 @@ export function readPptx(bytes) {
   for (const m of xml.matchAll(/<a:p>([\s\S]*?)<\/a:p>|<a:p\s[^>]*>([\s\S]*?)<\/a:p>/g)) {
     const body = m[1] ?? m[2] ?? '';
     let t = '';
-    for (const x of body.matchAll(/<a:t>([\s\S]*?)<\/a:t>|<a:br\b[^>]*\/>/g)) t += x[1] !== undefined ? decodeXml(x[1]) : '\n';
+    for (const x of body.matchAll(/<a:t>([\s\S]*?)<\/a:t>|<a:br\b[^>]*>/g)) t += x[1] !== undefined ? decodeXml(x[1]) : '\n';
     if (t) paras.push(t);
   }
   // Each text shape: its box (before its turn) and turn, and its text.
@@ -85,7 +85,7 @@ export function readPptx(bytes) {
     const ext = /<a:ext cx="(\d+)" cy="(\d+)"\s*\/>/.exec(body);
     const rot = /<a:xfrm\b[^>]*\brot="(-?\d+)"/.exec(body);
     let t = '';
-    for (const x of body.matchAll(/<a:t>([\s\S]*?)<\/a:t>|<a:br\b[^>]*\/>|<\/a:p>/g)) t += x[1] !== undefined ? decodeXml(x[1]) : '\n';
+    for (const x of body.matchAll(/<a:t>([\s\S]*?)<\/a:t>|<a:br\b[^>]*>|<\/a:p>/g)) t += x[1] !== undefined ? decodeXml(x[1]) : '\n';
     return {
       box: off && ext ? [Number(off[1]), Number(off[2]), Number(ext[1]), Number(ext[2])].map((v) => r3(v / EMU_PER_IN)) : null,
       rot: rot ? Number(rot[1]) / 60000 : 0,

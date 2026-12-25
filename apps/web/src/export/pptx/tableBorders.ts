@@ -21,19 +21,10 @@ export type CellBorders = [PptxBorder, PptxBorder, PptxBorder, PptxBorder];
 
 const NONE: PptxBorder = { type: 'none' };
 
-interface Lines {
-  /** Points. */
-  thin: number;
-  mid: number;
-  heavy: number;
-  /** How much of its color a thin line has; the rest is paper. */
-  strength: number;
-}
-
-/** As the sheet draws them, in poster units; a unit is a tenth of an inch. */
-const SHOWN: Lines = { thin: unitsToPoints(0.8), mid: unitsToPoints(1), heavy: unitsToPoints(1.5), strength: 1 / 3 };
-/** A plain poster's file takes the units for points (docs/bugs/2026-12-24-powerpoint-text-looser-than-the-poster.md). */
-const SAVED: Lines = { thin: 0.75, mid: 1, heavy: 1.5, strength: 1 };
+/** How thick the sheet draws its lines, in poster units; a unit is a tenth of an inch. */
+const THICKNESS = { thin: 0.8, mid: 1, heavy: 1.5 };
+/** How much of its color a thin line has there; the rest is paper. */
+const THIN_STRENGTH = 1 / 3;
 
 interface ResolvedFlags {
   isCustom: boolean;
@@ -91,7 +82,6 @@ function resolveFlags(data: TableData): ResolvedFlags {
  * the canvas renderer rule-for-rule. `scale` is the PPTX geometry
  * scale (0.5 for halved posters) applied to rule weights so a
  * half-size file prints back at the intended weight at 200%.
- * `asShown`, for a poster with a look: as thick and as pale as on the sheet.
  */
 export function tableCellBorders(
   data: TableData,
@@ -99,17 +89,16 @@ export function tableCellBorders(
   c: number,
   palette: Palette,
   scale: number,
-  asShown = false,
 ): CellBorders {
   const f = resolveFlags(data);
-  const lines = asShown ? SHOWN : SAVED;
   const mutedHex = cssColorToHex6(palette.muted) ?? '888888';
   const primaryHex = cssColorToHex6(palette.primary) ?? '111111';
   const paperHex = cssColorToHex6(palette.bg) ?? 'FFFFFF';
-  const thinHex = cssColorToHex6(mix(`#${paperHex}`, `#${mutedHex}`, lines.strength))!;
-  const thin: PptxBorder = { type: 'solid', color: thinHex, pt: lines.thin * scale };
-  const heavy: PptxBorder = { type: 'solid', color: primaryHex, pt: lines.heavy * scale };
-  const mid: PptxBorder = { type: 'solid', color: primaryHex, pt: lines.mid * scale };
+  const thinHex = cssColorToHex6(mix(`#${paperHex}`, `#${mutedHex}`, THIN_STRENGTH))!;
+  const line = (color: string, units: number): PptxBorder => ({ type: 'solid', color, pt: unitsToPoints(units) * scale });
+  const thin = line(thinHex, THICKNESS.thin);
+  const heavy = line(primaryHex, THICKNESS.heavy);
+  const mid = line(primaryHex, THICKNESS.mid);
 
   let top: PptxBorder = NONE;
   let right: PptxBorder = NONE;

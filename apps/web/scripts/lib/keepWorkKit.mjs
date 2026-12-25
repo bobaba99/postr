@@ -250,7 +250,7 @@ export function pptxParagraphs(bytes) {
     for (const m of xml.matchAll(/<a:p>([\s\S]*?)<\/a:p>|<a:p\s[^>]*>([\s\S]*?)<\/a:p>/g)) {
       const body = m[1] ?? m[2] ?? '';
       let text = '';
-      for (const t of body.matchAll(/<a:t>([\s\S]*?)<\/a:t>|<a:br\b[^>]*\/>/g)) text += t[1] !== undefined ? decodeXml(t[1]) : '\n';
+      for (const t of body.matchAll(/<a:t>([\s\S]*?)<\/a:t>|<a:br\b[^>]*>/g)) text += t[1] !== undefined ? decodeXml(t[1]) : '\n';
       if (text) out.push(text);
     }
   }
@@ -271,7 +271,7 @@ export function pptxLines(bytes) {
     for (const m of xml.matchAll(/<a:p>([\s\S]*?)<\/a:p>|<a:p\s[^>]*>([\s\S]*?)<\/a:p>|<a:p\/>/g)) {
       const body = m[1] ?? m[2] ?? '';
       let text = '';
-      for (const t of body.matchAll(/<a:t>([\s\S]*?)<\/a:t>|<a:br\b[^>]*\/>/g)) text += t[1] !== undefined ? decodeXml(t[1]) : '\n';
+      for (const t of body.matchAll(/<a:t>([\s\S]*?)<\/a:t>|<a:br\b[^>]*>/g)) text += t[1] !== undefined ? decodeXml(t[1]) : '\n';
       out.push(...text.split('\n'));
     }
   }

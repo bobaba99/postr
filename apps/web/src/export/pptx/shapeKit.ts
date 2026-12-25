@@ -10,11 +10,12 @@
 import type PptxGenJS from 'pptxgenjs';
 import type { Block, PosterDoc, TypeStyle } from '@postr/shared';
 import { unitsToInches, unitsToPoints } from '../units';
-import { cssColorToHex6, linesAsShown, parseRichText } from '../richText';
+import { cssColorToHex6, linesAsShown } from '../richText';
 import type { ResolvedAsset } from '../resolveAssets';
-import type { LookOnPaper } from '@/glowup/dress';
+import type { BlockColors } from '@/glowup/drawing/lookLayer';
 import type { Box } from '@/glowup/drawing/types';
-import { paragraphsToTextProps, shownWords, wordsAsSaved, type Words } from './words';
+import type { PlacesOnSheet } from './placesOnSheet';
+import { shownWords, type Words } from './words';
 import type { PptxExportOptions } from './writer';
 
 export interface Ctx {
@@ -30,8 +31,9 @@ export interface Ctx {
   headingNumbers: Record<string, number>;
   assets: Map<string, ResolvedAsset>;
   options: PptxExportOptions;
-  /** The colors the words take from the poster's Glow up, and where the sheet draws what grows with its words. */
-  look?: LookOnPaper['colors'] & LookOnPaper['places'];
+  /** What the words take from the poster's Glow up; nothing on a plain poster. */
+  colors: BlockColors;
+  places: PlacesOnSheet;
   warnings: string[];
 }
 
@@ -56,37 +58,25 @@ export const pt = (sizeUnits: number, s: number): number =>
 /** What PowerPoint calls single spacing, as a share of the font's size: about this much for every font. */
 const SINGLE_SPACING = 1.2;
 
-/**
- * The sheet counts a line's height from the size of its letters, PowerPoint
- * from single spacing. A plain poster's file still takes the sheet's number as
- * it is, so its lines lie further apart than on the poster
- * (docs/bugs/2026-12-24-powerpoint-text-looser-than-the-poster.md).
- */
-export const lineSpacing = (lineHeight: number, ctx: Ctx): number =>
-  ctx.look ? Math.round((lineHeight / SINGLE_SPACING) * 1000) / 1000 : lineHeight;
+/** The sheet counts a line's height from the size of its letters, PowerPoint from single spacing. */
+export const lineSpacing = (lineHeight: number): number => Math.round((lineHeight / SINGLE_SPACING) * 1000) / 1000;
 
 /** How far words begin from the edges of their box, in poster units. The library takes left, right, bottom, top. */
 export const inset = (ctx: Ctx, side: number, below = 0.5, above = below): [number, number, number, number] =>
   [pt(side, ctx.scale), pt(side, ctx.scale), pt(below, ctx.scale), pt(above, ctx.scale)];
 
-/**
- * A block's box for its words, which the sheet begins one unit inside. A plain
- * poster's file has PowerPoint's own margins: those are as wide at full size,
- * and twice as wide in a file at half size.
- */
+/** A block's box for its words, which the sheet begins one unit inside. */
 export function wordBox(b: Block, ctx: Ctx, { outside, above }: Pick<Words, 'outside' | 'above'> = { outside: 0, above: 0 }): SubBox & Pick<PptxGenJS.TextPropsOptions, 'margin'> {
-  const shownHeight = b.rotation ? ctx.look?.heights[b.id] : undefined; // it turns around its middle
+  const shownHeight = b.rotation ? ctx.places.heights[b.id] : undefined; // it turns around its middle
   const box = { x: b.x - outside, y: b.y, w: b.w + outside, h: shownHeight ?? b.h };
-  return { ...rect(box, ctx.scale), ...(ctx.look && { margin: inset(ctx, 1, 0.5, 0.5 + above) }) };
+  return { ...rect(box, ctx.scale), margin: inset(ctx, 1, 0.5, 0.5 + above) };
 }
 
-/** The words of a text, a note or a cell: as the sheet shows them on a poster with a look. `size`: of the letters, in poster units. */
-export const wordsOf = (html: string, size: number, ctx: Ctx): Words =>
-  ctx.look ? shownWords(linesAsShown(html), size, ctx.scale) : wordsAsSaved(parseRichText(html));
+/** The words of a text, a note or a cell. `size`: of the letters, in poster units. */
+export const wordsOf = (html: string, size: number, ctx: Ctx): Words => shownWords(linesAsShown(html), size, ctx.scale);
 
 /** The words of a title or a heading, where the sheet shows the line ends of a pasted text as spaces. */
-export const wordsInOneGo = (html: string, size: number, ctx: Ctx): Words =>
-  wordsOf(ctx.look ? html.replace(/[ \t\r\n]+/g, ' ') : html, size, ctx);
+export const wordsInOneGo = (html: string, size: number, ctx: Ctx): Words => wordsOf(html.replace(/[ \t\r\n]+/g, ' '), size, ctx);
 
 export const hex = (css: string | null | undefined, fallback: string): string =>
   cssColorToHex6(css ?? null) ?? fallback;
@@ -102,7 +92,7 @@ export function styleOptions(
     bold: style.weight >= 600,
     italic: style.italic,
     color: hex(style.color, fallbackColor),
-    lineSpacingMultiple: lineSpacing(style.lineHeight, ctx),
+    lineSpacingMultiple: lineSpacing(style.lineHeight),
   };
 }
 
@@ -113,13 +103,14 @@ export const orEmptyRun = (runs: PptxGenJS.TextProps[]): PptxGenJS.TextProps[] =
 /** Caption layout: returns caption + content + note boxes within the
  *  block frame, mirroring the canvas CaptionWrapper geometry. The
  *  note always sits directly under the content (canvas keeps body +
- *  note in one vertical sub-column regardless of caption side). On a
- *  poster with a look they are where the sheet drew them. */
+ *  note in one vertical sub-column regardless of caption side). They
+ *  are where the sheet drew them; a turned figure, and a poster whose
+ *  sheet was not measured, get an estimate. */
 export function captionSplit(
   b: Block,
   ctx: Ctx,
 ): { caption: SubBox | null; content: SubBox; note: SubBox | null } {
-  const shown = ctx.look?.figures[b.id];
+  const shown = ctx.places.figures[b.id];
   if (shown) {
     // A picture can be dragged so flat that the sheet shows nothing of it. The library writes a size of 0 as one inch.
     const least = 0.01;
@@ -142,9 +133,10 @@ export function captionSplit(
   }
   if (position === 'left' || position === 'right') {
     const capW = box.w * 0.35;
-    const contentW = box.w - capW - gap;
-    const capX = position === 'left' ? box.x : box.x + contentW + gap;
-    const contentX = position === 'left' ? box.x + capW + gap : box.x;
+    const between = Math.min(gap, box.w * 0.1); // in a block as narrow as a letter, something is left for the figure
+    const contentW = box.w - capW - between;
+    const capX = position === 'left' ? box.x : box.x + contentW + between;
+    const contentX = position === 'left' ? box.x + capW + between : box.x;
     const content = { x: contentX, y: box.y, w: contentW, h: box.h };
     return {
       caption: { x: capX, y: box.y, w: capW, h: box.h },
@@ -179,10 +171,6 @@ const mutedSize = (ctx: Ctx): number => Math.round(ctx.doc.styles.body.size * 0.
 
 export function captionText(b: Block, ctx: Ctx, label: 'Figure' | 'Table'): Words {
   const text = `${label} ${ctx.captionNumbers[b.id]}. `;
-  if (!ctx.look) {
-    const words = paragraphsToTextProps(parseRichText(b.caption ?? ''));
-    return { runs: [{ text, options: { bold: true } }, ...words], outside: 0, above: 0 };
-  }
   // On the sheet, "Figure 1." stands upright and in the color of the text.
   const options = { bold: true, italic: false, color: hex(ctx.doc.palette.primary, '111111') };
   return shownWords(linesAsShown(b.caption ?? ''), mutedSize(ctx), ctx.scale, { text, options });
@@ -199,9 +187,8 @@ export function addMutedText(
   rotate?: number,
 ): void {
   const sticksOut = unitsToInches(outside) * ctx.scale;
-  // The library slants every run of a slanted box, also one that is to stand
-  // upright, so with a look each run says it for itself.
-  const words = orEmptyRun(ctx.look ? runs.map((run) => ({ ...run, options: { ...run.options, italic: run.options?.italic !== false } })) : runs);
+  // The library slants every run of a slanted box, also one that is to stand upright, so each run says it for itself.
+  const words = orEmptyRun(runs).map((run) => ({ ...run, options: { ...run.options, italic: run.options?.italic !== false } }));
   slide.addText(words, {
     ...box,
     x: box.x - sticksOut,
@@ -210,11 +197,10 @@ export function addMutedText(
     fontFace: ctx.font,
     fontSize: pt(mutedSize(ctx), ctx.scale),
     color: hex(ctx.doc.palette.muted, '6B7280'),
-    italic: !ctx.look,
     align: 'left',
     valign: 'top',
-    lineSpacingMultiple: ctx.look && lineSpacing(1.35, ctx),
-    ...(ctx.look && { margin: inset(ctx, 0, 0, above) }),
+    lineSpacingMultiple: lineSpacing(1.35),
+    margin: inset(ctx, 0, 0, above),
   });
 }
 

@@ -186,6 +186,8 @@ function playDrawn(posterW: number, posterH: number, hosts: Record<string, Box>,
     if (part) return at(...part);
     return realRect.call(this);
   };
+  // jsdom has none. The words of these posters stand nowhere: the charts are what counts.
+  Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
   vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element, pseudo?: string | null) => {
     const cs = realStyle.call(window, el, pseudo);
     const part = partOf(el);
@@ -310,6 +312,7 @@ afterEach(() => {
   view?.unmount();
   view = null;
   Element.prototype.getBoundingClientRect = realRect;
+  delete (Range.prototype as Partial<Range>).getClientRects;
   vi.doUnmock('@/charts/chartDrawing');
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -559,7 +562,7 @@ describe('record 31, review round 2 — the export copies the charts only from t
     expect(billing.consumeExportCredit, 'no credit used').not.toHaveBeenCalled();
   }, 15000);
 
-  it('a poster without charts reads nothing off the page: exported at once, the sheet not laid out (Preview, or jsdom)', async () => {
+  it('a poster without charts can do without its sheet: exported at once, the sheet not laid out (Preview, or jsdom)', async () => {
     await openPoster((d) => d);
     expect(d0Charts(), 'precondition: no chart block').toBe(0);
     expect(k.q('#poster-canvas').getBoundingClientRect().width, 'precondition: the sheet reads 0 wide').toBe(0);

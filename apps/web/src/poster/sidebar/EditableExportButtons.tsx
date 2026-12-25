@@ -34,7 +34,9 @@ import { stashCheckoutIntent, type CheckoutPlan } from '@/data/checkoutIntent';
 import { ACCESS_NOW_LINE, REFUND_LINE_BOTH } from '@/data/refundCopy';
 import { GLOW_UP_ENABLED, LATEX_EXPORT_ENABLED } from '@/config/features';
 import { CHART_DRAW_WAIT_MS, ChartsStillDrawingError, SheetNotShownError, editorSheet, waitForChartsReadable } from '@/charts/chartDrawing';
+import { placesOn } from '@/export/pptx/placesOnSheet';
 import { loadParts } from '@/glowup/loadParts';
+import { measureSheet } from '@/glowup/measure';
 import { payForExport } from './payForExport';
 
 type ExportKind = 'latex' | 'pptx';
@@ -52,6 +54,9 @@ interface BuiltFile {
   notes: string[];
   handOver: () => void;
 }
+
+/** Null while the poster is hidden or gone. */
+const measureShown = (sheet: HTMLElement | null) => sheet && measureSheet(sheet);
 
 const IDLE: ExportState = { busy: null, done: null, notes: [], failed: false };
 
@@ -253,8 +258,10 @@ export function EditableExportButtons({
 
   const handlePptx = () =>
     run('pptx', async () => {
-      const wearsLook = GLOW_UP_ENABLED && Boolean(doc!.look);
-      const hasCharts = doc!.blocks.some((b) => b.type === 'chart');
+      const clicked = doc!;
+      const atClick = measureShown(editorSheet());
+      const wearsLook = GLOW_UP_ENABLED && Boolean(clicked.look);
+      const hasCharts = clicked.blocks.some((b) => b.type === 'chart');
       const [{ exportPosterPptx }, { safeFileBaseName }, glowUp] = await Promise.all([
         import('@/export/pptx/writer'),
         import('@/export/posterContent'),
@@ -268,16 +275,19 @@ export function EditableExportButtons({
       // rounds 1 and 2, R1-F2 and R2-F1). The writer reads the charts as
       // soon as this resolves. A poster without charts does not wait.
       if (hasCharts) await waitForChartsReadable(CHART_DRAW_WAIT_MS);
-      // Another poster may be open by now, and its sheet shows other charts and another look.
+      // Another poster may be open by now, and its sheet shows other blocks, other charts and another look.
       const open = usePosterStore.getState();
-      const isOpen = (open.posterId ?? '') === posterId;
-      if (!isOpen && (wearsLook || hasCharts)) throw new SheetNotShownError('gone');
-      // As it is now, and as the sheet shows it: a block may have moved while the writer was loading.
-      const latest = (isOpen && open.doc) || doc!;
-      const { bytes, note, warnings } = await exportPosterPptx(latest, {
+      const sheet = (open.posterId ?? '') === posterId ? editorSheet() : null;
+      if (!sheet && (wearsLook || hasCharts)) throw new SheetNotShownError('gone');
+      // As the poster is now: a block may have moved while the writer was loading. Preview hides the sheet; then the
+      // file, like that of a poster that is no longer open, is as the poster was at the click.
+      const shownNow = measureShown(sheet);
+      const [poster, measured] = shownNow && open.doc ? [open.doc, shownNow] : [clicked, atClick];
+      const { bytes, note, warnings } = await exportPosterPptx(poster, {
         citationStyle,
         attribution: { paidPlan: canExport },
-        look: glowUp?.lookOnPaper(editorSheet(), latest),
+        look: glowUp?.lookOnPaper(measured, poster),
+        places: measured && placesOn(measured, poster),
       });
       return {
         notes: note ? [note, ...warnings] : warnings,

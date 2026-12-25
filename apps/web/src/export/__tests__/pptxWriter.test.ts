@@ -8,8 +8,9 @@
 import { describe, expect, it } from 'vitest';
 import { unzipSync } from 'fflate';
 import { PptxSizeLimitError } from '../units';
-import { exportPosterPptx, normalizeRotation, paragraphsToTextProps } from '../pptx/writer';
-import { parseRichText } from '../richText';
+import { exportPosterPptx, normalizeRotation } from '../pptx/writer';
+import { shownWords } from '../pptx/words';
+import { linesAsShown } from '../richText';
 import { makeFixtureDoc, TINY_PNG_BYTES } from './fixtures';
 
 const decode = (bytes: Uint8Array | undefined): string =>
@@ -30,6 +31,7 @@ describe('exportPosterPptx — unscaled 48×36 poster', () => {
     expect(names).toContain('ppt/slides/slide1.xml');
     expect(names).toContain('docProps/core.xml');
     expect(names.some((n) => n.startsWith('ppt/media/image'))).toBe(true);
+    expect(names.filter((name) => entries[name]!.length === 0), 'a folder of the library, as an empty file').toEqual([]);
   });
 
   it('emits the exact slide size in EMU (48in × 36in)', async () => {
@@ -177,33 +179,27 @@ describe('exportPosterPptx — refusal beyond 112 in', () => {
   });
 });
 
-describe('paragraphsToTextProps', () => {
-  it('maps styles onto pptxgenjs run options', () => {
-    const runs = paragraphsToTextProps(parseRichText('<b>b</b><i>i</i><u>u</u><s>s</s>'));
+describe('the words of a text', () => {
+  const runsOf = (html: string) => shownWords(linesAsShown(html), 2, 1).runs;
+
+  it('keep their styles', () => {
+    const runs = runsOf('<b>b</b><i>i</i><u>u</u><s>s</s>');
     expect(runs[0]?.options).toMatchObject({ bold: true });
     expect(runs[1]?.options).toMatchObject({ italic: true });
     expect(runs[2]?.options).toMatchObject({ underline: { style: 'sng' } });
     expect(runs[3]?.options).toMatchObject({ strike: 'sngStrike' });
   });
 
-  it('maps sub/sup and colors', () => {
-    const runs = paragraphsToTextProps(
-      parseRichText('x<sup>2</sup><span style="color: #c1121f">red</span>'),
-    );
+  it('keep what is lowered, raised or colored', () => {
+    const runs = runsOf('x<sup>2</sup><span style="color: #c1121f">red</span>');
     expect(runs[1]?.options).toMatchObject({ superscript: true });
     expect(runs[2]?.options).toMatchObject({ color: 'C1121F' });
   });
 
-  it('sets breakLine on every paragraph end except the last', () => {
-    const runs = paragraphsToTextProps(parseRichText('one<br>two'));
+  it('end a paragraph at every line end but the last', () => {
+    const runs = runsOf('one<br>two');
     expect(runs[0]?.options?.breakLine).toBe(true);
     expect(runs[1]?.options?.breakLine).toBe(false);
-  });
-
-  it('marks list paragraphs with bullets', () => {
-    const runs = paragraphsToTextProps(parseRichText('<ul><li>a</li></ul><ol><li>n</li></ol>'));
-    expect(runs[0]?.options?.bullet).toBe(true);
-    expect(runs[1]?.options?.bullet).toEqual({ type: 'number' });
   });
 });
 

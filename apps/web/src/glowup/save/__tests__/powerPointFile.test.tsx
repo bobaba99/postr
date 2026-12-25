@@ -1,8 +1,9 @@
 /**
- * What somebody gets who clicks PowerPoint in the Export tab while the poster
- * wears a Glow up. The whole editor and the real writer run; only the download
- * is caught. jsdom has no layout, so playedLayout.ts plays one: every line of
- * words is 12 units tall and every letter 5 wide.
+ * What somebody gets who clicks PowerPoint in the Export tab, for a plain
+ * poster and for one that wears a Glow up. The whole editor and the real
+ * writer run; only the download is caught. jsdom has no layout, so
+ * playedLayout.ts plays one: every line of words is 12 units tall and every
+ * letter 5 wide.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, configure, fireEvent, screen } from '@testing-library/react';
@@ -36,6 +37,7 @@ import { inches, piecesOf, saying, settings } from '@/export/__tests__/slideObje
 import { ACK_BLOCK_ID } from '@/export/ackBlock';
 import { ackMarkDataUri } from '@/export/ackMark';
 import { NoopResizeObserver, makeDoc, nextTask } from '@/poster/__tests__/editorKit';
+import { usePosterStore } from '@/stores/posterStore';
 import { playLayout } from '../../__tests__/playedLayout';
 import { useGlowUpStore } from '../../glowUpStore';
 import { loadParts } from '../../loadParts';
@@ -62,6 +64,7 @@ afterEach(() => {
 });
 
 const base = { imageSrc: null, imageFit: 'contain' as const, tableData: null, content: '' };
+const BOTH = [['a plain poster', undefined], ['a poster with a Glow up', newLook('day', 'cats')]] as const;
 const withBlocks = (...more: Block[]): Partial<PosterDoc> => ({ blocks: [...makeDoc().blocks, ...more] });
 
 describe('what a file costs', () => {
@@ -164,8 +167,9 @@ describe('the icon after a heading', () => {
   });
 });
 
-describe('the words in the file', () => {
+describe.each(BOTH)('the words in the file of %s', (_which, look) => {
   const allTexts: Partial<PosterDoc> = {
+    look,
     ...withBlocks(
       { ...base, id: 'names', type: 'authors', x: 20, y: 80, w: 440, h: 15 },
       { ...base, id: 'photo', type: 'image', x: 20, y: 230, w: 100, h: 60, imageSrc: 'data:image/png;base64,AAAA', caption: 'A cat on a keyboard', captionPosition: 'bottom' },
@@ -190,7 +194,6 @@ describe('the words in the file', () => {
     }
   });
 
-  // In a plain file the writer sets no line spacing for captions (1.2 in the file, 1.35 on the sheet) and counts references with 1.2 (1.15 on the sheet).
   it.each([
     ['a caption', 'photo', 'A cat on a keyboard'],
     ['the references', 'refs', 'DeMeow'],
@@ -201,9 +204,9 @@ describe('the words in the file', () => {
   });
 });
 
-describe('what the file takes from the sheet', () => {
+describe.each(BOTH)('what the file of %s takes from the sheet', (_which, look) => {
   it('a bar beside a heading is as tall as the sheet drew the words, however tall their block is', async () => {
-    const { files } = await openExportTab({ hasTerm: true }, { headingStyle: { border: 'left', fill: false, align: 'left' } });
+    const { files } = await openExportTab({ hasTerm: true }, { look, headingStyle: { border: 'left', fill: false, align: 'left' } });
     await pressPowerPoint();
     const slide = await slideIn(files);
     const words = saying(slide, 'Methods we used');
@@ -211,7 +214,7 @@ describe('what the file takes from the sheet', () => {
     expect(slide[slide.indexOf(words) + 1]!.place[3], 'inside the frame of a tenth of an inch that every block has').toBe(inches(1));
   });
 
-  it('below a title with more lines than its block, every word stands where the sheet pushed it, and so does the look', async () => {
+  it('below a title with more lines than its block, every word stands where the sheet pushed it, and so does a look', async () => {
     const isTitle = (element: Element) => element.matches('[data-block-type="title"]');
     const played = vi.mocked(Element.prototype.getBoundingClientRect).getMockImplementation()!;
     vi.mocked(Element.prototype.getBoundingClientRect).mockImplementation(function (this: Element) {
@@ -221,7 +224,7 @@ describe('what the file takes from the sheet', () => {
     vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function (this: HTMLElement) {
       return isTitle(this) ? 85 : 0;
     });
-    const { files } = await openExportTab({ hasTerm: true });
+    const { files } = await openExportTab({ hasTerm: true }, { look });
     const topOnSheet = (id: string) => parseFloat(sheet().querySelector<HTMLElement>(`[data-block-id="${id}"]`)!.style.top);
     expect(topOnSheet('h1'), 'the title is 25 units taller than its block').toBe(125);
     await pressPowerPoint();
@@ -229,13 +232,14 @@ describe('what the file takes from the sheet', () => {
     for (const [id, words] of [['t1', 'Effects of Sample'], ['h1', 'Methods we used'], ['b1', 'Our own words'], ['b2', 'A second column']] as const) {
       expect(saying(slide, words).place[1], words).toBe(inches(topOnSheet(id) / 10));
     }
-    const line = piecesOf(slide).find(({ name }) => name === 'Glow up: Heading lines')!;
-    expect(line.place[1]).toBeGreaterThan(saying(slide, 'Methods we used').place[1]);
+    const lines = piecesOf(slide).filter(({ name }) => name === 'Glow up: Heading lines');
+    expect(lines).toHaveLength(look ? 1 : 0);
+    for (const line of lines) expect(line.place[1]).toBeGreaterThan(saying(slide, 'Methods we used').place[1]);
   });
 
   it('the note of a table is where the sheet has it, however tall the block of the table was saved', async () => {
     const tableData = { rows: 2, cols: 2, cells: ['Group', 'Naps', 'Cats', '42'], colWidths: null, borderPreset: 'apa' } as Block['tableData'];
-    const { files } = await openExportTab({ hasTerm: true }, withBlocks({ ...base, id: 'tb', type: 'table', x: 250, y: 230, w: 210, h: 90, tableData, note: 'Counted by hand.' }));
+    const { files } = await openExportTab({ hasTerm: true }, { look, ...withBlocks({ ...base, id: 'tb', type: 'table', x: 250, y: 230, w: 210, h: 90, tableData, note: 'Counted by hand.' }) });
     await pressPowerPoint();
     // The played layout puts every part of a block where the block is.
     expect(saying(await slideIn(files), 'Counted by hand.').place).toEqual([25, 23, 21, 1.2].map(inches));
@@ -257,7 +261,7 @@ describe('what the file takes from the sheet', () => {
       return (element as HTMLElement).style.transform === 'rotate(90deg)' ? new Proxy(style, { get: (all, name) => (name === 'height' ? '12px' : Reflect.get(all, name)) }) : style;
     });
     const blocks = makeDoc().blocks.map((block) => (['h1', 'b1'].includes(block.id) ? { ...block, rotation: 90 } : block));
-    const { files } = await openExportTab({ hasTerm: true }, { blocks, headingStyle: { border: 'box', fill: false, align: 'left' } });
+    const { files } = await openExportTab({ hasTerm: true }, { look, blocks, headingStyle: { border: 'box', fill: false, align: 'left' } });
     await pressPowerPoint();
     const slide = await slideIn(files);
     expect(saying(slide, 'Methods we used').place).toEqual([21.5, 101.5, 207, 9].map((units) => inches(units / 10)));
@@ -271,11 +275,25 @@ describe('what the file takes from the sheet', () => {
       const style = styleOf(element, pseudo);
       return element.matches('[data-block-type="heading"] [contenteditable]') ? new Proxy(style, { get: (all, name) => (name === 'width' ? '250px' : Reflect.get(all, name)) }) : style;
     });
-    const { files } = await openExportTab({ hasTerm: true });
+    const { files } = await openExportTab({ hasTerm: true }, { look });
     await pressPowerPoint();
     expect(saying(await slideIn(files), 'Methods we used').place).toEqual([20, 100, 253, 12].map((units) => inches(units / 10)));
   });
 
+  it.each([
+    ['a heading that moves while the file is built is where the sheet has it then', false, 13],
+    ['with Preview opened while the file is built, the sheet is hidden, and the file is as the poster was at the click', true, 10],
+  ])('%s', async (_what, opensPreview, top) => {
+    const { files } = await openExportTab({ hasTerm: true }, { look, headingStyle: { border: 'left', fill: false, align: 'left' } });
+    await pressPowerPoint();
+    act(() => usePosterStore.getState().updateBlock('h1', { y: 130 }));
+    if (opensPreview) fireEvent.click(screen.getByRole('button', { name: /Preview poster/ }));
+    expect(sheet().getBoundingClientRect().width).toBe(opensPreview ? 0 : 480);
+    expect(saying(await slideIn(files), 'Methods we used').place).toEqual([2, top, 21, 1.2].map(inches));
+  });
+});
+
+describe('what the file takes from the look', () => {
   it('with Preview opened right after the click, the sheet is hidden, and the file has the look as it was last drawn', async () => {
     const { files } = await openExportTab({ hasTerm: true });
     await pressPowerPoint();

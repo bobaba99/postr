@@ -7,59 +7,42 @@ import type { Block } from '@postr/shared';
 import { unitsToInches } from '../units';
 import { hex, inset, normalizeRotation, orEmptyRun, pt, rect, styleOptions, wordsInOneGo, type Ctx } from './shapeKit';
 
+/** As tall as the sheet draws the heading, whose block is often taller, and with the frame of the poster's heading style. */
 export function addHeading(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const st = ctx.doc.styles.heading;
   const accent = hex(ctx.doc.palette.accent, '0F4C75');
   const words = withNumber(orEmptyRun(wordsInOneGo(b.content, st.size, ctx).runs), b, ctx);
-  const opts: PptxGenJS.TextPropsOptions = {
+  addInFrame(slide, b, words, {
     ...rect(b, ctx.scale),
-    ...styleOptions({ ...st, color: ctx.look?.headingWords ?? st.color }, ctx, accent),
+    ...styleOptions({ ...st, color: ctx.colors.headingWords ?? st.color }, ctx, accent),
     align: ctx.doc.headingStyle.align === 'center' ? 'center' : 'left',
     valign: 'top',
     rotate: normalizeRotation(b.rotation),
-  };
-  if (ctx.look) addAsShown(slide, b, words, opts, hex(ctx.look.headingLine, accent), ctx);
-  else addAsSaved(slide, b, words, opts, accent, ctx);
+  }, ctx);
 }
 
 /**
- * "1. " and the words. On a poster with a look, a tab stop puts the words where the sheet has them, and later lines
- * begin there too (`setIn` in look/slidePatch.ts). Words in the middle have no such place.
+ * "1. " and the words. A tab stop puts the words where the sheet has them, and later lines begin there too (`setIn` in
+ * finishFile.ts). Words in the middle have no such place, and neither has a heading that was not measured.
  */
 function withNumber(words: PptxGenJS.TextProps[], b: Block, ctx: Ctx): PptxGenJS.TextProps[] {
   const n = ctx.headingNumbers[b.id];
   if (!n || n <= 0) return words;
-  const beside = ctx.doc.headingStyle.align === 'center' ? undefined : ctx.look?.wordsBesideNumber[b.id];
+  const beside = ctx.doc.headingStyle.align === 'center' ? undefined : ctx.places.wordsBesideNumber[b.id];
   if (!beside) return [{ text: `${n}. `, options: {} }, ...words];
   const after = unitsToInches(beside) * ctx.scale;
   return [{ text: `${n}.\t`, options: {} } as PptxGenJS.TextProps, ...words]
     .map(({ text, options }) => ({ text, options: { ...options, tabStops: [{ position: after + (options?.tabStops?.[0]?.position ?? 0) }] } }));
 }
 
-/** A plain poster's file: the frame is as tall as the saved block, and lines are thin (docs/bugs/2026-12-24-powerpoint-text-looser-than-the-poster.md). */
-function addAsSaved(slide: PptxGenJS.Slide, b: Block, words: PptxGenJS.TextProps[], opts: PptxGenJS.TextPropsOptions, color: string, ctx: Ctx): void {
-  const { border, fill } = ctx.doc.headingStyle;
-  slide.addText(words, {
-    ...opts,
-    ...(fill && { fill: { color, transparency: 88 } }),
-    ...(border === 'box' && { line: { color, width: Math.max(0.5, 1 * ctx.scale) } }),
-  });
-  const box = rect(b, ctx.scale);
-  if (border === 'bottom' || border === 'thick') {
-    slide.addShape('line', { ...box, y: box.y + box.h, h: 0, line: { color, width: (border === 'thick' ? 2.4 : 1) * ctx.scale } });
-  } else if (border === 'left') {
-    slide.addShape('line', { ...box, w: 0, line: { color, width: 2.5 * ctx.scale } });
-  }
-}
-
 /**
- * On a poster with a look: as tall as the sheet draws the heading, whose block
- * is often taller, and as thick, as pale and as far from the words as there
+ * The words with the line, bar, box or tint around them, as thick, as pale and as far from the words as on the sheet
  * (headingBorderStyle in poster/blocks.tsx, one unit inside the block).
  */
-function addAsShown(slide: PptxGenJS.Slide, b: Block, words: PptxGenJS.TextProps[], opts: PptxGenJS.TextPropsOptions, color: string, ctx: Ctx): void {
+function addInFrame(slide: PptxGenJS.Slide, b: Block, words: PptxGenJS.TextProps[], opts: PptxGenJS.TextPropsOptions, ctx: Ctx): void {
   const { border, fill } = ctx.doc.headingStyle;
-  const height = ctx.look?.heights[b.id] ?? b.h;
+  const color = hex(ctx.colors.headingLine, hex(ctx.doc.palette.accent, '0F4C75'));
+  const height = ctx.places.heights[b.id] ?? b.h;
   /**
    * A part of the heading, in poster units from the corner of its block. It turns with the block, around the block's
    * middle. In a block narrower than its own frame it stays one unit wide: the format forbids a width below zero.
@@ -77,12 +60,12 @@ function addAsShown(slide: PptxGenJS.Slide, b: Block, words: PptxGenJS.TextProps
 
   // In the middle of its block, a number has a space after it (a quarter of a letter), where the sheet has 4 units. The
   // rest of them stays free at both ends, so the words of a heading of up to two lines have the sheet's room.
-  const beside = ctx.look?.wordsBesideNumber[b.id] ?? 0;
+  const beside = ctx.places.wordsBesideNumber[b.id] ?? 0;
   const spared = beside && opts.align === 'center' ? Math.max(0, 4 - ctx.doc.styles.heading.size / 4) / 2 : 0;
 
   // A word that needs more room than the block has sticks out of it on the sheet. In the file, a wider frame keeps it whole and beside its number.
   const [before, after, above] = border === 'box' ? [8, 8, 5] : [border === 'left' ? 10 : 1, 1, 0.5];
-  const needed = before + beside + (ctx.look?.wordsWidth[b.id] ?? 0) + after;
+  const needed = before + beside + (ctx.places.wordsWidth[b.id] ?? 0) + after;
   const sticksOut = needed > b.w + 0.1;
   const frame: PptxGenJS.TextPropsOptions = {
     ...opts,
@@ -114,7 +97,7 @@ function addAsShown(slide: PptxGenJS.Slide, b: Block, words: PptxGenJS.TextProps
   if (border === 'left') {
     slide.addShape('rect', { ...part(1, 1, 3, height - 2), fill: { color } });
   } else if (border === 'bottom' || border === 'thick') {
-    const looksLine = ctx.look?.headingLine;
+    const looksLine = ctx.colors.headingLine;
     if (looksLine && !b.rotation) return; // the look draws its line in this one's place
     const thickness = border === 'thick' ? 3 : 1.5;
     slide.addShape('line', {
