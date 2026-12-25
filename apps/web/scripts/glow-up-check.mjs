@@ -64,7 +64,7 @@ import { compareSheets, readSheet } from './lib/printPathRead.mjs';
 import { prepareTiming } from './lib/pptxTiming.mjs';
 import { STUDIES } from './lib/glowUpPosters.mjs';
 import { dragDrawing, takenFromBlocks, targetsOf, wordsUnderName } from './lib/glowUpPieces.mjs';
-import { compareInk, contrastOf, inkOf, marksOn, markupOf, settled, SLOW, TOO_BUSY } from './lib/glowUpRead.mjs';
+import { compareInk, contrastOf, inkOf, marksOn, markupOf, pagesAtOnce, settled, SLOW, TOO_BUSY } from './lib/glowUpRead.mjs';
 
 const PORT = 5900;
 /** The addresses of the drawings: the files of the dev server, and the one file of the production build. */
@@ -78,7 +78,7 @@ const EASY_TO_HIT = 8;
 /** Pixels between two readings of a moving drawing that count as the same. */
 const HELD = 1.5;
 /** Editors open at once: more only makes a busy computer slower. */
-const AT_ONCE = 4;
+const AT_ONCE = pagesAtOnce(4);
 const SHEET = '#poster-canvas';
 const PRINTED_SHEET = '#poster-print-root #poster-canvas';
 /** Postr's small logo, a block of its own (export/ackBlock.ts). */

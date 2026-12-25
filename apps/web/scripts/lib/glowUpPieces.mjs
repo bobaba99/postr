@@ -100,6 +100,23 @@ export const wordsUnderName = async (page) => {
   });
 };
 
+/**
+ * Scrolls the drawing to the middle of the window. The frame around the sheet
+ * is scrolled by hand: Firefox stays where it is when a part of an SVG is
+ * asked to scroll into view.
+ */
+const bringDrawingToMiddle = (page) => page.evaluate(() => {
+  const drawing = document.querySelector('[data-postr-look] [data-piece="drawing"]').getBoundingClientRect();
+  let frame = document.querySelector('#poster-canvas').parentElement;
+  while (frame.parentElement && !['auto', 'scroll'].includes(getComputedStyle(frame).overflowX)) frame = frame.parentElement;
+  const place = frame.getBoundingClientRect();
+  frame.scrollBy({
+    left: (drawing.left + drawing.right - place.left - place.right) / 2,
+    top: (drawing.top + drawing.bottom - place.top - place.bottom) / 2,
+    behavior: 'instant',
+  });
+});
+
 const STEPS = 12;
 
 /**
@@ -108,7 +125,7 @@ const STEPS = 12;
  * pointer on the way, in pixels, and what shift is left on the drawing.
  */
 export async function dragDrawing(page, toShare) {
-  await page.evaluate(() => document.querySelector('[data-postr-look] [data-piece="drawing"]').scrollIntoView({ block: 'center', inline: 'center' }));
+  await bringDrawingToMiddle(page);
   // The first one: while the app takes its picture for the dashboard, a copy with the same id hides at the end of the page.
   const sheet = await page.locator('#poster-canvas').first().boundingBox();
   const { width } = page.viewportSize();

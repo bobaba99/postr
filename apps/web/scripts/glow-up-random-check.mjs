@@ -24,7 +24,7 @@
 import { openEditor, REPO, sleep, startHarness, switchesOff, switchOffReason } from './lib/editorHarness.mjs';
 import { STUDIES } from './lib/glowUpPosters.mjs';
 import { clickAnything } from './lib/glowUpRandom.mjs';
-import { compareInk, inkOf, layerOf, markupOf, settled, SLOW, TOO_BUSY } from './lib/glowUpRead.mjs';
+import { compareInk, inkOf, layerOf, markupOf, pagesAtOnce, settled, SLOW, TOO_BUSY } from './lib/glowUpRead.mjs';
 import { POSTERS, prepAssets } from './lib/printPathPosters.mjs';
 import { compareSheets, readSheet } from './lib/printPathRead.mjs';
 
@@ -138,7 +138,7 @@ try {
   const lane = async () => {
     for (let round = rounds.shift(); round; round = rounds.shift()) await oneRound(h, assets, ...round);
   };
-  await Promise.all([lane(), lane(), lane()]);
+  await Promise.all(Array.from({ length: pagesAtOnce(3) }, lane));
   for (const one of observed) process.stdout.write(`[OBSERVED] ${one}\n`);
   for (const fail of controlFails) process.stdout.write(`[ERROR control] ${fail}\n`);
   process.stdout.write(`${total} rounds of ${stepCount} random steps, ${observed.length} claims observed.\n`);

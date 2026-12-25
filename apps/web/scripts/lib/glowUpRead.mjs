@@ -12,6 +12,8 @@ import { decodePNG } from './png.mjs';
 export const SLOW = 90_000;
 /** Supabase's sign-in library throws one of these when a request holds its lock for 5 s. Every answer comes at once here, so only a very busy computer gets there. */
 export const TOO_BUSY = /Lock broken by another request|another request stole it|stolen by another request/;
+/** How many pages to work on at once. One in Firefox: two pages that Playwright drags in at the same moment hear each other's mouse there. */
+export const pagesAtOnce = (most) => (process.env.POSTR_BROWSER === 'firefox' ? 1 : most);
 
 /** What the person at work sees and the poster does not carry. */
 const EDITOR_ONLY = '[data-postr-editor-ui], [data-postr-look-editing], [data-postr-selection-ui], [data-postr-overlay], [data-postr-resize-handle]';
