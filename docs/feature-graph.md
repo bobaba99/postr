@@ -1054,7 +1054,7 @@ flowchart LR
 **Logic (fix 23)**
 - Renewal of stored images: while the poster is open, its stored images are signed again every 40 minutes (`RENEW_SIGNED_IMAGES_MS`, `Editor.tsx:153`; the interval `Editor.tsx:190-201` calls `renewStorageUrls`, `data/posterImages.ts:190`). Signed URLs are cached for 50 minutes; after an account change, the closed page's copy can fetch the images only with a URL signed for the owner (step 9 round 3, S9R3-1).
 - A poster whose closed editor still keeps a change not stored yet opens from that change, as the user left it, with its name (`keptChange`, `Editor.tsx:280`; record 38's correction 1, R1-1): the server's copy is older; the editor that mounts takes the saving over (`hooks/useAutosave.ts` `takeOver`). The kept change is read before the load waits (`Editor.tsx:249`), so one whose write is stored while the load is out still opens (record 38's correction 2, R2-2: the load's answer could be older; MEASURED, `keep-work-check.mjs` L3-inapp-reopen-race, three engines).
-- The signed-in user comes from `useSignedInUser` (`Editor.tsx:175`, §6.14). The load passes `ownerId: row.user_id` to `setPoster` (`Editor.tsx:296`), and `migrateBase64ToStorage` uploads only when the session's user is that owner (`Editor.tsx:109-122`).
+- The signed-in user comes from `useSignedInUser` (`Editor.tsx:175`, §6.14). The load passes `ownerId: row.user_id` to `setPoster` (`Editor.tsx:296`), and `migrateBase64ToStorage` uploads only when the session's user is that owner (`Editor.tsx:109-122`); it then changes the pictures alone, through `settleCopiedFiles` (`poster/useBlockClipboard.ts`), so what was typed meanwhile stays.
 
 #### `pages/Share.tsx` — /s/:slug public read-only viewer
 
@@ -1368,7 +1368,7 @@ A look (Glow up, §6.18) draws under every block and hands the blocks their colo
 - [ ] "Could not save version" — toast — `PosterEditor.tsx` `saveVersionNow`
 - [ ] "Saved" / "Not saved — retrying…" — toasts after ⌘S / Ctrl+S (`NOT_SAVED`), as the write went (fix 27)
 - [ ] "Your latest changes are not saved yet, so no copy was made. Try again when the poster says Saved." — duplicate-error toast (`NOT_SAVED_FOR_COPY`) when the sidebar's Duplicate is pressed while a change is unsaved: `flushNow` resolved false, so no copy is made (it copied the older row after a failed save, MEASURED, fix 27 D1). With nothing pending, Duplicate writes nothing first and makes the copy: it used to queue a write of the poster for the name it passes along, and when that write failed (saves failing, nothing changed) this message showed, the pill said "Not saved — retrying…" and the tab warned before closing (MEASURED, `keep-work-check.mjs` K11 in three engines; fix 27, round 2 of the restarted review, N2-F3). A failure of the copy itself shows the error's own text (PLAN's Later list)
-- [ ] "Version restored" — toast — `PosterEditor.tsx:1210`; the restore is one undoable step (`restoreVersion`, `PosterEditor.tsx:1208` → `posterStore.restoreVersion`, fix 12)
+- [ ] "Version restored" — toast — `PosterEditor.tsx` `restoreVersion`; the restore is one undoable step (`restoreVersion` → `posterStore.restoreVersion`, fix 12), on the poster it was asked for and only while that one is open (`poster/openPosterDoc.ts`, `docs/bugs/2026-12-24-restored-version-lands-on-another-poster.md`)
 - [ ] `Before restore — {stamp}` — auto-saved version name (visible in VersionPanel) — `PosterEditor.tsx:1058`
 - [ ] "Failed to duplicate poster" — duplicate-error fallback — `PosterEditor.tsx:1004`
 - [ ] `{duplicateError}` — dynamic error text in toast — `PosterEditor.tsx:2423`
@@ -1578,8 +1578,8 @@ flowchart LR
   F1 --> CC["ChartChooser (§6.10)"]
   F1 --> RP["ReadabilityPanel"]
   EEB -->|"checkout / credits"| B["/billing/* endpoints (§9)"]
-  A1 -->|"Parse with AI"| PA["POST /api/import/parse-authors"]
-  R1 -->|"Parse with AI"| PR["POST /api/import/parse-references"]
+  A1 -->|"Parse with AI: joins the lists as they are when the answer is there, while its poster is open"| PA["POST /api/import/parse-authors"]
+  R1 -->|"Parse with AI: the same"| PR["POST /api/import/parse-references"]
 ```
 
 #### `poster/CommentsPanel.tsx` — review-thread UI: doc/block/text/area-anchored comment threads with replies, resolve, delete, share-link copy (owner), guest display name

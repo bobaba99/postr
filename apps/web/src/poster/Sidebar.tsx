@@ -72,6 +72,7 @@ import { auditPaletteCB } from './colorblind';
 import { CommentsPanel } from './CommentsPanel';
 import { RichTextEditor, type SelectionInfo } from './RichTextEditor';
 import { holdDragStep } from './dragStep';
+import { openPosterDoc } from './openPosterDoc';
 import { DockedFormatToolbar, FloatingFormatToolbar } from './FloatingFormatToolbar';
 import { FigureTab, type FigureMode } from './sidebar/FigureTab';
 import type { PosterTableRef } from '@/charts/ladder/DataStep';
@@ -1719,11 +1720,19 @@ function AuthorManager(props: {
       return;
     }
 
+    // The answer took a moment: it joins the lists as they are by now. If
+    // the user is on another poster, the text waits in this one's box.
+    const poster = openPosterDoc(props.draftScope);
+    if (!poster) {
+      setPasteFeedback(null);
+      return;
+    }
+
     // Reconcile parsed institutions against the live list. Match
     // by case-insensitive exact name so re-pasting a byline
     // doesn't create duplicate "Acme State University" rows.
     const lowerNameToId = new Map<string, string>();
-    for (const inst of props.institutions) {
+    for (const inst of poster.institutions) {
       lowerNameToId.set(inst.name.trim().toLowerCase(), inst.id);
     }
     const newInstitutions: Institution[] = [];
@@ -1750,9 +1759,9 @@ function AuthorManager(props: {
     }));
 
     if (newInstitutions.length > 0 && props.onChangeInstitutions) {
-      props.onChangeInstitutions([...props.institutions, ...newInstitutions]);
+      props.onChangeInstitutions([...poster.institutions, ...newInstitutions]);
     }
-    props.onChange([...props.authors, ...addedAuthors]);
+    props.onChange([...poster.authors, ...addedAuthors]);
     setPasteText('');
 
     const parts: string[] = [
@@ -2066,8 +2075,14 @@ function RefsTab(props: {
       }
       added = chunks.map((raw) => ({ id: nanoid(8), authors: [], rawText: raw }));
     }
-    props.onChangeReferences([...props.references, ...added]);
     setParsing(false);
+    // As for the authors: onto the list as it is by now, or not yet at all.
+    const poster = openPosterDoc(props.draftScope);
+    if (!poster) {
+      setPasteFeedback(null);
+      return;
+    }
+    props.onChangeReferences([...poster.references, ...added]);
     setPasteText('');
     setPasteFeedback(
       `✓ Added ${added.length} reference${added.length === 1 ? '' : 's'}.`,
@@ -2083,7 +2098,8 @@ function RefsTab(props: {
       const text = (ev.target?.result as string) ?? '';
       let parsed = parseBibtex(text);
       if (!parsed.length) parsed = parseRis(text);
-      if (parsed.length) props.onChangeReferences([...props.references, ...parsed]);
+      const poster = openPosterDoc(props.draftScope);
+      if (parsed.length && poster) props.onChangeReferences([...poster.references, ...parsed]);
     };
     reader.readAsText(f);
   };

@@ -52,6 +52,7 @@ import { usePrintShortcut } from './usePrintShortcut';
 import { useCanvasPaste } from './useCanvasPaste';
 import { emptyOnPoster, settleCopiedFiles, useBlockClipboard } from './useBlockClipboard';
 import { imagesLostMessage } from './blockClipboard';
+import { openPosterDoc } from './openPosterDoc';
 import { atPreDragGeometry } from './dragStep';
 import { insertSize, isEditing } from './canvasPaste';
 import { MAC, selectionKeyAction, useSelectionEscape } from './selectionKeys';
@@ -1271,25 +1272,27 @@ export function PosterEditor({ readOnly = false }: { readOnly?: boolean } = {}) 
   // credit mark, a locked block, is kept as on undo.
   const restoreVersion = useCallback(
     async (versionId: string) => {
-      const state = usePosterStore.getState();
-      const currentId = state.posterId;
-      const currentDoc = state.doc;
-      if (!currentId) return;
+      const askedFor = usePosterStore.getState().posterId;
       // Load the target FIRST: if it's gone (deleted in another tab),
       // fail before creating a spurious "Before restore" snapshot.
       const restored = await loadVersion(versionId);
       if (!restored) throw new Error('version_not_found');
-      if (currentDoc) {
-        const stamp = new Date().toLocaleString(undefined, {
-          month: 'short',
-          day: 'numeric',
-          hour: 'numeric',
-          minute: '2-digit',
-        });
-        await saveVersion(currentId, `Before restore — ${stamp}`, currentDoc);
-      }
+      // Both requests take a moment, and the user goes on meanwhile. What
+      // they typed belongs to "Before restore", and a version whose poster
+      // was left for another one stays off that other one.
+      const before = openPosterDoc(askedFor);
+      if (!askedFor || !before) return;
+      const stamp = new Date().toLocaleString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: 'numeric',
+        minute: '2-digit',
+      });
+      await saveVersion(askedFor, `Before restore — ${stamp}`, before);
+      const replaced = openPosterDoc(askedFor);
+      if (!replaced) return;
       // A snapshot with no usable size takes the poster's current size.
-      usePosterStore.getState().restoreVersion(restored, { sizeFallback: currentDoc ?? undefined });
+      usePosterStore.getState().restoreVersion(restored, { sizeFallback: replaced });
       window.dispatchEvent(new Event('postr:versions-changed'));
       showToast('Version restored');
     },
@@ -1820,8 +1823,13 @@ export function PosterEditor({ readOnly = false }: { readOnly?: boolean } = {}) 
   //
   // The store action performs the identical map, so this is a pure
   // delegation, and it removes a second copy of that logic.
-  const updateBlock = (id: string, patch: Partial<Block>) =>
-    storeUpdateBlock(id, patch);
+  //
+  // A block can call it after a wait (a picture stored, a logo looked up).
+  // Another poster can be open by then, a copy with the same block ids
+  // too, so the change is for the poster of this render alone.
+  const updateBlock = (id: string, patch: Partial<Block>) => {
+    if (openPosterDoc(posterId)) storeUpdateBlock(id, patch);
+  };
 
   // Single-block delete — the block frame's ✕ button, the context
   // menu's Delete entry, and the sidebar control all route here.
