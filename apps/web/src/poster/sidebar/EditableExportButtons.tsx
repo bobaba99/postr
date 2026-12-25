@@ -27,6 +27,8 @@ import { PPTX_MAX_DIMENSION_IN } from '@/export/units';
 import { usePlan } from '@/hooks/usePlan';
 import { SecureWorkModal } from '@/poster/SecureWorkModal';
 import { createCheckout, isAlreadySubscribedError } from '@/data/billing';
+import { noteCheckout } from '@/data/purchase';
+import { BILLING_COPY } from '@/i18n/billing';
 import { stashCheckoutIntent, type CheckoutPlan } from '@/data/checkoutIntent';
 import { ACCESS_NOW_LINE, REFUND_LINE_BOTH } from '@/data/refundCopy';
 import { LATEX_EXPORT_ENABLED } from '@/config/features';
@@ -200,7 +202,12 @@ export function EditableExportButtons({
     }
     setCheckoutNotice(null);
     try {
+      // Bought meanwhile, in another tab or on another computer: the plan
+      // shows it now, so the prices go and the export is unlocked.
+      const owned = await plan.refresh();
+      if (owned.canExport) return;
       const url = await createCheckout(sku);
+      noteCheckout(owned);
       window.location.href = url;
     } catch (err) {
       // The server refused a second term (P0-2). The local plan is stale
@@ -302,9 +309,15 @@ export function EditableExportButtons({
         tax (owner, 2026-10-06), so each price says taxes are extra.
         Suppressed for guests: their next step is creating an account (the
         secure-work modal on export click), not paying — the paywall would
-        only apply after they convert.
+        only apply after they convert. A buyer whose purchase is still on
+        its way reads that in place of the prices.
       */}
-      {!plan.loading && !canExport && !isGuest && (
+      {!canExport && plan.purchaseOnItsWay && (
+        <p role="status" style={{ ...hintStyle, color: '#a3a7b3', marginTop: 0, marginBottom: 10 }}>
+          {BILLING_COPY.en.onItsWay}
+        </p>
+      )}
+      {!plan.loading && !canExport && !isGuest && !plan.purchaseOnItsWay && (
         <div
           style={{
             padding: '14px 16px',

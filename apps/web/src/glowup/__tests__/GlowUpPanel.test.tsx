@@ -170,6 +170,7 @@ describe('what saving takes', () => {
     ['two credits', { credits: 2 }, false, 'Try everything free. Saving with Glow up uses 1 of your 2 credits.'],
     ['one credit', { credits: 1 }, false, 'Try everything free. Saving with Glow up uses your 1 credit.'],
     ['nothing yet', {}, false, PRICES],
+    ['a purchase that is on its way', { purchaseOnItsWay: true }, false, 'Try everything free. Your purchase is on its way.'],
     ['a plan that is still read', { loading: true, credits: 2 }, true, 'Try everything free.'],
     ['a plan that could not be read, so that nobody hears a price for what they may have', { hasFailed: true }, false, 'Try everything free.'],
   ])('is said for %s', async (_what, known, isUnlocked, line) => {

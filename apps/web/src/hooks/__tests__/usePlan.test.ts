@@ -35,6 +35,7 @@ vi.mock('@/lib/supabase', () => ({
   },
 }));
 
+import { noteCheckout, notePayment } from '@/data/purchase';
 import { supabase } from '@/lib/supabase';
 import { usePlan } from '../usePlan';
 
@@ -51,6 +52,7 @@ function row(overrides: Record<string, unknown>): Record<string, unknown> {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   fakeUser = { id: 'user-1' };
   nextRow = null;
   authError = null;
@@ -276,5 +278,61 @@ describe('usePlan — how often it asks', () => {
     await act(async () => authChanged('SIGNED_IN'));
     await waitFor(() => expect(result.current.credits).toBe(3));
     expect(supabase.auth.getUser).toHaveBeenCalledTimes(2);
+  });
+});
+
+/** The whole way of a purchase, from the price to the place that shows it: src/__tests__/purchaseOnItsWay.test.tsx. */
+describe('usePlan — a purchase on its way', () => {
+  const NOTHING = { hasActiveTerm: false, credits: 0 };
+  const paid = () => {
+    noteCheckout(NOTHING);
+    notePayment();
+  };
+  /** A plan on the page, with everything it ever said once it was read. */
+  const planOnPage = () => {
+    const said: { credits: number; purchaseOnItsWay: boolean }[] = [];
+    const { result } = renderHook(() => {
+      const plan = usePlan();
+      if (!plan.loading) said.push({ credits: plan.credits, purchaseOnItsWay: plan.purchaseOnItsWay });
+      return plan;
+    });
+    return { result, said };
+  };
+
+  it('at every moment, every place on the page has either the purchase or the word that it is on its way', async () => {
+    paid();
+    nextRow = row({});
+    const pages = [planOnPage(), planOnPage(), planOnPage()];
+    // Before the first read is back, nobody knows whether it is there already.
+    expect(pages[0]!.result.current).toMatchObject({ loading: true, purchaseOnItsWay: false });
+    await waitFor(() => expect(pages.map(({ result }) => result.current.purchaseOnItsWay)).toEqual([true, true, true]));
+
+    nextRow = row({ export_credits: 3 });
+    await act(async () => void (await pages[1]!.result.current.refresh()));
+
+    expect(pages.map(({ result }) => result.current.credits)).toEqual([3, 3, 3]);
+    const everySaying = pages.flatMap(({ said }) => said);
+    expect(everySaying.filter(({ credits, purchaseOnItsWay }) => credits > 0 === purchaseOnItsWay)).toEqual([]);
+  });
+
+  it('leaves the note of a checkout that was opened since then', async () => {
+    paid();
+    nextRow = row({});
+    const { result } = renderHook(() => usePlan());
+    await waitFor(() => expect(result.current.purchaseOnItsWay).toBe(true));
+    // Another tab found the first pack, and its buyer is at the checkout for a second one.
+    nextRow = row({ export_credits: 3 });
+    noteCheckout({ hasActiveTerm: false, credits: 3 });
+    await waitFor(() => expect(result.current.credits).toBe(3));
+    notePayment();
+    await waitFor(() => expect(result.current).toMatchObject({ credits: 3, purchaseOnItsWay: true }));
+  });
+
+  it('is nothing to somebody who signed out', async () => {
+    paid();
+    fakeUser = null;
+    const { result } = renderHook(() => usePlan());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.purchaseOnItsWay).toBe(false);
   });
 });

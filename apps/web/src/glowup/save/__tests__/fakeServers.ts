@@ -33,6 +33,8 @@ export interface FakeServers {
   hold: (request: Request) => () => void;
   /** How many requests still wait for their answer. */
   waiting: () => number;
+  /** Nobody is signed in, until the returned function is called. */
+  signOut: () => () => void;
 }
 
 export function startServers(has: Partial<Account> = {}): FakeServers {
@@ -42,18 +44,19 @@ export function startServers(has: Partial<Account> = {}): FakeServers {
   const held = new Map<Request, Promise<void>>();
   let waiting = 0;
 
-  const signedIn = () => ({ id: 'u1', is_anonymous: account.isGuest });
+  let isAnybodyIn = true;
+  const signedIn = () => (isAnybodyIn ? { id: 'u1', is_anonymous: account.isGuest } : null);
+  const session = () => (isAnybodyIn ? { access_token: 'made-up-token', user: signedIn() } : null);
   vi.spyOn(supabase.auth, 'getUser').mockImplementation(async () => ({ data: { user: signedIn() }, error: null }) as never);
-  vi.spyOn(supabase.auth, 'getSession').mockImplementation(
-    async () => ({ data: { session: { access_token: 'made-up-token', user: signedIn() } }, error: null }) as never,
-  );
+  vi.spyOn(supabase.auth, 'getSession').mockImplementation(async () => ({ data: { session: session() }, error: null }) as never);
   vi.stubGlobal('fetch', async (address: string | URL, { body }: RequestInit = {}) => {
     const { pathname } = new URL(address);
     const request = REQUESTS.find((name) => pathname.endsWith(`/${name}`));
-    sent.push({ request: request ?? pathname, body: typeof body === 'string' ? (JSON.parse(body) as unknown) : undefined });
+    const carried: unknown = typeof body === 'string' ? JSON.parse(body) : undefined;
+    sent.push({ request: request ?? pathname, body: carried });
     if (!request) return reply(200, pathname.endsWith('/token') ? SESSION : []);
     // Decided when the request arrives; only the way back can be slow.
-    const answer = broken.has(request) ? reply(500, { error: 'made_up_failure', message: 'made-up failure' }) : answers[request](account);
+    const answer = broken.has(request) ? reply(500, { error: 'made_up_failure', message: 'made-up failure' }) : answers[request](account, carried);
     waiting += 1;
     await held.get(request);
     waiting -= 1;
@@ -75,6 +78,10 @@ export function startServers(has: Partial<Account> = {}): FakeServers {
       };
     },
     waiting: () => waiting,
+    signOut: () => {
+      isAnybodyIn = false;
+      return () => void (isAnybodyIn = true);
+    },
   };
 }
 
@@ -83,16 +90,18 @@ export const signIn = () => supabase.auth.signInWithPassword({ email: 'jane.doe@
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status });
 
-const answers: Record<Request, (account: Account) => Response> = {
+const answers: Record<Request, (account: Account, carried: unknown) => Response> = {
   users: ({ hasTerm, credits }) =>
     reply(200, [{ plan: hasTerm ? 'term' : 'free', plan_expires_at: hasTerm ? NEXT_YEAR : null, export_credits: credits }]),
   glow_up_unlocks: ({ isUnlocked }) => reply(200, isUnlocked ? [{ id: 'unlock-1' }] : []),
   'glow-up/unlock': unlockPoster,
   'consume-credit': takeCredit,
   'mark-export': () => reply(200, { ok: true }),
-  'create-checkout': ({ hasTerm, hasLostTerm }) =>
-    // A place on this page: jsdom can go nowhere else.
-    hasTerm || hasLostTerm ? reply(409, { error: 'already_subscribed' }) : reply(200, { url: `${window.location.origin}/#checkout` }),
+  'create-checkout': ({ hasTerm, hasLostTerm }, carried) =>
+    (carried as { sku: string }).sku === 'term' && (hasTerm || hasLostTerm)
+      ? reply(409, { error: 'already_subscribed' })
+      : // A place on this page: jsdom can go nowhere else.
+        reply(200, { url: `${window.location.origin}/#checkout` }),
 };
 
 /** As the database function `unlock_glow_up` decides it. */

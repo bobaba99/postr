@@ -1,6 +1,7 @@
 /** Opens Stripe's checkout for the term or the pack. The person comes back to this poster from there. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createCheckout, isAlreadySubscribedError } from '@/data/billing';
+import { noteCheckout } from '@/data/purchase';
 import type { PaidAccess } from './usePaidAccess';
 
 export type Sku = 'term' | 'pack';
@@ -45,7 +46,9 @@ export function useCheckout({ posterId, access, onHasTerm, goTo }: CheckoutOptio
         return;
       }
       const address = await createCheckout(sku, 'en', posterId);
-      if (!isGone.current) goTo(address);
+      if (isGone.current) return;
+      noteCheckout(plan);
+      goTo(address);
     } catch (error) {
       const hasTerm = await isTermRunning(error, access);
       stop(hasTerm ? 'idle' : 'failed');

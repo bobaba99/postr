@@ -157,6 +157,12 @@ export default function Cookies() {
               'Until you empty the code box, delete the poster or your account in this browser, or clear browser data. Only the 10 most recently changed posters keep a script. A very long script is not stored: it is lost when you reload the page or close the tab.',
             ],
             [
+              'postr.purchase',
+              'localStorage',
+              'Lets Postr tell you that a purchase is on its way until Stripe confirms the payment. The entry holds how many export credits you had before the checkout, whether a term was running, and when you came back from paying.',
+              'Until the purchase shows in your account, you turn back from the checkout, you delete your account in this browser, or you clear browser data. If you leave Stripe’s page open, the next checkout replaces the entry.',
+            ],
+            [
               'postr.tab-id',
               'sessionStorage',
               'A random id for this tab, used by the two-tab warning.',

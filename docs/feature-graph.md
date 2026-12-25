@@ -503,7 +503,7 @@ flowchart LR
 - [ ] `index.html` WebSite `inLanguage: ["en-US", "fr-CA"]`
 
 #### Checkout in French
-- [ ] `data/billing.ts createCheckout(sku, lang)` — sends `{ sku, lang: 'fr' }` from a French page, `{ sku }` otherwise; `data/checkoutIntent.ts startCheckoutForPlan(plan, lang)`
+- [ ] `data/billing.ts createCheckout(sku, lang)` — sends `{ sku, lang: 'fr' }` from a French page, `{ sku }` otherwise; `data/checkoutIntent.ts startCheckoutForPlan(plan, owned, lang)`
 - [ ] `apps/api/src/billing.ts` — `lang === 'fr'` → `locale: 'fr-CA'`, success/cancel `…/billing/success/fr`, `…/billing/cancel/fr`
 
 #### Tests and instruments
@@ -550,6 +550,7 @@ flowchart LR
 - **P0-2 subscription-id-scoped webhooks.** `handleSubscriptionChange` revokes only when the event's sub id IS the stored one (`canRevokeTerm`); `advanceTermAccess` re-grants the same sub unless its stored status is irreversibly terminal (`canceled` / `incomplete_expired` — `unpaid` is recoverable: paying the dunning invoice re-activates the SAME sub), refuses a DIFFERENT sub while the stored one is live (duplicate term, operator-logged), and logs a refused `skip_terminal`.
 - **P0-3 deleted accounts.** `POST /account/delete` (`apps/api/src/account.ts`, client `data/account.ts` + `profile/accountDeletion.ts`) cancels every live sub, deletes the Stripe customer, removes Storage objects (`storageCleanup.ts`), writes `public.account_deletions`, THEN `auth.admin.deleteUser`. Nothing is deleted client-side first. A later webhook resolving that user id (`billing/termRow.ts readTermRow`) is acknowledged (200, no write) when an `account_deletions` row exists, and is an operator-visible 500 (`UserRowMissingError`) when none does — a genuine orphan.
 - **H-8 live credit balance.** `POST /billing/consume-credit` answers the remaining balance (`409 no_credit` at zero → `NoExportCreditError`; `409 refund_running` while a refund is being asked for → `RefundRunningError`); `usePlan().applyCredits()` folds it in so the "N exports left" hint and the paywall track it.
+- **A purchase on its way (2026-12-24, `docs/bugs/2026-12-24-prices-again-after-a-payment.md`).** Stripe sends the buyer back before its message has reached the API. `data/purchase.ts` notes in `postr.purchase` what the account held when a checkout opened (`noteCheckout`: the Glow up save window, the PowerPoint box, `startCheckoutForPlan`) and that it was paid (`notePayment`, `/billing/success`). `hooks/purchaseFollower.ts` follows the note with one reader per page: every 3 s at first, rarer later, for an hour at most, in every open tab. Meanwhile `usePlan().purchaseOnItsWay` is true: the save window, the Export tab, the Glow up panel, `/pricing` and the success page say so in place of their prices, and `/auth?plan=…` leads to `/billing/success` in place of a second checkout.
 - **H-10 / H-11 Basil payloads.** `billing/invoicePayments.ts`: invoice → PaymentIntent via `latest_invoice.payments` (expanded 2 levels — `…payments.data.payment.payment_intent` is 5 levels and the API refuses it, sandbox-verified) with `invoicePayments.list({ invoice })` as the second chance; invoice → subscription via `parent.subscription_details.subscription` (so `handleInvoicePaid` renewals resolve on the pinned version — the legacy top-level `subscription` is absent there); PaymentIntent → invoice via `invoicePayments.list({ payment })`. `billing/refundReconcile.ts` handles `charge.refunded` + `refund.created` + `refund.updated` (**the webhook endpoint must have the two `refund.*` events enabled — dashboard item, unverified from code**): a substantially full (≥95%) term refund cancels the sub like P0-1; a PARTIAL term refund (a goodwill CA$5) is logged and revokes nothing; an unattributable refund revokes nothing. Ledger `billing_refunds` is the idempotency gate.
 - Shared clients: `apps/api/src/stripeClient.ts` (the ONE Stripe factory + `STRIPE_API_VERSION` pin, used by billing.ts and account.ts) and `apps/api/src/supabaseAdmin.ts` (service_role client for both).
 
@@ -577,8 +578,9 @@ flowchart LR
 - [ ] "Your term is active. Editable PowerPoint exports and PDFs with Glow up are unlocked, with no visible Postr marks." — status para — `i18n/billing.ts` (Glow up, 2026-12-24)
 - [ ] "You have {n} export credit{s} to use whenever. One credit unlocks Glow up on a poster for good, or saves one PowerPoint file. Credits never expire." — status para — `i18n/billing.ts` (Glow up, 2026-12-24)
 - [ ] "Back to your poster" — the main button on both pages when the checkout began on a poster, in place of "Back to your posters" (success) and "Go back" (cancel): both result pages carry its id (`?poster=`, `createCheckout(sku, lang, posterId)`) (Glow up, 2026-12-24)
-- [ ] "Checking your account for the purchase." — status para (≤6s grace) — `i18n/billing.ts`
-- [ ] "Your purchase hasn’t reached your account yet. It appears once Stripe confirms the payment. Check your profile page to see it." — status para — `i18n/billing.ts`
+- [ ] "Your purchase is on its way. It shows here as soon as Stripe confirms the payment." — status para until the account shows it — `i18n/billing.ts onItsWay`; the save window (`glowup/save/CheckingLine.tsx OnItsWayLine`) and the Export tab show the same sentence (2026-12-24)
+- [ ] "Checking your account for the purchase." — status para while the account is read — `i18n/billing.ts`
+- [ ] "Your purchase hasn’t reached your account yet. It appears once Stripe confirms the payment. Check your profile page to see it." — status para after 6 s, in a browser that stores nothing — `i18n/billing.ts`
 - [ ] "Checkout cancelled" — cancel h1 — `BillingResult.tsx:109`
 - [ ] "No charge was made. Your poster is exactly as you left it — you can keep editing for free, or pick up checkout again anytime." — cancel para — `BillingResult.tsx:110-113`
 
@@ -616,6 +618,7 @@ flowchart LR
 - [ ] "Full refund until you use an export credit. No refund after, even in part." — pack card refund line — `PricingSection.tsx:122` / rendered `:229` (2026-09-11)
 - [ ] "A term is refundable in full within 14 days of a charge if you haven’t taken a paid export: a PDF saved with Glow up or a PowerPoint file. A pack is refundable in full until you use an export credit. Full details in the refund terms." — section fine print under the grid ("refund terms" links `/terms#refunds`) — `PricingSection.tsx:156-160` (2026-09-11)
 - [ ] "Coming soon" — badge — `PricingSection.tsx:182` (**dead**: no tier currently sets `comingSoon`; clock-icon variant at `:223-227` equally unreachable)
+- [ ] "Your purchase is on its way. It appears in your account as soon as Stripe confirms the payment." — in place of the CTA on the term and the pack card while `usePlan().purchaseOnItsWay` — `i18n/pricing.ts onItsWay` (2026-12-24)
 - [ ] "**Which should I pick?** Just printing a poster? Free covers it. Need one or two clean exports? Grab the pack. Exporting through the term, or making several? The term pays for itself after two." — helper line — `PricingSection.tsx:149-153`
 - [ ] "Coming soon" — waitlist eyebrow — `PricingSection.tsx:285`
 - [ ] "Turn a paper into a conference talk" — waitlist heading — `PricingSection.tsx:288`
@@ -625,7 +628,7 @@ flowchart LR
 **Graphics**
 - [ ] check polyline SVG — inline-svg — `PricingSection.tsx:211-231` — feature bullets (clock-circle variant for `comingSoon`, currently dead)
 
-#### `hooks/usePlan.ts` — billing entitlement reader (term / credits / canExport / isGuest / subscriptionStatus)
+#### `hooks/usePlan.ts` — billing entitlement reader (term / credits / canExport / isGuest / subscriptionStatus / purchaseOnItsWay)
 
 No UI itself. Consumers: `poster/sidebar/EditableExportButtons.tsx` (export-button unlock + paywall), `pages/Profile.tsx`, `pages/BillingResult.tsx`, `pages/Auth.tsx` (the `?plan=term` resume waits for it and skips checkout for a term holder), and since Glow up `glowup/save/usePaidAccess.ts` and `glowup/panel/usePlanLine.ts`. `canExport` is about PowerPoint: anybody with an unspent credit has it. What pays for a PDF with Glow up is `hasActiveTerm`, or this poster's own unlock (`data/glowUp.ts isGlowUpUnlocked`). Drives watermark removal + paywall routing (guests → account creation, not Stripe — `:36-40`). Exposes `refresh()` (re-reads the row, resolves the fresh `PlanSnapshot`) and `applyCredits(n)` (H-8) since 2026-09-11.
 **Elements** — none. **Copy** — none. **Graphics** — none.
@@ -5048,7 +5051,7 @@ flowchart LR
 - [ ] `Undo` in the message after a delete — `panel/PanelMessage.tsx`
 **Copy**
 - [ ] "Click a piece on the poster to change it." / "Your poster is plain now. Switch on a single piece, or pick a look." / "needs the banner"
-- [ ] "Try everything free. Saving with Glow up takes the term (CA$18.99 every 4 months + applicable taxes) or 1 of the 3 credits in a pack (CA$9.99 + applicable taxes)." / "Try everything free. Saving with Glow up uses your 1 credit." / "Included in your term." / "This poster is unlocked. {n} credits left." — `panel/usePlanLine.ts`
+- [ ] "Try everything free. Saving with Glow up takes the term (CA$18.99 every 4 months + applicable taxes) or 1 of the 3 credits in a pack (CA$9.99 + applicable taxes)." / "Try everything free. Saving with Glow up uses your 1 credit." / "Try everything free. Your purchase is on its way." / "Included in your term." / "This poster is unlocked. {n} credits left." — `panel/usePlanLine.ts`
 - [ ] "Saved as {name}. The drawing follows each poster’s topic." / "Saved as {name}, with the pieces you picked." / "You have 24 saved looks. Delete one to save another." / "{name} deleted. The poster keeps its colors." / "This look could not be saved in this browser." / "This look could not be deleted in this browser."
 - [ ] "Loading Glow up…" / "Glow up did not load. Check your connection." + `Try again` — `GlowUpSection.tsx`
 
@@ -5096,7 +5099,7 @@ flowchart LR
 |---|---|---|
 | App Shell & Routing & Consent | `App.tsx`, `main.tsx`, `routes.tsx`, `components/ConsentNotice.tsx`, `pages/Debug.tsx`, `pages/NotFound.tsx` | `lib/consoleCapture`, `analytics/redactUrl`, all global modals |
 | Landing & Marketing | `pages/Landing.tsx`, `pages/About.tsx`, `pages/WhyPosters.tsx` | `components/PublicHeader/PublicFooter/RotatingWord`, `motion/timelines/landingEntrance.ts`, `motion/timelines/aboutRoadtrip.ts`, `stores/feedbackStore` |
-| Pricing & Billing | `pages/Pricing.tsx`, `pages/BillingResult.tsx`, `components/PricingSection.tsx`, `hooks/usePlan.ts`, `data/billing.ts`, `data/checkoutIntent.ts`, `data/talkWaitlist.ts`, `profile/SubscriptionPanel.tsx`; account end-of-life: `data/account.ts`, `profile/accountDeletion.ts`, `profile/DangerZone.tsx` | `lib/apiClient`, `lib/supabase`, `components/PublicHeader/PublicFooter`; server: `apps/api/src/billing.ts` + `billing/*` (guards, refund ledger/reconcile, Basil invoice readers), `account.ts`, `storageCleanup.ts`, `stripeClient.ts`, `supabaseAdmin.ts` |
+| Pricing & Billing | `pages/Pricing.tsx`, `pages/BillingResult.tsx`, `components/PricingSection.tsx`, `hooks/usePlan.ts`, `hooks/purchaseFollower.ts`, `data/billing.ts`, `data/purchase.ts`, `data/checkoutIntent.ts`, `data/talkWaitlist.ts`, `profile/SubscriptionPanel.tsx`; account end-of-life: `data/account.ts`, `profile/accountDeletion.ts`, `profile/DangerZone.tsx` | `lib/apiClient`, `lib/supabase`, `components/PublicHeader/PublicFooter`; server: `apps/api/src/billing.ts` + `billing/*` (guards, refund ledger/reconcile, Basil invoice readers), `account.ts`, `storageCleanup.ts`, `stripeClient.ts`, `supabaseAdmin.ts` |
 | Legal EN/FR | `pages/Privacy.tsx`, `PrivacyFr.tsx`, `Cookies.tsx`, `CookiesFr.tsx`, `Terms.tsx`, `TermsFr.tsx` | `seo/siteMeta.ts` (FR reuses EN meta) |
 | Auth & Session | `pages/Auth.tsx`, `components/AuthGuard.tsx`, `components/AuthBootstrap.tsx` (dead), `components/SessionExpiredModal.tsx`, `lib/auth.ts` | `lib/supabase`, `components/PasswordStrength`, `data/consent`, `data/checkoutIntent` |
 | Dashboard & Profile | `pages/Home.tsx`, `pages/Profile.tsx`, `pages/Gallery.tsx` (dead), `pages/GalleryEntry.tsx` (dead), `pages/AdminGallery.tsx` | `components/NewPosterButton/PosterCard/ConfirmModal/PresetEditModal/PasswordStrength`, `data/posters/gallery/feedback`, `stores/feedbackStore`, `stores/publishFlowStore` (dead), `config/features` |
@@ -5182,6 +5185,7 @@ Every localStorage / sessionStorage key the app reads or writes, with file:line 
 
 **localStorage**
 - [ ] `postr.custom-palettes` — const `poster/customPalettes.ts:9`; read `:13`, write `:30`; removed by account deletion (`profile/accountDeletion.ts`, every `postr.…` key, record 24)
+- [ ] `postr.purchase` — const `data/purchase.ts`; what the account held when a checkout opened, and when it was paid; removed once the purchase is there, on `/billing/cancel`, and by account deletion
 - [ ] `postr.glow-up-looks` — const `glowup/savedLooks.ts`; the person's own looks (§6.18), at most 24, read again when the panel opens; removed by account deletion (every `postr.…` key, `profile/accountDeletion.ts`)
 - [ ] `postr.checklist-templates` — const `poster/GuidelinesPanel.tsx:390`; read `:457`, write `:465`
 - [ ] `postr.scratch-pad` — const `poster/GuidelinesPanel.tsx:389`; read `:478`, write `:486`; removed `pages/Profile.tsx:291`

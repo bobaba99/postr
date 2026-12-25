@@ -36,6 +36,7 @@ export const WRITERS: readonly Writer[] = [
   { stored: 'postr.figure-script.', area: 'localStorage', file: 'poster/figureScriptDraft.ts' },
   { stored: 'postr.figure-script-page', area: 'sessionStorage', file: 'poster/figureScriptDraft.ts' },
   { stored: 'postr.figure-size-page', area: 'sessionStorage', file: 'poster/figureScriptDraft.ts' },
+  { stored: 'postr.purchase', area: 'localStorage', file: 'data/purchase.ts' },
   { stored: 'postr.tab-id', area: 'sessionStorage', file: 'hooks/useTwoTabGuard.ts' },
   { stored: 'postr.signupConsent', area: 'sessionStorage', file: 'data/consent.ts' },
   { stored: 'postr.checkoutIntent', area: 'sessionStorage', file: 'data/checkoutIntent.ts' },

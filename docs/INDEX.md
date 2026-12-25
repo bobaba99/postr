@@ -7,8 +7,8 @@ A status is as old as its document; the code shows what exists today.
 
 ## General
 
-- [Postr — Feature Graph & Refactoring Checklist (v2)](feature-graph.md) · Revised 2026-10-29 — the Why posters links hidden (config/features.ts WHY_POSTERS_NAV_ENABLED = false; owner: "hide … · 5438 lines
-- [Postr — Manual Admin Testing Flow Map](manual-test-flows.md) · Walk-through checklist for the admin surfaces (payment, sign-up, delete account, download data). Editor is already … · 1037 lines
+- [Postr — Feature Graph & Refactoring Checklist (v2)](feature-graph.md) · Revised 2026-10-29 — the Why posters links hidden (config/features.ts WHY_POSTERS_NAV_ENABLED = false; owner: "hide … · 5442 lines
+- [Postr — Manual Admin Testing Flow Map](manual-test-flows.md) · Walk-through checklist for the admin surfaces (payment, sign-up, delete account, download data). Editor is already … · 1038 lines
 
 ## bugs
 
@@ -16,7 +16,7 @@ A status is as old as its document; the code shows what exists today.
 - [The local database stops at its start with the installed Supabase tool](bugs/2026-12-24-local-database-does-not-start.md) · open · "npm run db:start" stops with an error under the Supabase tool installed on the owner's Mac, because the settings …
 - [One export pack could give 6 credits in place of 3](bugs/2026-12-24-one-pack-gives-six-credits.md) · fixed · One paid export pack gave 6 credits when Stripe delivered its event twice at the same moment; the three steps are one …
 - [A person with a running term is asked to pay when the read of their plan gets lost](bugs/2026-12-24-paying-person-asked-for-money.md) · open · A person with a running term sees the PowerPoint price box when the read of their plan gets lost.
-- [The prices show again while a payment is still on its way](bugs/2026-12-24-prices-again-after-a-payment.md) · open · Right after a payment the prices can show again, and a second purchase goes through.
+- [The prices show again while a payment is still on its way](bugs/2026-12-24-prices-again-after-a-payment.md) · fixed · Right after a payment the prices could show again and a second purchase went through; now every place says the …
 - [A restored version lands on another poster](bugs/2026-12-24-restored-version-lands-on-another-poster.md) · open · A version restored on a slow connection replaces the poster that is open by the time it arrives.
 - [PPTX export fails with "Something went wrong" on posters carrying an SVG image](bugs/2026-07-28-pptx-export-svg-ack-mark.md) · Fixed · Clicking PowerPoint (.pptx) showed the generic "Something went wrong. Try again, or use Send Feedback." The user …
 - [Bug log](bugs/README.md) · One file per confirmed bug, newest by filename date. This folder is for real, reproduced bugs — a defect a user hit …

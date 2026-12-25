@@ -41,6 +41,7 @@ function plan(over: Partial<PlanState> = {}): PlanState {
     isGuest: false,
     subscriptionStatus: 'active',
     hasFailed: false,
+    purchaseOnItsWay: false,
     refresh: vi.fn(async () => ({}) as never),
     applyCredits: vi.fn(),
     ...over,

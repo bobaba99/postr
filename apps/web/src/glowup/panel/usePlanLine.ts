@@ -9,7 +9,7 @@ const FREE_TO_TRY = 'Try everything free.';
 
 export function usePlanLine(): string {
   const posterId = usePosterStore((state) => state.posterId);
-  const { loading, hasFailed, hasActiveTerm, credits, refresh } = usePlan();
+  const { loading, hasFailed, hasActiveTerm, credits, purchaseOnItsWay, refresh } = usePlan();
   const [visits, setVisits] = useState(0);
   const isUnlocked = useUnlocked(loading || hasActiveTerm ? null : posterId, visits);
 
@@ -31,6 +31,7 @@ export function usePlanLine(): string {
   if (loading || hasFailed || isUnlocked === null) return FREE_TO_TRY;
   if (isUnlocked) return `This poster is unlocked. ${creditsLeft(credits)}.`;
   if (credits > 0) return `${FREE_TO_TRY} Saving with Glow up uses ${credits === 1 ? 'your 1 credit' : `1 of your ${credits} credits`}.`;
+  if (purchaseOnItsWay) return `${FREE_TO_TRY} Your purchase is on its way.`;
   return `${FREE_TO_TRY} Saving with Glow up takes the term (CA$18.99 every 4 months + applicable taxes) or 1 of the 3 credits in a pack (CA$9.99 + applicable taxes).`;
 }
 

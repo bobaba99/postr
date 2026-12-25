@@ -1,7 +1,7 @@
 /** The left side of the save window: the poster with its look, and what a save with it takes from this person. */
 import { useParts } from '../loadParts';
 import { BuyOffer } from './BuyOffer';
-import { CheckingLine } from './CheckingLine';
+import { CheckingLine, OnItsWayLine } from './CheckingLine';
 import { CreditOffer } from './CreditOffer';
 import { ErrorNote } from './ErrorNote';
 import { printWithGlowUp } from './printWithGlowUp';
@@ -69,6 +69,10 @@ function Offer({ posterId, access, credit, isReadingAccount, print, goToCheckout
 
   if (access.isChecking) {
     return <CheckingLine />;
+  }
+  // Before the error below: the plan is read again and again until the purchase is there.
+  if (!isPrintable && plan.purchaseOnItsWay) {
+    return <OnItsWayLine />;
   }
   if (access.hasFailed || (isPrintable && drawings.failed)) {
     return <ErrorNote report="The save window could not check what I have" onTryAgain={tryAgain} onClose={onClose} />;

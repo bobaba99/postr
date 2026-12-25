@@ -9,10 +9,10 @@
  * This page is UX confirmation only — it never provisions anything. The
  * plan/credits are granted by the checkout.session.completed webhook
  * server-side (a user may never reach this page — they can close the tab
- * after paying — which is why fulfillment can't live here). On success we
- * poll the user's own plan for a few seconds so the confirmation reflects
- * the just-completed grant even if the webhook lands a beat late, then
- * send them back into the app to use it.
+ * after paying — which is why fulfillment can't live here). On success it
+ * notes the payment (data/purchase.ts): until the account shows the
+ * purchase, the plan reads itself again, here and wherever the buyer goes
+ * next, and nothing is sold a second time.
  *
  * In English at /billing/success and /billing/cancel, and in French at
  * their /fr twins, where a checkout started from a French page returns
@@ -23,6 +23,7 @@
  */
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { forgetOpenCheckout, notePayment } from '@/data/purchase';
 import { usePlan } from '@/hooks/usePlan';
 import { supabase } from '@/lib/supabase';
 import { BILLING_COPY, type BillingCopy } from '@/i18n/billing';
@@ -78,24 +79,17 @@ function OtherLanguage() {
 function Success({ c, pricing, posterPath }: ResultProps) {
   const navigate = useNavigate();
   const plan = usePlan();
-  // Re-read the plan for a short window: the webhook usually fulfills
-  // within a second or two of the redirect, but not always before the page
-  // loads. We refetch the session-scoped plan until it reflects the grant
-  // (or the window elapses), so the copy isn't stuck on "finalizing".
-  const [waited, setWaited] = useState(false);
+  useEffect(notePayment, []);
 
+  // For a browser that stores nothing, and so has no note to follow: the
+  // page looks once more by itself, and after 6 s says that the purchase
+  // has yet to arrive.
+  const [waited, setWaited] = useState(false);
   useEffect(() => {
-    // Nudge usePlan to re-read by bouncing the auth state listener isn't
-    // available here; instead poll getUser-backed plan via a short timer.
-    // usePlan re-reads on auth changes; we additionally give the webhook a
-    // grace window before deciding it's "still processing".
     const t = setTimeout(() => setWaited(true), 6000);
     return () => clearTimeout(t);
   }, []);
-
-  // Force a fresh plan read shortly after landing (the webhook may fulfill
-  // just after the redirect). A lightweight refresh: re-fetch the session,
-  // which triggers usePlan's onAuthStateChange re-read.
+  // A renewed session is news for usePlan, which then reads the account.
   useEffect(() => {
     const t = setTimeout(() => {
       void supabase.auth.refreshSession();
@@ -103,8 +97,13 @@ function Success({ c, pricing, posterPath }: ResultProps) {
     return () => clearTimeout(t);
   }, []);
 
-  const granted = plan.hasActiveTerm || plan.credits > 0;
-  const stillProcessing = !granted && !waited;
+  const account = plan.hasActiveTerm
+    ? c.termActive
+    : plan.credits > 0
+      ? c.creditsLeft(plan.credits)
+      : waited
+        ? c.notYet
+        : c.checking;
 
   return (
     <main className="flex min-h-screen w-screen flex-col items-center justify-center bg-[#0a0a12] px-6 text-center text-[#c8cad0]">
@@ -121,20 +120,14 @@ function Success({ c, pricing, posterPath }: ResultProps) {
 
         {/* Copy states only what this page knows: Stripe sends the buyer
             here once checkout completes, and the grant comes from the
-            webhook, which may land after the one re-read below. So no
-            "payment received" or "ready" claim until the plan shows it. */}
+            webhook, which may land later. So no "payment received" or
+            "ready" claim until the plan shows it. */}
         <h1 className="mt-6 text-2xl font-semibold text-[#e2e2e8]">
           {c.successTitle}
         </h1>
 
         <p className="mt-3 text-sm leading-relaxed text-[#9ca3af]">
-          {plan.hasActiveTerm
-            ? c.termActive
-            : plan.credits > 0
-              ? c.creditsLeft(plan.credits)
-              : stillProcessing
-                ? c.checking
-                : c.notYet}
+          {plan.purchaseOnItsWay ? c.onItsWay : account}
         </p>
 
         <button
@@ -159,6 +152,7 @@ function Success({ c, pricing, posterPath }: ResultProps) {
 
 function Cancelled({ c, pricing, posterPath }: ResultProps) {
   const navigate = useNavigate();
+  useEffect(forgetOpenCheckout, []);
   return (
     <main className="flex min-h-screen w-screen flex-col items-center justify-center bg-[#0a0a12] px-6 text-center text-[#c8cad0]">
       <div className="w-full max-w-md">

@@ -61,6 +61,7 @@ function planFor(who: Who): PlanState {
     isGuest: false,
     subscriptionStatus: null,
     hasFailed: false,
+    purchaseOnItsWay: false,
     refresh: vi.fn(async () => base),
     applyCredits: vi.fn(),
   };

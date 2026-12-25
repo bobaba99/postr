@@ -138,6 +138,12 @@ export default function CookiesFr() {
               'Jusqu’à ce que vous vidiez la zone de code, supprimiez l’affiche ou votre compte dans ce navigateur, ou effaciez les données du navigateur. Seules les 10 affiches modifiées le plus récemment gardent un script. Un script très long n’est pas enregistré : il est perdu quand vous rechargez la page ou fermez l’onglet.',
             ],
             [
+              'postr.purchase',
+              'localStorage',
+              'Permet à Postr de vous dire qu’un achat est en route, jusqu’à ce que Stripe confirme le paiement. L’entrée contient le nombre de crédits d’exportation que vous aviez avant le paiement, si un forfait à terme était actif et le moment de votre retour de la page de paiement.',
+              'Jusqu’à ce que l’achat s’affiche dans votre compte, que vous reveniez en arrière depuis la page de paiement, que vous supprimiez votre compte dans ce navigateur ou que vous effaciez les données du navigateur. Si vous laissez la page de Stripe ouverte, le paiement suivant remplace l’entrée.',
+            ],
+            [
               'postr.tab-id',
               'sessionStorage',
               'Un identifiant aléatoire pour cet onglet, utilisé par l’alerte des deux onglets.',

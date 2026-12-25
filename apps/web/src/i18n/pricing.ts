@@ -25,6 +25,7 @@ const en = {
   recommended: 'Recommended',
   alreadyOwned: 'You already have an active term.',
   manageIt: 'Manage it',
+  onItsWay: 'Your purchase is on its way. It appears in your account as soon as Stripe confirms the payment.',
   whatsIncluded: 'What’s included',
   refundLead:
     'A term is refundable in full within 14 days of a charge if you haven’t taken a paid export: a PDF saved with Glow up or a PowerPoint file. A pack is refundable in full until you use an export credit. Full details in the',
@@ -78,6 +79,7 @@ const fr: PricingCopy = {
   recommended: 'Recommandé',
   alreadyOwned: 'Vous avez déjà un forfait à terme actif.',
   manageIt: 'Le gérer',
+  onItsWay: 'Votre achat est en route. Il apparaîtra dans votre compte dès que Stripe aura confirmé le paiement.',
   whatsIncluded: 'Ce qui est inclus',
   refundLead:
     'Un forfait à terme est remboursable intégralement dans les 14\u00a0jours suivant une facturation si vous n’avez fait aucune exportation payante\u00a0: un PDF enregistré avec «\u00a0Glow up\u00a0» ou un fichier PowerPoint. Un lot est remboursable intégralement jusqu’à ce que vous utilisiez un crédit d’exportation. Tous les détails se trouvent dans les',
