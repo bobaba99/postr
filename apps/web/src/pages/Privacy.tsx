@@ -132,7 +132,7 @@ export default function Privacy() {
             ],
             [
               'When you buy a plan',
-              'Your plan, export credits, the posters you unlock Glow up on and when, subscription status, the date of your first paid export, any refunds, and the Stripe customer and subscription identifiers linked to your account.',
+              'Your plan, export credits, the posters you unlock Glow up on and when, subscription status, the dates of your first and latest paid exports, any refunds, and the Stripe customer and subscription identifiers linked to your account.',
               'You pay on Stripe’s own pages, and Stripe tells our API what you bought. Stripe collects your payment details; we never see your card number. Only if you buy a plan.',
             ],
             [

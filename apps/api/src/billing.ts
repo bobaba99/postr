@@ -64,6 +64,7 @@ import {
   findPaymentIntentIdForInvoice,
   subscriptionIdFromInvoice,
 } from './billing/invoicePayments.js';
+import { isRefundRunning, refundUnused } from './billing/refundHold.js';
 import { recordRefundAndRevoke } from './billing/refundLedger.js';
 import { fulfillPack } from './billing/packFulfillment.js';
 import { refundPack } from './billing/packRefund.js';
@@ -371,9 +372,11 @@ export function createBillingRouter(deps: BillingDeps = {}): Router {
   );
 
   // ── Spend one export credit for the signed-in user.
-  //    Called by the client AFTER a successful PowerPoint export paid with
-  //    a credit (a term holder never calls this — their exports are
-  //    unlimited; Glow up takes its credit in /billing/glow-up/unlock). The
+  //    Called by the client once a PowerPoint file paid with a credit is
+  //    built, right before the person gets it (a term holder never calls
+  //    this — their exports are unlimited; Glow up takes its credit in
+  //    /billing/glow-up/unlock). While a refund is being asked for, the
+  //    credits wait: 409 refund_running (billing/refundHold.ts). The
   //    decrement is server-side because export_credits is server-owned:
   //    a client cannot decrement (or top up) its own credits.
   router.post(
@@ -389,6 +392,9 @@ export function createBillingRouter(deps: BillingDeps = {}): Router {
       try {
         const result = await consumeExportCredit(supabase, user.id);
         if (!result.ok) {
+          if (await isRefundRunning(supabase, user.id)) {
+            return res.status(409).json({ error: 'refund_running' });
+          }
           return res.status(409).json({ error: 'no_credit', credits: 0 });
         }
         return res.json({ ok: true, credits: result.remaining });
@@ -429,10 +435,10 @@ export function createBillingRouter(deps: BillingDeps = {}): Router {
   //    PDF with Glow up.
   //    A term holder's exports are unlimited (they never spend a credit),
   //    so nothing else records that they exported. This stamps
-  //    first_paid_export_at once, which the refund eligibility check reads
-  //    ("no export since the charge"). Best-effort from the client's view —
-  //    the write is server-side (the column is guarded), and a failure must
-  //    never make a completed export look failed.
+  //    last_paid_export_at, which the refund eligibility check reads ("no
+  //    export since the charge"). While a refund is being asked for, it
+  //    answers 409 refund_running and stamps nothing. Any other failure is
+  //    the client's to pass over: a completed export never looks failed.
   router.post(
     '/billing/mark-export',
     requireAuth(getSupabaseAdmin, { requirePermanent: true }),
@@ -444,11 +450,12 @@ export function createBillingRouter(deps: BillingDeps = {}): Router {
       }
       const user = (res.locals as AuthLocals).user;
       try {
-        const { error } = await supabase.rpc(
-          'mark_first_paid_export' as never,
+        const { data: isMarked, error } = await supabase.rpc(
+          'mark_paid_export' as never,
           { p_user_id: user.id } as never,
         );
         if (error) throw new Error(error.message);
+        if (!isMarked) return res.status(409).json({ error: 'refund_running' });
         return res.json({ ok: true });
       } catch (err) {
         const message = err instanceof Error ? err.message : 'mark_export_failed';
@@ -1016,18 +1023,18 @@ async function findUserIdForSubscriptionEvent(
 /**
  * Pure eligibility test for a TERM refund. Exported for tests.
  * Eligible iff within the 14-day window AND no paid export was taken since
- * the charge (firstExportMs null or strictly before the charge).
+ * the charge (lastExportMs null or strictly before the charge).
  */
 export function termRefundEligible(args: {
   chargedAtMs: number;
-  firstExportMs: number | null;
+  lastExportMs: number | null;
   nowMs: number;
 }): { ok: true } | { ok: false; reason: string } {
   const windowMs = TERM_REFUND_WINDOW_DAYS * 24 * 60 * 60 * 1000;
   if (args.nowMs - args.chargedAtMs > windowMs) {
     return { ok: false, reason: 'window_expired' };
   }
-  if (args.firstExportMs !== null && args.firstExportMs >= args.chargedAtMs) {
+  if (args.lastExportMs !== null && args.lastExportMs >= args.chargedAtMs) {
     return { ok: false, reason: 'already_used' };
   }
   return { ok: true };
@@ -1040,7 +1047,7 @@ export function termRefundEligible(args: {
  * has not taken a single paid export with what they bought — for BOTH SKUs.
  *   - TERM: full refund of the last charge, only within 14 days (the Terms
  *     state the window) AND only if the user took NO paid export since that
- *     charge (first_paid_export_at is null or predates the charge).
+ *     charge (last_paid_export_at is null or predates the charge).
  *     Cancelling is separate and keeps access to period end — not here.
  *   - PACK: the most recent unrefunded pack refunded in FULL, only while
  *     NO credit has been consumed from the buyer's packs (export_credits
@@ -1072,11 +1079,11 @@ async function refundTerm(
 ): Promise<RefundResult> {
   const { data } = await supabase
     .from('users')
-    .select('plan, stripe_subscription_id, first_paid_export_at')
+    .select('stripe_subscription_id, last_paid_export_at')
     .eq('id', userId)
     .maybeSingle();
   const row = data as
-    | { plan?: string | null; stripe_subscription_id?: string | null; first_paid_export_at?: string | null }
+    | { stripe_subscription_id?: string | null; last_paid_export_at?: string | null }
     | null;
   const subscriptionId = row?.stripe_subscription_id;
   if (!subscriptionId) return { ok: false, reason: 'no_subscription' };
@@ -1084,8 +1091,8 @@ async function refundTerm(
   // The most recent invoice's charge is what we refund. Retrieve the sub's
   // latest invoice with its payments list expanded (Basil: the PI id is
   // at `latest_invoice.payments.data[].payment.payment_intent` — the old
-  // `latest_invoice.payment_intent` no longer exists), and the invoice's
-  // created time (the "last charge" the 14-day window is measured from).
+  // `latest_invoice.payment_intent` no longer exists), and the time it was
+  // paid (the "last charge" the 14-day window is measured from).
   const sub = await stripe.subscriptions.retrieve(subscriptionId, {
     expand: [LATEST_INVOICE_PAYMENT_INTENT_EXPAND],
   });
@@ -1098,11 +1105,13 @@ async function refundTerm(
 
   // Eligibility: within the 14-day window AND no paid export since the
   // charge (pure, unit-tested logic).
-  const chargedAtMs = invoice.created * 1000;
-  const firstExportMs = row?.first_paid_export_at
-    ? new Date(row.first_paid_export_at).getTime()
+  // A renewal's invoice is made about an hour before it is charged, and an
+  // export in that hour belongs to the period before.
+  const chargedAtMs = (invoice.status_transitions?.paid_at ?? invoice.created) * 1000;
+  const lastExportMs = row?.last_paid_export_at
+    ? new Date(row.last_paid_export_at).getTime()
     : null;
-  const eligible = termRefundEligible({ chargedAtMs, firstExportMs, nowMs: Date.now() });
+  const eligible = termRefundEligible({ chargedAtMs, lastExportMs, nowMs: Date.now() });
   if (!eligible.ok) return eligible;
 
   // Idempotency: a deterministic key so a double-click or a button-vs-
@@ -1110,10 +1119,13 @@ async function refundTerm(
   // second real refund. Stripe does NOT dedup refunds by payment_intent, so
   // this key is what makes the money movement idempotent; the ledger's
   // UNIQUE(stripe_refund_id) then dedups the revoke.
-  const refund = await stripe.refunds.create(
-    { payment_intent: paymentIntentId },
-    { idempotencyKey: `term-refund:${paymentIntentId}` },
+  const refund = await refundUnused(supabase, userId, { noExportSince: new Date(chargedAtMs) }, () =>
+    stripe.refunds.create(
+      { payment_intent: paymentIntentId },
+      { idempotencyKey: `term-refund:${paymentIntentId}` },
+    ),
   );
+  if (!refund) return { ok: false, reason: 'already_used' };
   // Never a NaN/null amount in the ledger: the refund's amount, else what
   // the invoice collected, else 0.
   const amountCents = finiteCents(refund.amount, invoice.amount_paid);

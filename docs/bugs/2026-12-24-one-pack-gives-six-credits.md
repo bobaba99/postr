@@ -49,7 +49,7 @@ MEASURED 2026-12-24 on a local Supabase database with the real API and a pretend
 **Same cause elsewhere:** `review_pack`, a product that is hidden today, took the same three steps and is fixed with it.
 The term writes the same values again, so a second copy changes nothing. `unlock_glow_up` does its reading and writing in
 one transaction behind a lock on the buyer's row. A refund is put on record and applied in two requests as well
-(`billing/refundLedger.ts`); it follows in a change of its own.
+(`billing/refundLedger.ts`); the database function `record_refund` does both in one since the same day.
 
 ## Fix
 

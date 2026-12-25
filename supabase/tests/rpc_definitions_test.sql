@@ -15,7 +15,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 set local search_path = extensions, public;
 
-select plan(38);
+select plan(50);
 
 -- --------------------------------------------------------------------------
 -- Functions exist
@@ -34,6 +34,10 @@ select has_function('public', 'unlock_glow_up', array['uuid', 'uuid']::name[],
   'unlock_glow_up(uuid, uuid) exists');
 select has_function('public', 'fulfill_pack', array['text', 'uuid', 'text', 'integer', 'text']::name[],
   'fulfill_pack(text, uuid, text, integer, text) exists');
+select has_function('public', 'mark_paid_export', array['uuid']::name[],
+  'mark_paid_export(uuid) exists');
+select has_function('public', 'record_refund', array['text', 'uuid', 'text', 'integer', 'integer', 'text']::name[],
+  'record_refund(text, uuid, text, integer, integer, text) exists');
 
 -- --------------------------------------------------------------------------
 -- Return types
@@ -50,6 +54,10 @@ select function_returns('public', 'unlock_glow_up', array['uuid', 'uuid']::name[
   'unlock_glow_up(uuid, uuid) returns jsonb');
 select function_returns('public', 'fulfill_pack', array['text', 'uuid', 'text', 'integer', 'text']::name[], 'boolean',
   'fulfill_pack() returns boolean');
+select function_returns('public', 'mark_paid_export', array['uuid']::name[], 'boolean',
+  'mark_paid_export(uuid) returns boolean');
+select function_returns('public', 'record_refund', array['text', 'uuid', 'text', 'integer', 'integer', 'text']::name[], 'boolean',
+  'record_refund() returns boolean');
 
 -- --------------------------------------------------------------------------
 -- security definer — all three read/write across RLS boundaries on purpose
@@ -66,6 +74,10 @@ select is_definer('public', 'unlock_glow_up', array['uuid', 'uuid']::name[],
   'unlock_glow_up(uuid, uuid) is security definer');
 select is_definer('public', 'fulfill_pack', array['text', 'uuid', 'text', 'integer', 'text']::name[],
   'fulfill_pack() is security definer');
+select is_definer('public', 'mark_paid_export', array['uuid']::name[],
+  'mark_paid_export(uuid) is security definer');
+select is_definer('public', 'record_refund', array['text', 'uuid', 'text', 'integer', 'integer', 'text']::name[],
+  'record_refund() is security definer');
 
 -- --------------------------------------------------------------------------
 -- Pinned search_path — a security definer function without one is open to
@@ -119,6 +131,22 @@ select ok(
       and exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')
   ),
   'fulfill_pack() pins search_path');
+select ok(
+  exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'mark_paid_export'
+      and exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')
+  ),
+  'mark_paid_export() pins search_path');
+select ok(
+  exists (
+    select 1 from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public' and p.proname = 'record_refund'
+      and exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%')
+  ),
+  'record_refund() pins search_path');
 
 -- --------------------------------------------------------------------------
 -- Wiring + grants
@@ -177,6 +205,18 @@ select ok(
 select ok(
   not has_function_privilege('authenticated', 'public.fulfill_pack(text, uuid, text, integer, text)', 'EXECUTE'),
   'authenticated cannot execute fulfill_pack()');
+select ok(
+  not has_function_privilege('anon', 'public.mark_paid_export(uuid)', 'EXECUTE'),
+  'anon cannot execute mark_paid_export()');
+select ok(
+  not has_function_privilege('authenticated', 'public.mark_paid_export(uuid)', 'EXECUTE'),
+  'authenticated cannot execute mark_paid_export()');
+select ok(
+  not has_function_privilege('anon', 'public.record_refund(text, uuid, text, integer, integer, text)', 'EXECUTE'),
+  'anon cannot execute record_refund()');
+select ok(
+  not has_function_privilege('authenticated', 'public.record_refund(text, uuid, text, integer, integer, text)', 'EXECUTE'),
+  'authenticated cannot execute record_refund()');
 
 select * from finish();
 rollback;

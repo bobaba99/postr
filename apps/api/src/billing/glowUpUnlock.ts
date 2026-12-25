@@ -5,8 +5,8 @@
  *
  * The database decides everything in one transaction that holds the
  * buyer's row: whether the poster is theirs, whether it is unlocked
- * already, whether a term runs, whether there is a credit to take. So two
- * clicks, two tabs, or a second try after a lost answer spend one credit.
+ * already, whether a term runs, whether there is a credit to take, whether
+ * a refund is being asked for. So two clicks, two tabs, or a second try after a lost answer spend one credit.
  * This file checks what goes in and what comes out.
  */
 import { z } from 'zod';
@@ -27,6 +27,7 @@ const unlockAnswerSchema = z.discriminatedUnion('status', [
     credits: z.number().int().nonnegative(),
   }),
   z.object({ status: z.literal('no_credit') }),
+  z.object({ status: z.literal('refund_running') }),
   z.object({ status: z.literal('not_found') }),
 ]);
 
@@ -61,6 +62,9 @@ export async function answerGlowUpUnlock(
 function toHttpAnswer(answer: UnlockAnswer): HttpAnswer {
   if (answer.status === 'no_credit') {
     return { status: 409, body: { error: 'no_credit', credits: 0 } };
+  }
+  if (answer.status === 'refund_running') {
+    return { status: 409, body: { error: 'refund_running' } };
   }
   // Somebody else's poster and an unknown one get the same answer, so the
   // route never tells whether a poster exists.

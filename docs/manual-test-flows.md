@@ -358,23 +358,24 @@ The account-first checkout is the highest-risk surface. Each scenario below is a
   - [ ] Unpaid async completion → no grant until `async_payment_succeeded`.
   - [ ] `fulfill_pack` error → 500, nothing granted and nothing on record → Stripe retries.
 - **✓ verify:** `export_credits=3`, `plan` **still 'free'**, `plan_expires_at` unchanged, `stripe_customer_id` set, one `billing_fulfilled_sessions` row.
-- **Self-serve pack refund (owner's rule, 2026-09-11 — no refund after ANY paid export, both SKUs):** on `/profile` with credits > 0 → "Refund export pack" → `POST /billing/refund {kind:'pack'}` → eligible ONLY while `export_credits` still covers every credit the account's unrefunded packs granted (one pack: `export_credits = 3`; `billing/packRefund.ts packRefundEligible`) → **full** refund of the MOST RECENT unrefunded pack's PaymentIntent (`refunds.create({ payment_intent })`, no `amount` — the whole charge, key `pack-refund:{session_id}`) → ledger row `kind='pack', credits_revoked=3, session_id` → `revoke_export_credits(3)` → response `{ ok, amount_cents: 999, subscription_cancelled: false }`.
+- **Self-serve pack refund (owner's rule, 2026-09-11 — no refund after ANY paid export, both SKUs):** on `/profile` with credits > 0 → "Refund export pack" → `POST /billing/refund {kind:'pack'}` → eligible ONLY while `export_credits` still covers every credit the account's unrefunded packs granted (one pack: `export_credits = 3`; `billing/packRefund.ts packRefundEligible`) → **full** refund of the MOST RECENT unrefunded pack's PaymentIntent (`refunds.create({ payment_intent })`, no `amount` — the whole charge, key `pack-refund:{session_id}`) → `record_refund`: ledger row `kind='pack', credits_revoked=3, session_id` and 3 credits gone, in one transaction → response `{ ok, amount_cents: 999, subscription_cancelled: false }`.
   - [ ] Copy under the button: **"A pack is refundable in full only while none of your export credits has been used. Refunding removes its 3 credits from your account."**
   - [ ] Success: **"Refunded CA$9.99. It may take a few days to appear."**, then the balance re-reads to 0 and the button disappears.
   - [ ] Two untouched packs (6 credits) → first click refunds the NEWEST pack only (3 credits left), second click refunds the older one. A pack already in `billing_refunds` is skipped.
   - [ ] Double click → idempotent (same session key → same refund id; one ledger row, one revoke).
-  - [ ] **A used pack refunded from the Stripe dashboard or by Link** (our own button refuses it) → its credits go to 0 and the posters they unlocked ask again: Save PDF opens "Save this poster". Posters unlocked by an earlier pack stay unlocked (Glow up, 2026-12-24; `billing/refundLedger.ts`).
+  - [ ] **A used pack refunded from the Stripe dashboard or by Link** (our own button refuses it) → its credits go to 0 and the posters they unlocked ask again: Save PDF opens "Save this poster". Posters unlocked by an earlier pack stay unlocked (Glow up, 2026-12-24; `record_refund`).
   - [ ] After ANY consumed credit (§13) → **409 `already_used`** → **"This pack isn’t refundable once an export credit has been used, not even in part."**; no Stripe call, no ledger row, balance untouched. There is NO per-credit proration any more (was CA$3.33 per unused credit before 2026-09-11 — abusable: export once, refund the rest).
 
 ## 13. Consume a credit (pack holder)
 
 - **Set up:** Account **G** (credits>0, no term), poster open, PPTX within size limits.
 - [ ] No paywall; credit hint visible. Click "PowerPoint (.pptx)" → file downloads → button shows **"✓ Saved"**.
-- [ ] After the file is produced, `POST /billing/consume-credit` fires (term holders skip this).
+- [ ] The file is built, then `POST /billing/consume-credit` fires (a term holder: `/billing/mark-export`), then the file downloads (`poster/sidebar/payForExport.ts`, 2026-12-24).
 - [ ] The other thing a credit buys: Glow up on one poster for good (`POST /billing/glow-up/unlock`, §47). There the credit is taken before the print window has its poster, and a second save of the same poster takes nothing.
 - **Edges:**
-  - [ ] consume-credit fails (network/500/409) → **swallowed**, logged only, export NOT marked failed — user may keep a credit they used (revenue leak, accepted).
-  - [ ] Two concurrent exports racing to 0 → atomic RPC prevents negative; second gets 409 no_credit but file still downloaded.
+  - [ ] consume-credit fails (network/500), or stays silent for 5 seconds → the file downloads all the same, logged only — user may keep a credit they used (revenue leak, accepted).
+  - [ ] Two concurrent exports racing to 0 → atomic RPC prevents negative; the second gets 409 no_credit: no file, **"You have no export credit left, so this file was not saved."**, and the paywall.
+  - [ ] An export while a refund is being asked for (409 refund_running) → no file, **"Your refund is being processed, so this file was not saved. If you keep your purchase, try again in a few minutes."**
   - [ ] Export job throws → alert, credit NOT spent.
 - **✓ verify:** `export_credits` −1 per successful export; failed export doesn't decrement; term holders never call consume-credit; exported file has no watermark.
 - [ ] **Refund now refused (2026-09-11):** `/profile` → "Refund export pack" → 409 `already_used` (§12) — one consumed credit voids the whole pack's refund.

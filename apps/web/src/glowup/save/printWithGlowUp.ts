@@ -13,7 +13,7 @@ export function printWithGlowUp(print: Print, paidBy: PaidBy): boolean {
   return true;
 }
 
-/** A term is refunded only while nothing was exported with it. The print is open already, so a failure is only logged. */
+/** A term is refunded only while nothing was exported with it. The print opens inside the click and is open already, so a failure is only logged. */
 function noteTermExport(): void {
   markPaidExport().catch((error: unknown) => {
     console.error('[billing] mark-export failed (export already done):', error);

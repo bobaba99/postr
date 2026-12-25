@@ -137,7 +137,7 @@ select throws_ok(
   $q$ update public.users set review_credits = 99
       where id = 'd1000000-0000-4000-a000-000000000001' $q$,
   'P0001',
-  'billing columns (plan, plan_expires_at, stripe_customer_id, export_credits, stripe_subscription_id, subscription_status, first_paid_export_at, review_credits, review_addon, review_addon_subscription_id) are server-owned and cannot be changed by the client',
+  'billing columns (plan, plan_expires_at, stripe_customer_id, export_credits, stripe_subscription_id, subscription_status, first_paid_export_at, last_paid_export_at, exports_held_until, review_credits, review_addon, review_addon_subscription_id) are server-owned and cannot be changed by the client',
   'the billing guard rejects a client write to review_credits');
 
 reset role;

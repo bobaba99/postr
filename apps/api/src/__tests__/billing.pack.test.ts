@@ -14,6 +14,7 @@ import request from 'supertest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';
 import { createBillingWebhookRouter } from '../billing.js';
+import { serve } from './localServer.js';
 
 type Row = Record<string, unknown>;
 const aMoment = () => new Promise((resolve) => setTimeout(resolve, 5));
@@ -72,12 +73,13 @@ function packDatabase({ refusals = 0 } = {}) {
   return { client, account, sessions };
 }
 
-function stripeSends(database: ReturnType<typeof packDatabase>) {
+async function stripeSends(database: ReturnType<typeof packDatabase>) {
   const stripe = { webhooks: { constructEvent: (body: Buffer) => JSON.parse(body.toString()) } } as unknown as Stripe;
   const app = express();
   app.use(createBillingWebhookRouter({ getStripe: () => stripe, getSupabaseAdmin: () => database.client }));
+  const server = await serve(app);
   return async (event: object) => {
-    const answer = await request(app)
+    const answer = await request(server)
       .post('/billing/webhook')
       .set('stripe-signature', 'made-up')
       .set('content-type', 'application/json')
@@ -109,21 +111,21 @@ describe.each([
 ] as const)('a paid $sku', ({ sku, credits, other, onRecord }) => {
   it('gives 3 credits, writes the session down and keeps the customer', async () => {
     const database = packDatabase();
-    expect(await stripeSends(database)(paid(sku))).toBe(200);
+    expect(await (await stripeSends(database))(paid(sku))).toBe(200);
     expect(database.account).toEqual({ [credits]: 3, [other]: 0, stripe_customer_id: 'cus_1' });
     expect([...database.sessions]).toEqual([['cs_1', onRecord]]);
   });
 
   it('gives 3 credits when its event comes twice at the same moment', async () => {
     const database = packDatabase();
-    const send = stripeSends(database);
+    const send = await stripeSends(database);
     expect(await Promise.all([send(paid(sku)), send(paid(sku))])).toEqual([200, 200]);
     expect(database.account[credits]).toBe(3);
   });
 
   it('gives 3 credits when its event comes again later', async () => {
     const database = packDatabase();
-    const send = stripeSends(database);
+    const send = await stripeSends(database);
     expect([await send(paid(sku)), await send(paid(sku))]).toEqual([200, 200]);
     expect(database.account[credits]).toBe(3);
   });
@@ -131,7 +133,7 @@ describe.each([
   it('gives 3 credits when the database fails once and Stripe sends the event again', async () => {
     const said = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const database = packDatabase({ refusals: 1 });
-    const send = stripeSends(database);
+    const send = await stripeSends(database);
     expect([await send(paid(sku)), await send(paid(sku))]).toEqual([500, 200]);
     expect(database.account[credits]).toBe(3);
     said.mockRestore();
@@ -139,14 +141,14 @@ describe.each([
 
   it('gives 3 credits for each of two checkouts', async () => {
     const database = packDatabase();
-    const send = stripeSends(database);
+    const send = await stripeSends(database);
     await Promise.all([send(paid(sku)), send(paid(sku, { id: 'cs_2' }))]);
     expect(database.account[credits]).toBe(6);
   });
 
   it('gives nothing before it is paid', async () => {
     const database = packDatabase();
-    expect(await stripeSends(database)(paid(sku, { payment_status: 'unpaid' }))).toBe(200);
+    expect(await (await stripeSends(database))(paid(sku, { payment_status: 'unpaid' }))).toBe(200);
     expect(database.account[credits]).toBe(0);
     expect(database.sessions.size).toBe(0);
   });

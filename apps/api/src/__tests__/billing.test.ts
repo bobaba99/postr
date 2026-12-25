@@ -394,28 +394,28 @@ describe('termRefundEligible — 14-day window + no-export', () => {
   const now = 1_800_000_000_000; // fixed "now"
 
   it('eligible: within window, no export', () => {
-    expect(termRefundEligible({ chargedAtMs: now - 3 * DAY, firstExportMs: null, nowMs: now }))
+    expect(termRefundEligible({ chargedAtMs: now - 3 * DAY, lastExportMs: null, nowMs: now }))
       .toEqual({ ok: true });
   });
 
   it('ineligible: past the 14-day window', () => {
-    expect(termRefundEligible({ chargedAtMs: now - 15 * DAY, firstExportMs: null, nowMs: now }))
+    expect(termRefundEligible({ chargedAtMs: now - 15 * DAY, lastExportMs: null, nowMs: now }))
       .toEqual({ ok: false, reason: 'window_expired' });
   });
 
   it('eligible exactly at 14 days (boundary inclusive)', () => {
-    expect(termRefundEligible({ chargedAtMs: now - 14 * DAY, firstExportMs: null, nowMs: now }))
+    expect(termRefundEligible({ chargedAtMs: now - 14 * DAY, lastExportMs: null, nowMs: now }))
       .toEqual({ ok: true });
   });
 
   it('ineligible: an export was taken AFTER the charge', () => {
-    expect(termRefundEligible({ chargedAtMs: now - 3 * DAY, firstExportMs: now - 1 * DAY, nowMs: now }))
+    expect(termRefundEligible({ chargedAtMs: now - 3 * DAY, lastExportMs: now - 1 * DAY, nowMs: now }))
       .toEqual({ ok: false, reason: 'already_used' });
   });
 
   it('eligible: the only export predates the charge (a prior period)', () => {
-    // firstExportMs is BEFORE this charge → not "used since the charge".
-    expect(termRefundEligible({ chargedAtMs: now - 3 * DAY, firstExportMs: now - 90 * DAY, nowMs: now }))
+    // lastExportMs is BEFORE this charge → not "used since the charge".
+    expect(termRefundEligible({ chargedAtMs: now - 3 * DAY, lastExportMs: now - 90 * DAY, nowMs: now }))
       .toEqual({ ok: true });
   });
 });

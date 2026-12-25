@@ -26,17 +26,12 @@ import type { CitationStyleKey } from '@/poster/citations';
 import { PPTX_MAX_DIMENSION_IN } from '@/export/units';
 import { usePlan } from '@/hooks/usePlan';
 import { SecureWorkModal } from '@/poster/SecureWorkModal';
-import {
-  createCheckout,
-  consumeExportCredit as consumeCreditApi,
-  isAlreadySubscribedError,
-  markPaidExport,
-  NoExportCreditError,
-} from '@/data/billing';
+import { createCheckout, isAlreadySubscribedError } from '@/data/billing';
 import { stashCheckoutIntent, type CheckoutPlan } from '@/data/checkoutIntent';
 import { ACCESS_NOW_LINE, REFUND_LINE_BOTH } from '@/data/refundCopy';
 import { LATEX_EXPORT_ENABLED } from '@/config/features';
 import { CHART_DRAW_WAIT_MS, ChartsStillDrawingError, SheetNotShownError, waitForChartsReadable } from '@/charts/chartDrawing';
+import { payForExport } from './payForExport';
 
 type ExportKind = 'latex' | 'pptx';
 
@@ -46,6 +41,12 @@ interface ExportState {
   /** Product-toned notes from the writer (fit approximations etc.). */
   notes: string[];
   failed: boolean;
+}
+
+/** A file that is built and not yet the person's. */
+interface BuiltFile {
+  notes: string[];
+  handOver: () => void;
 }
 
 const IDLE: ExportState = { busy: null, done: null, notes: [], failed: false };
@@ -127,7 +128,7 @@ export function EditableExportButtons({
   // The paywall (docs/plans/2026-07-28-payment-and-paywall.md): editable
   // exports are paid. Unlock on an active term (unlimited) or an export
   // credit from the pack. A credit-based export spends one credit
-  // (server-side, after the bytes are produced); a term export does not.
+  // (server-side, once the file is built); a term export does not.
   const canExport = plan.canExport;
   const usesCredit = !plan.hasActiveTerm && plan.credits > 0;
 
@@ -139,7 +140,7 @@ export function EditableExportButtons({
     !!doc &&
     (doc.widthIn > PPTX_MAX_DIMENSION_IN * 2 || doc.heightIn > PPTX_MAX_DIMENSION_IN * 2);
 
-  async function run(kind: ExportKind, job: () => Promise<string[]>) {
+  async function run(kind: ExportKind, build: () => Promise<BuiltFile>) {
     if (!doc || state.busy) return;
     // Anonymous gate (before the paywall): a guest never runs the writer.
     // Securing the poster to a real account comes first — the modal drives
@@ -154,19 +155,15 @@ export function EditableExportButtons({
     if (!canExport) return;
     setState({ ...IDLE, busy: kind });
     try {
-      const notes = await job();
-      // Credit-based export: spend one credit AFTER the bytes are
-      // produced, so a failed export never burns a credit. Server-side,
-      // because export_credits is server-owned.
-      if (usesCredit) {
-        await consumeExportCredit();
-      } else if (plan.hasActiveTerm) {
-        // Term export: exports are unlimited (no credit), but record that a
-        // paid export was taken so the refund eligibility check ("no export
-        // since the charge") is accurate. Best-effort — never fails the
-        // export.
-        void markPaidExportSafe();
+      const { notes, handOver } = await build();
+      // Built first, so a failed export never burns a credit; handed over
+      // last, so a file nobody pays for stays here.
+      const refusal = await payForExport({ usesCredit, applyCredits: plan.applyCredits });
+      if (refusal) {
+        setState({ ...IDLE, notes: [refusal] });
+        return;
       }
+      handOver();
       setState({ busy: null, done: kind, notes, failed: false });
       setTimeout(() => setState((s) => ({ ...s, done: null })), 2500);
     } catch (err) {
@@ -187,37 +184,6 @@ export function EditableExportButtons({
       // have the actual cause.
       console.error(`[export:${kind}]`, err);
       setState({ busy: null, done: null, notes: [], failed: true });
-    }
-  }
-
-  // Spend one credit after a successful credit-based export and fold the
-  // server's remaining balance into plan state, so the "N exports left"
-  // hint decrements and the paywall rises at zero (H-8). A 409 no_credit
-  // means the balance was already spent elsewhere — zero it locally. Any
-  // other failure is best-effort: the file is already downloaded, so it
-  // must NOT make the export look failed — log and move on. (Worst case
-  // the user keeps a credit they used; acceptable, and far better than a
-  // "failed" export that actually succeeded.)
-  async function consumeExportCredit() {
-    try {
-      const remaining = await consumeCreditApi();
-      if (remaining !== null) plan.applyCredits(remaining);
-    } catch (err) {
-      if (err instanceof NoExportCreditError) {
-        plan.applyCredits(0);
-        return;
-      }
-      console.error('[billing] consume-credit failed (export already done):', err);
-    }
-  }
-
-  // Record a term export (for refund eligibility). Best-effort, same
-  // posture as the credit spend — a failure never fails the export.
-  async function markPaidExportSafe() {
-    try {
-      await markPaidExport();
-    } catch (err) {
-      console.error('[billing] mark-export failed (export already done):', err);
     }
   }
 
@@ -278,12 +244,14 @@ export function EditableExportButtons({
         citationStyle,
         attribution: { paidPlan: canExport },
       });
-      downloadBytes(
-        bytes,
-        `${safeFileBaseName(posterTitle)}.pptx`,
-        'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-      );
-      return note ? [note, ...warnings] : warnings;
+      return {
+        notes: note ? [note, ...warnings] : warnings,
+        handOver: () => downloadBytes(
+          bytes,
+          `${safeFileBaseName(posterTitle)}.pptx`,
+          'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+        ),
+      };
     });
 
   // Hidden export (LATEX_EXPORT_ENABLED): the writer is imported only
@@ -299,8 +267,10 @@ export function EditableExportButtons({
           citationStyle,
           attribution: { paidPlan: canExport },
         });
-        downloadBytes(bytes, `${safeFileBaseName(posterTitle)}-latex.zip`, 'application/zip');
-        return warnings;
+        return {
+          notes: warnings,
+          handOver: () => downloadBytes(bytes, `${safeFileBaseName(posterTitle)}-latex.zip`, 'application/zip'),
+        };
       });
     }
   };

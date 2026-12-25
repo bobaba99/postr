@@ -8,13 +8,13 @@
  * Stripe that records the session. What the database function itself does
  * (one credit, one owner, one transaction) is tested in supabase/tests.
  */
-import { createServer, type Server } from 'node:http';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';
 import { createBillingRouter } from '../billing.js';
+import { serve } from './localServer.js';
 
 const BUYER = '11111111-aaaa-4aaa-8aaa-111111111111';
 const SOMEONE_ELSE = '22222222-bbbb-4bbb-8bbb-222222222222';
@@ -62,22 +62,6 @@ function fakeSupabase(world: World, rpcCalls: RpcCall[]): SupabaseClient {
   } as unknown as SupabaseClient;
 }
 
-/** The servers a test opened, closed after it. */
-const openServers: Server[] = [];
-
-/**
- * Serve the app on 127.0.0.1 alone. Given the bare app, supertest listens on
- * every address, where macOS hands out a port that another program already
- * holds on 127.0.0.1; that program then answered in place of the app (a
- * stranger's 404 in 2 of 25 runs on 2026-12-24).
- */
-async function serve(app: express.Express): Promise<Server> {
-  const server = createServer(app);
-  openServers.push(server);
-  await new Promise<void>((listening) => server.listen(0, '127.0.0.1', listening));
-  return server;
-}
-
 async function openApi(changes: Partial<World> = {}) {
   const world: World = {
     user: buyer,
@@ -103,7 +87,7 @@ async function openApi(changes: Partial<World> = {}) {
   return { api: await serve(app), rpcCalls, sessions };
 }
 
-function post(api: Server, path: string, body: Record<string, unknown>) {
+function post(api: Awaited<ReturnType<typeof serve>>, path: string, body: Record<string, unknown>) {
   return request(api).post(path).set('Authorization', 'Bearer made-up-token').send(body);
 }
 
@@ -128,10 +112,9 @@ let logged: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   logged = vi.spyOn(console, 'error').mockImplementation(() => {});
 });
-afterEach(async () => {
+afterEach(() => {
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
-  await Promise.all(openServers.splice(0).map((server) => new Promise((closed) => server.close(closed))));
 });
 
 describe('POST /billing/glow-up/unlock: the answers', () => {
@@ -157,6 +140,15 @@ describe('POST /billing/glow-up/unlock: the answers', () => {
 
     expect(res.status).toBe(409);
     expect(res.body).toEqual({ error: 'no_credit', credits: 0 });
+  });
+
+  it('answers 409 refund_running while a refund is being asked for', async () => {
+    const { api } = await openApi({ unlock: answers({ status: 'refund_running' }) });
+
+    const res = await post(api, UNLOCK, { poster_id: POSTER });
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ error: 'refund_running' });
   });
 
   it.each([

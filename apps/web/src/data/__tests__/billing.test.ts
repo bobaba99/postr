@@ -7,7 +7,9 @@
  * have an active term" instead of the generic failure.
  * H-8: `POST /billing/consume-credit` answers `409 no_credit` when the
  * balance is already zero; the client turns that into NoExportCreditError
- * so the Export tab can zero its local balance and raise the paywall.
+ * so the Export tab can zero its local balance and raise the paywall. While
+ * a refund is being asked for, both kinds of paid export answer `409
+ * refund_running`: RefundRunningError.
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { ApiError } from '@/lib/apiClient';
@@ -21,9 +23,11 @@ vi.mock('@/lib/apiClient', async (importOriginal) => {
 import {
   AlreadySubscribedError,
   NoExportCreditError,
+  RefundRunningError,
   consumeExportCredit,
   createCheckout,
   isAlreadySubscribedError,
+  markPaidExport,
   requestRefund,
 } from '../billing';
 
@@ -86,6 +90,23 @@ describe('consumeExportCredit', () => {
     postJson.mockRejectedValue(original);
     const err = await consumeExportCredit().catch((e: unknown) => e);
     expect(err).toBe(original);
+  });
+});
+
+describe.each([
+  { route: '/billing/consume-credit', ask: consumeExportCredit },
+  { route: '/billing/mark-export', ask: markPaidExport },
+])('$route while a refund is being asked for', ({ route, ask }) => {
+  it('maps 409 refund_running to RefundRunningError', async () => {
+    postJson.mockRejectedValue(new ApiError('refund_running', 409, { error: 'refund_running' }));
+    await expect(ask()).rejects.toBeInstanceOf(RefundRunningError);
+    expect(postJson).toHaveBeenCalledWith(route, {}, { auth: true });
+  });
+
+  it.each([[409, 'something_new'], [500, 'refund_running']])('passes any other answer through: %i %s', async (status, error) => {
+    const original = new ApiError(error, status, { error });
+    postJson.mockRejectedValue(original);
+    await expect(ask()).rejects.toBe(original);
   });
 });
 

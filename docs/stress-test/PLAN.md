@@ -839,11 +839,9 @@ it gave them; not re-measured for this list, so UNVERIFIED here).
   replace-import in the same editor mount leaves the flag set, which
   re-arranges that poster on its next open, over manual edits; a `.postr`
   backup is therefore not a restore.
-- **MEDIUM — billing: a term renewal stays refundable after a re-export,
-  and pack refunds are pooled.** `termRefundEligible` reads
-  `first_paid_export_at`, stamped once ever, so an export taken after a
-  renewal does not end that charge's refund (the code is more generous than
-  Terms §7.2; since 2026-12-24 the same holds for a PDF saved with Glow up); `packRefundEligible` refuses every pack once any credit of
+- **MEDIUM — billing: pack refunds are pooled.** (The half of this entry
+  about terms is closed: `termRefundEligible` reads the day of the latest
+  paid export, `last_paid_export_at`.) `packRefundEligible` refuses every pack once any credit of
   any pack is spent, so a second pack bought after the first was used is not
   refundable before its own first export, and a pack holder with an active
   term has no self-serve pack refund (INSPECTED by the audit; claims

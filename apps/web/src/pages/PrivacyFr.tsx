@@ -121,7 +121,7 @@ export default function PrivacyFr() {
             ],
             [
               'Lorsque vous achetez un forfait',
-              'Votre forfait, vos crédits d’exportation, les affiches sur lesquelles vous débloquez «\u00a0Glow up\u00a0» et la date, l’état de votre abonnement, la date de votre première exportation payante, les remboursements éventuels, ainsi que les identifiants de client et d’abonnement Stripe liés à votre compte.',
+              'Votre forfait, vos crédits d’exportation, les affiches sur lesquelles vous débloquez «\u00a0Glow up\u00a0» et la date, l’état de votre abonnement, les dates de votre première et de votre dernière exportation payante, les remboursements éventuels, ainsi que les identifiants de client et d’abonnement Stripe liés à votre compte.',
               'Vous payez sur les pages de Stripe, et Stripe indique à notre API ce que vous avez acheté. Stripe recueille vos renseignements de paiement; nous ne voyons jamais votre numéro de carte. Uniquement si vous achetez un forfait.',
             ],
             [

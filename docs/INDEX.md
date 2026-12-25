@@ -7,8 +7,8 @@ A status is as old as its document; the code shows what exists today.
 
 ## General
 
-- [Postr — Feature Graph & Refactoring Checklist (v2)](feature-graph.md) · Revised 2026-10-29 — the Why posters links hidden (config/features.ts WHY_POSTERS_NAV_ENABLED = false; owner: "hide … · 5436 lines
-- [Postr — Manual Admin Testing Flow Map](manual-test-flows.md) · Walk-through checklist for the admin surfaces (payment, sign-up, delete account, download data). Editor is already … · 1036 lines
+- [Postr — Feature Graph & Refactoring Checklist (v2)](feature-graph.md) · Revised 2026-10-29 — the Why posters links hidden (config/features.ts WHY_POSTERS_NAV_ENABLED = false; owner: "hide … · 5438 lines
+- [Postr — Manual Admin Testing Flow Map](manual-test-flows.md) · Walk-through checklist for the admin surfaces (payment, sign-up, delete account, download data). Editor is already … · 1037 lines
 
 ## bugs
 
@@ -162,7 +162,7 @@ A status is as old as its document; the code shows what exists today.
 - [Figure readability checker — stress test](stress-test/FIGURE-READABILITY.md) · Tested in Chrome against a local dev server and an isolated local Supabase stack. Every case below was pasted into …
 - [Poster editor — browser stress test](stress-test/FINDINGS.md) · Real pointer/keyboard interaction in Chrome (viewport 1728×996 and 1280×800) against a local dev server and an … · 344 lines
 - [Backend logging for behavioural & UI issues](stress-test/LOGGING.md) · Postr is ~80% direct-to-Supabase: the browser reads and writes poster documents without the Express API in the path. …
-- [Fix plan — approved 2026-09-27](stress-test/PLAN.md) · Per-fix process (owner's rule, revised 2026-09-27): 1. Symptom, reproduced from the user's entry point. 2. Hypotheses … · 2229 lines
+- [Fix plan — approved 2026-09-27](stress-test/PLAN.md) · Per-fix process (owner's rule, revised 2026-09-27): 1. Symptom, reproduced from the user's entry point. 2. Hypotheses … · 2227 lines
 - [Stress-test triage — priority by user impact, and the branch plan](stress-test/TRIAGE.md) · Companion to FINDINGS.md (poster editor, F1–F10), FIGURE-READABILITY.md (FR1–FR9 + Python), LOGGING.md and AUDIT.md … · 375 lines
 
 ## superpowers/plans

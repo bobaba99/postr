@@ -20,6 +20,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type Stripe from 'stripe';
 import { PACK_PRICE_CENTS, finiteCents, type RefundResult } from './constants.js';
+import { refundUnused } from './refundHold.js';
 import { recordRefundAndRevoke } from './refundLedger.js';
 
 interface PackSession {
@@ -72,10 +73,13 @@ export async function refundPack(
       : checkout.payment_intent?.id;
   if (!paymentIntentId) return { ok: false, reason: 'no_payment' };
 
-  const refund = await stripe.refunds.create(
-    { payment_intent: paymentIntentId },
-    { idempotencyKey: `pack-refund:${pack.session_id}` },
+  const refund = await refundUnused(supabase, userId, { creditsLeft: granted }, () =>
+    stripe.refunds.create(
+      { payment_intent: paymentIntentId },
+      { idempotencyKey: `pack-refund:${pack.session_id}` },
+    ),
   );
+  if (!refund) return { ok: false, reason: 'already_used' };
   // Never a NaN/null amount in the ledger: what Stripe refunded, else what
   // the session charged, else the list price.
   const amountCents = finiteCents(refund.amount, checkout.amount_total, PACK_PRICE_CENTS);

@@ -30,7 +30,8 @@ bound to 127.0.0.1 as well: refused with EADDRINUSE
   listens on `127.0.0.1` itself.
 - **Result:** 1 of 2,560 requests was answered by another program over `127.0.0.1`, 0 of 2,560 over `[::1]`. The file
   failed in 2 of 25 runs before and in 0 of 50 after.
-- **Fixed:** in `billing.glowup.test.ts` alone.
+- **Fixed:** in `billing.glowup.test.ts`, and in `billing.pack.test.ts` and `billing.paidExports.test.ts`, which are newer.
+  They share `apps/api/src/__tests__/localServer.ts`.
 
 ## Cause
 
@@ -41,8 +42,7 @@ bound to 127.0.0.1 as well: refused with EADDRINUSE
 
 ## Still open
 
-One shared helper that listens on `127.0.0.1`, as `billing.glowup.test.ts` does, used by all of those files. It waits
-for a yes. On GitHub's runners those ports are free, so the check on a pull request stays as it is.
+The shared helper `localServer.ts`, which listens on `127.0.0.1`, in all of those files. It waits for a yes. On GitHub's runners those ports are free, so the check on a pull request stays as it is.
 
 ## Lesson
 

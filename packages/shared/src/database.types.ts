@@ -714,9 +714,11 @@ export type Database = {
           display_name: string | null
           email: string | null
           export_credits: number
+          exports_held_until: string | null
           first_paid_export_at: string | null
           id: string
           is_anonymous: boolean
+          last_paid_export_at: string | null
           marketing_consent_at: string | null
           plan: string
           plan_expires_at: string | null
@@ -734,9 +736,11 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           export_credits?: number
+          exports_held_until?: string | null
           first_paid_export_at?: string | null
           id: string
           is_anonymous?: boolean
+          last_paid_export_at?: string | null
           marketing_consent_at?: string | null
           plan?: string
           plan_expires_at?: string | null
@@ -754,9 +758,11 @@ export type Database = {
           display_name?: string | null
           email?: string | null
           export_credits?: number
+          exports_held_until?: string | null
           first_paid_export_at?: string | null
           id?: string
           is_anonymous?: boolean
+          last_paid_export_at?: string | null
           marketing_consent_at?: string | null
           plan?: string
           plan_expires_at?: string | null
@@ -800,6 +806,18 @@ export type Database = {
       mark_first_paid_export: {
         Args: { p_user_id: string }
         Returns: undefined
+      }
+      mark_paid_export: { Args: { p_user_id: string }; Returns: boolean }
+      record_refund: {
+        Args: {
+          p_amount_cents: number
+          p_credits: number
+          p_kind: string
+          p_refund_id: string
+          p_session_id: string
+          p_user_id: string
+        }
+        Returns: boolean
       }
       revoke_export_credits: {
         Args: { p_amount: number; p_user_id: string }
