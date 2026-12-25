@@ -116,6 +116,7 @@ family('focus-mouse-topbar', [
   // At a bound the button is aria-disabled: the other one first moves off it.
   { name: 'A−', d: { css: '[aria-label="Decrease text size"]' }, before: offBound('Decrease', 'Increase') },
   { name: 'A+', d: { css: '[aria-label="Increase text size"]' }, before: offBound('Increase', 'Decrease') },
+  { name: 'Glow up', d: { css: 'button[data-postr-glow-up]' } },
   { name: 'Save PDF', d: { css: '[data-postr-topbar-print]' } },
 ]);
 

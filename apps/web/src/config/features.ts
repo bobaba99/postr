@@ -216,6 +216,30 @@ export const ADJUSTMENTS_ENABLED = false;
 export const EDITOR_EXTRAS_ENABLED = false;
 
 /**
+ * GLOW_UP_ENABLED — Glow up, the paid one-click look of a poster, was
+ * approved on 2026-12-24 ("Build it"; docs/features/2026-12-24-glow-up.md).
+ * What is switched off while this is false:
+ *   - poster/EditorTopBar.tsx: no "Glow up" button
+ *   - poster/Sidebar.tsx: no Glow up section in the Style tab
+ *   - glowup/useDressedSheet.ts: a poster that has a look is drawn plain,
+ *     and the drawings are not loaded
+ *   - poster/PosterEditor.tsx: Save PDF opens the print window right away,
+ *     with Postr's marks, for every poster
+ *   - components/OnboardingTour.tsx: the export step names no Glow up
+ * A saved look stays in the poster and shows again when this is true.
+ * The API's unlock route and the credits it takes are not switched by this.
+ * Rewritten outright, and to be written back if Glow up goes for good: the
+ * prices (i18n/pricing.ts, i18n/billing.ts, i18n/auth.ts, seo/routes.json,
+ * index.html), the refund lines (data/refundCopy.ts), the PowerPoint paywall
+ * (poster/sidebar/EditableExportButtons.tsx), the profile's subscription
+ * panel, the About page's export card (i18n/about.ts), and the Terms,
+ * Privacy and Cookies pages in both languages.
+ * src/glowup/__tests__/glowUpHidden.test.tsx holds the list while this is
+ * false; the other tests in that folder turn it on.
+ */
+export const GLOW_UP_ENABLED = true;
+
+/**
  * WHY_POSTERS_NAV_ENABLED — the links to the "Why poster sessions matter"
  * page were hidden on 2026-10-29 (owner: "hide the 'why poster' menu for
  * now"). Only the links: /why-posters and /why-posters/fr still render,

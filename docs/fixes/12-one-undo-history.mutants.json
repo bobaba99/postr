@@ -437,8 +437,8 @@
       "edits": [
         [
           "src/poster/PosterEditor.tsx",
-          "      usePosterStore.getState().restoreVersion(restored, { sizeFallback: currentDoc ?? undefined });",
-          "      usePosterStore.getState().setPoster(currentId, restored, state.posterTitle, { sizeFallback: currentDoc ?? undefined });"
+          "      usePosterStore.getState().restoreVersion(restored, { sizeFallback: replaced });",
+          "      usePosterStore.getState().setPoster(askedFor, restored, usePosterStore.getState().posterTitle, { sizeFallback: replaced });"
         ]
       ]
     },

@@ -3,8 +3,10 @@
  *
  * Four paid products:
  *   - Term:  $18.99, a recurring subscription (4-month cadence), unlocks
- *     unlimited editable exports.
- *   - Pack:  $9.99 one-time, grants 3 export credits (consumable).
+ *     unlimited editable exports and PDFs with Glow up.
+ *   - Pack:  $9.99 one-time, grants 3 export credits (consumable). One
+ *     credit pays for one PowerPoint export, or for Glow up on one poster
+ *     for good (billing/glowUpUnlock.ts).
  *   - Review pack:  one-time, grants REVIEW_PACK_CREDITS presentation-
  *     review credits (consumable, never expire).
  *   - Review add-on:  a recurring add-on subscription granting a weekly
@@ -44,7 +46,6 @@ import { getSupabaseAdmin as defaultGetSupabaseAdmin } from './supabaseAdmin.js'
 import { createRateLimiter } from './rateLimit.js';
 import { isSkuSellable, readFeatureFlags, type FeatureFlags } from './features.js';
 import {
-  PACK_EXPORT_CREDITS,
   finiteCents,
   type RefundKind,
   type RefundResult,
@@ -63,8 +64,12 @@ import {
   findPaymentIntentIdForInvoice,
   subscriptionIdFromInvoice,
 } from './billing/invoicePayments.js';
+import { isRefundRunning, refundUnused } from './billing/refundHold.js';
 import { recordRefundAndRevoke } from './billing/refundLedger.js';
+import { fulfillPack } from './billing/packFulfillment.js';
 import { refundPack } from './billing/packRefund.js';
+import { answerGlowUpUnlock, readPosterId } from './billing/glowUpUnlock.js';
+import { handleDispute } from './billing/disputes.js';
 import {
   handleChargeRefunded,
   reconcileExternalRefund,
@@ -79,9 +84,6 @@ export type { RefundKind, RefundResult } from './billing/constants.js';
 /** The SKUs the client can ask to buy. */
 export type BillingSku = 'term' | 'pack' | 'review_pack' | 'review_addon';
 
-/** How many review credits a review-pack purchase grants. Placeholder —
- * repriced from Phase-0 token-cost numbers in Task 28. */
-const REVIEW_PACK_CREDITS = 3;
 /** Buyer's-remorse refund window for the term (days). 14 = EU/UK legal floor. */
 const TERM_REFUND_WINDOW_DAYS = 14;
 // The term's 4-month cadence now lives in the Stripe recurring price
@@ -201,6 +203,14 @@ export function createBillingWebhookRouter(deps: BillingDeps = {}): Router {
             stripe,
             event.data.object as Stripe.Refund,
           );
+        } else if (event.type.startsWith('charge.dispute.')) {
+          // The buyer's bank opened, changed or decided a dispute. The
+          // status on the Dispute says which (billing/disputes.ts).
+          await handleDispute(
+            supabase,
+            stripe,
+            event.data.object as Stripe.Dispute,
+          );
         }
         // Every other event type (including async_payment_failed) is
         // acknowledged (2xx) so Stripe stops retrying — we act only on the
@@ -268,8 +278,11 @@ export function createBillingRouter(deps: BillingDeps = {}): Router {
       // The page language the checkout started from (fix 26): the web app's
       // French /auth/fr sends 'fr'. Anything else is English, as before.
       const french = req.body?.lang === 'fr';
-      const successUrl = billingUrl('success', french);
-      const cancelUrl = billingUrl('cancel', french);
+      // The poster the buyer came from, when there is one: both result pages
+      // lead back to it. It travels in these two addresses only.
+      const posterId = readPosterId(req.body?.poster_id);
+      const successUrl = withPoster(billingUrl('success', french), posterId);
+      const cancelUrl = withPoster(billingUrl('cancel', french), posterId);
 
       // The caller's billing row: the duplicate-term guard and the Stripe
       // customer to reuse. Read errors fail CLOSED (a second term must
@@ -368,8 +381,11 @@ export function createBillingRouter(deps: BillingDeps = {}): Router {
   );
 
   // ── Spend one export credit for the signed-in user.
-  //    Called by the client AFTER a successful credit-based export (a
-  //    term holder never calls this — their exports are unlimited). The
+  //    Called by the client once a PowerPoint file paid with a credit is
+  //    built, right before the person gets it (a term holder never calls
+  //    this — their exports are unlimited; Glow up takes its credit in
+  //    /billing/glow-up/unlock). While a refund is being asked for, the
+  //    credits wait: 409 refund_running (billing/refundHold.ts). The
   //    decrement is server-side because export_credits is server-owned:
   //    a client cannot decrement (or top up) its own credits.
   router.post(
@@ -385,6 +401,9 @@ export function createBillingRouter(deps: BillingDeps = {}): Router {
       try {
         const result = await consumeExportCredit(supabase, user.id);
         if (!result.ok) {
+          if (await isRefundRunning(supabase, user.id)) {
+            return res.status(409).json({ error: 'refund_running' });
+          }
           return res.status(409).json({ error: 'no_credit', credits: 0 });
         }
         return res.json({ ok: true, credits: result.remaining });
@@ -397,13 +416,38 @@ export function createBillingRouter(deps: BillingDeps = {}): Router {
     },
   );
 
-  // ── Mark that a TERM holder took a paid export.
+  // ── Unlock Glow up on one poster for the signed-in user.
+  //    Takes one credit of the pack, or nothing while a term runs or when
+  //    the poster is unlocked already; the database decides
+  //    (billing/glowUpUnlock.ts). The buyer is the session's user: the body
+  //    names a poster and nothing else.
+  router.post(
+    '/billing/glow-up/unlock',
+    requireAuth(getSupabaseAdmin, { requirePermanent: true }),
+    consumeLimiter,
+    async (req: Request, res: Response) => {
+      const supabase = getSupabaseAdmin();
+      if (!supabase) {
+        return res.status(500).json({ error: 'billing_not_configured' });
+      }
+      const posterId = readPosterId(req.body?.poster_id);
+      if (!posterId) {
+        return res.status(400).json({ error: 'invalid_poster_id' });
+      }
+      const user = (res.locals as AuthLocals).user;
+      const answer = await answerGlowUpUnlock(supabase, user.id, posterId);
+      return res.status(answer.status).json(answer.body);
+    },
+  );
+
+  // ── Mark that a TERM holder took a paid export: a PowerPoint file, or a
+  //    PDF with Glow up.
   //    A term holder's exports are unlimited (they never spend a credit),
   //    so nothing else records that they exported. This stamps
-  //    first_paid_export_at once, which the refund eligibility check reads
-  //    ("no export since the charge"). Best-effort from the client's view —
-  //    the write is server-side (the column is guarded), and a failure must
-  //    never make a completed export look failed.
+  //    last_paid_export_at, which the refund eligibility check reads ("no
+  //    export since the charge"). While a refund is being asked for, it
+  //    answers 409 refund_running and stamps nothing. Any other failure is
+  //    the client's to pass over: a completed export never looks failed.
   router.post(
     '/billing/mark-export',
     requireAuth(getSupabaseAdmin, { requirePermanent: true }),
@@ -415,11 +459,12 @@ export function createBillingRouter(deps: BillingDeps = {}): Router {
       }
       const user = (res.locals as AuthLocals).user;
       try {
-        const { error } = await supabase.rpc(
-          'mark_first_paid_export' as never,
+        const { data: isMarked, error } = await supabase.rpc(
+          'mark_paid_export' as never,
           { p_user_id: user.id } as never,
         );
         if (error) throw new Error(error.message);
+        if (!isMarked) return res.status(409).json({ error: 'refund_running' });
         return res.json({ ok: true });
       } catch (err) {
         const message = err instanceof Error ? err.message : 'mark_export_failed';
@@ -688,72 +733,11 @@ export async function fulfillCheckout(
     return;
   }
 
-  // review_pack — grant review credits. Mirrors the pack branch exactly:
-  // paid-only, idempotent via billing_fulfilled_sessions, atomic RPC grant.
-  if (sku === 'review_pack') {
-    if (session.payment_status !== 'paid') return;
-
-    // Idempotency: record fulfilled session ids so a retry can't double-grant.
-    const alreadyFulfilled = await sessionAlreadyFulfilled(supabase, session.id);
-    if (alreadyFulfilled) return;
-
-    // Grant credits atomically (SET review_credits = review_credits + N in
-    // one statement, via the Task-8 RPC) so two distinct concurrent
-    // fulfillments can't lose a grant on a stale read. service_role can
-    // run it; the billing-column guard permits the write.
-    const { error: grantErr } = await supabase.rpc(
-      'grant_review_credits' as never,
-      { p_user_id: userId, p_amount: REVIEW_PACK_CREDITS } as never,
-    );
-    if (grantErr) throw new Error(`review_pack credit grant: ${grantErr.message}`);
-
-    // Record the Stripe customer id separately (not part of the atomic
-    // credit math). Guarded write, service_role.
-    if (customerId) {
-      await supabase
-        .from('users')
-        .update({ stripe_customer_id: customerId })
-        .eq('id', userId);
-    }
-
-    // Record 0 (not REVIEW_PACK_CREDITS): the export-pack refund flow
-    // picks the newest fulfilled session with credits_granted > 0, so a
-    // nonzero marker here would let a review purchase be mistaken for an
-    // export pack — refunding the wrong charge and revoking export
-    // credits. Review-SKU refunds are manual via the dashboard (D8), so
-    // this row must stay out of that selection; it exists ONLY for
-    // idempotency.
-    await markSessionFulfilled(supabase, session.id, userId, 0);
-    return;
-  }
-
-  // pack — grant credits. Only fulfill paid sessions.
+  // pack / review_pack — a one-time payment that gives credits. Only a paid
+  // session does; the database gives them once, however often the event
+  // comes (billing/packFulfillment.ts).
   if (session.payment_status !== 'paid') return;
-
-  // Idempotency: record fulfilled session ids so a retry can't double-grant.
-  const alreadyFulfilled = await sessionAlreadyFulfilled(supabase, session.id);
-  if (alreadyFulfilled) return;
-
-  // Grant credits atomically (SET export_credits = export_credits + N in
-  // one statement, via the RPC) so two distinct concurrent pack
-  // fulfillments can't lose a grant on a stale read. service_role can run
-  // it; the billing-column guard permits the write.
-  const { error: grantErr } = await supabase.rpc(
-    'grant_export_credits' as never,
-    { p_user_id: userId, p_amount: PACK_EXPORT_CREDITS } as never,
-  );
-  if (grantErr) throw new Error(`pack credit grant: ${grantErr.message}`);
-
-  // Record the Stripe customer id separately (not part of the atomic
-  // credit math). Guarded write, service_role.
-  if (customerId) {
-    await supabase
-      .from('users')
-      .update({ stripe_customer_id: customerId })
-      .eq('id', userId);
-  }
-
-  await markSessionFulfilled(supabase, session.id, userId, PACK_EXPORT_CREDITS);
+  await fulfillPack(supabase, { sessionId: session.id, userId, sku, customerId });
 }
 
 /**
@@ -810,6 +794,15 @@ async function advanceTermAccess(
     console.error(
       `[billing] refusing to record subscription ${opts.subscriptionId} for user ${userId}: stored subscription ${current.stripe_subscription_id} is still ${current.subscription_status} (duplicate term — reconcile manually)`,
       { userId, eventSubscriptionId: opts.subscriptionId, stored: current },
+    );
+    return;
+  }
+
+  if (!TERM_ACTIVE_STATUSES.has(opts.subscriptionStatus)) {
+    // Its first events can arrive after it was cancelled and refunded.
+    // eslint-disable-next-line no-console
+    console.error(
+      `[billing] no term for user ${userId}: subscription ${opts.subscriptionId} is already ${opts.subscriptionStatus}`,
     );
     return;
   }
@@ -892,7 +885,8 @@ export async function handleInvoicePaid(
  *     period lapses — correct.
  *   - any other status (canceled / unpaid / incomplete_expired / …) → set
  *     plan='free' AND plan_expires_at=now() so the two signals never
- *     contradict (no code path can grant a canceled user access).
+ *     contradict (no code path can grant a canceled user access). Time
+ *     that a won dispute gave back runs on (end_subscription()).
  *     `unpaid` revokes but is NOT irreversible: when the customer pays
  *     the open invoice Stripe reports the SAME subscription `active`
  *     again and advanceTermAccess re-grants it (subscriptionGuard.ts).
@@ -982,15 +976,14 @@ export async function handleSubscriptionChange(
   // operator-visible error (P0-3).
   const stored = await readTermRow(supabase, userId, 'handleSubscriptionChange');
   if (!stored || !canRevokeTerm(stored, sub.id)) return;
-  const { error } = await supabase
-    .from('users')
-    .update({
-      plan: 'free',
-      plan_expires_at: new Date().toISOString(),
-      subscription_status: sub.status,
-    })
-    .match({ id: userId, stripe_subscription_id: sub.id });
-  if (error) throw new Error(`subscription revoke update: ${error.message}`);
+  // One step in the database: time that a won dispute gave back outlasts
+  // every subscription.
+  const { error } = await supabase.rpc('end_subscription' as never, {
+    p_user_id: userId,
+    p_subscription_id: sub.id,
+    p_status: sub.status,
+  } as never);
+  if (error) throw new Error(`subscription revoke: ${error.message}`);
 }
 
 /**
@@ -1048,18 +1041,18 @@ async function findUserIdForSubscriptionEvent(
 /**
  * Pure eligibility test for a TERM refund. Exported for tests.
  * Eligible iff within the 14-day window AND no paid export was taken since
- * the charge (firstExportMs null or strictly before the charge).
+ * the charge (lastExportMs null or strictly before the charge).
  */
 export function termRefundEligible(args: {
   chargedAtMs: number;
-  firstExportMs: number | null;
+  lastExportMs: number | null;
   nowMs: number;
 }): { ok: true } | { ok: false; reason: string } {
   const windowMs = TERM_REFUND_WINDOW_DAYS * 24 * 60 * 60 * 1000;
   if (args.nowMs - args.chargedAtMs > windowMs) {
     return { ok: false, reason: 'window_expired' };
   }
-  if (args.firstExportMs !== null && args.firstExportMs >= args.chargedAtMs) {
+  if (args.lastExportMs !== null && args.lastExportMs >= args.chargedAtMs) {
     return { ok: false, reason: 'already_used' };
   }
   return { ok: true };
@@ -1072,7 +1065,7 @@ export function termRefundEligible(args: {
  * has not taken a single paid export with what they bought — for BOTH SKUs.
  *   - TERM: full refund of the last charge, only within 14 days (the Terms
  *     state the window) AND only if the user took NO paid export since that
- *     charge (first_paid_export_at is null or predates the charge).
+ *     charge (last_paid_export_at is null or predates the charge).
  *     Cancelling is separate and keeps access to period end — not here.
  *   - PACK: the most recent unrefunded pack refunded in FULL, only while
  *     NO credit has been consumed from the buyer's packs (export_credits
@@ -1104,11 +1097,11 @@ async function refundTerm(
 ): Promise<RefundResult> {
   const { data } = await supabase
     .from('users')
-    .select('plan, stripe_subscription_id, first_paid_export_at')
+    .select('stripe_subscription_id, last_paid_export_at')
     .eq('id', userId)
     .maybeSingle();
   const row = data as
-    | { plan?: string | null; stripe_subscription_id?: string | null; first_paid_export_at?: string | null }
+    | { stripe_subscription_id?: string | null; last_paid_export_at?: string | null }
     | null;
   const subscriptionId = row?.stripe_subscription_id;
   if (!subscriptionId) return { ok: false, reason: 'no_subscription' };
@@ -1116,8 +1109,8 @@ async function refundTerm(
   // The most recent invoice's charge is what we refund. Retrieve the sub's
   // latest invoice with its payments list expanded (Basil: the PI id is
   // at `latest_invoice.payments.data[].payment.payment_intent` — the old
-  // `latest_invoice.payment_intent` no longer exists), and the invoice's
-  // created time (the "last charge" the 14-day window is measured from).
+  // `latest_invoice.payment_intent` no longer exists), and the time it was
+  // paid (the "last charge" the 14-day window is measured from).
   const sub = await stripe.subscriptions.retrieve(subscriptionId, {
     expand: [LATEST_INVOICE_PAYMENT_INTENT_EXPAND],
   });
@@ -1130,11 +1123,13 @@ async function refundTerm(
 
   // Eligibility: within the 14-day window AND no paid export since the
   // charge (pure, unit-tested logic).
-  const chargedAtMs = invoice.created * 1000;
-  const firstExportMs = row?.first_paid_export_at
-    ? new Date(row.first_paid_export_at).getTime()
+  // A renewal's invoice is made about an hour before it is charged, and an
+  // export in that hour belongs to the period before.
+  const chargedAtMs = (invoice.status_transitions?.paid_at ?? invoice.created) * 1000;
+  const lastExportMs = row?.last_paid_export_at
+    ? new Date(row.last_paid_export_at).getTime()
     : null;
-  const eligible = termRefundEligible({ chargedAtMs, firstExportMs, nowMs: Date.now() });
+  const eligible = termRefundEligible({ chargedAtMs, lastExportMs, nowMs: Date.now() });
   if (!eligible.ok) return eligible;
 
   // Idempotency: a deterministic key so a double-click or a button-vs-
@@ -1142,10 +1137,13 @@ async function refundTerm(
   // second real refund. Stripe does NOT dedup refunds by payment_intent, so
   // this key is what makes the money movement idempotent; the ledger's
   // UNIQUE(stripe_refund_id) then dedups the revoke.
-  const refund = await stripe.refunds.create(
-    { payment_intent: paymentIntentId },
-    { idempotencyKey: `term-refund:${paymentIntentId}` },
+  const refund = await refundUnused(supabase, userId, { noExportSince: new Date(chargedAtMs) }, () =>
+    stripe.refunds.create(
+      { payment_intent: paymentIntentId },
+      { idempotencyKey: `term-refund:${paymentIntentId}` },
+    ),
   );
+  if (!refund) return { ok: false, reason: 'already_used' };
   // Never a NaN/null amount in the ledger: the refund's amount, else what
   // the invoice collected, else 0.
   const amountCents = finiteCents(refund.amount, invoice.amount_paid);
@@ -1175,40 +1173,6 @@ async function refundTerm(
 // UNIQUE(stripe_refund_id) is the idempotency gate; the term revoke also
 // writes subscription_status='canceled').
 
-/**
- * Idempotency ledger for pack purchases — a session id that has already
- * granted credits must not grant again. Uses a dedicated table so a
- * webhook retry (or a duplicate delivery) is a no-op. The term path is
- * naturally idempotent (absolute expiry) and does not need this.
- */
-async function sessionAlreadyFulfilled(
-  supabase: SupabaseClient,
-  sessionId: string,
-): Promise<boolean> {
-  const { data } = await supabase
-    .from('billing_fulfilled_sessions')
-    .select('session_id')
-    .eq('session_id', sessionId)
-    .maybeSingle();
-  return !!data;
-}
-
-async function markSessionFulfilled(
-  supabase: SupabaseClient,
-  sessionId: string,
-  userId: string,
-  creditsGranted: number,
-): Promise<void> {
-  const { error } = await supabase
-    .from('billing_fulfilled_sessions')
-    .insert({ session_id: sessionId, user_id: userId, credits_granted: creditsGranted });
-  // A unique-violation here means a concurrent retry already recorded it
-  // — benign, so it's not re-thrown.
-  if (error && !/duplicate key|unique/i.test(error.message)) {
-    throw new Error(`mark fulfilled: ${error.message}`);
-  }
-}
-
 /** Map a SKU to its configured Stripe price id (env-driven). */
 function priceIdForSku(sku: BillingSku | undefined): string | null {
   if (sku === 'term') return process.env.STRIPE_PRICE_TERM ?? null;
@@ -1228,3 +1192,10 @@ function billingUrl(outcome: 'success' | 'cancel', french = false): string {
   return `${base}/billing/${outcome}${french ? '/fr' : ''}`;
 }
 
+/**
+ * A result page's address naming the poster the purchase was made for: the
+ * page then leads back to it (apps/web/src/pages/BillingResult.tsx).
+ */
+function withPoster(resultUrl: string, posterId: string | null): string {
+  return posterId ? `${resultUrl}?poster=${posterId}` : resultUrl;
+}

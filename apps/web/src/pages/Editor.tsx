@@ -14,6 +14,7 @@ import { loadOrCreateMostRecentPoster, loadPoster } from '@/data/posters';
 import { usePosterStore } from '@/stores/posterStore';
 import { PosterEditor } from '@/poster/PosterEditor';
 import { SecureWorkModal } from '@/poster/SecureWorkModal';
+import { settleCopiedFiles } from '@/poster/useBlockClipboard';
 import { makeBlocks } from '@/poster/templates';
 import { DEFAULT_STYLES, PALETTES, withUsableSheetSize } from '@/poster/constants';
 import { useTwoTabGuard } from '@/hooks/useTwoTabGuard';
@@ -118,34 +119,20 @@ async function migrateBase64ToStorage(posterId: string, doc: PosterDoc, ownerId:
   // owner's folder is refused by the storage policy anyway.
   const { data: sessionData } = await supabase.auth.getSession();
   if (sessionData?.session?.user?.id !== ownerId) return;
-  const userId = ownerId;
 
-  let mutated = false;
-  const nextBlocks = await Promise.all(
-    doc.blocks.map(async (b) => {
-      if (!b.imageSrc || !b.imageSrc.startsWith('data:')) return b;
-      const storageSrc = await uploadBase64Image(
-        userId,
-        posterId,
-        b.id,
-        b.imageSrc,
-      );
-      if (!storageSrc) return b;
-      mutated = true;
-      return { ...b, imageSrc: storageSrc };
-    }),
+  const files = await Promise.all(
+    base64Blocks.map(async ({ id, imageSrc }) => ({
+      id,
+      from: imageSrc,
+      to: await uploadBase64Image(ownerId, posterId, id, imageSrc!),
+    })),
   );
 
-  if (!mutated) return;
-
-  // Update blocks with migrated paths — use setBlocksSilent to avoid
-  // pushing a phantom entry to the undo stack and wiping undo history.
-  // Autosave will pick up the change on the next debounce cycle.
-  const { usePosterStore } = await import('@/stores/posterStore');
-  const store = usePosterStore.getState();
-  if (store.posterId === posterId && store.doc) {
-    store.setBlocksSilent(nextBlocks);
-  }
+  // The user has been working on the poster meanwhile, so only the pictures
+  // change, each where it is still shown: on the sheet and in every step of
+  // Undo and Redo, without a step of its own. Autosave stores it next. A
+  // picture that storage refused stays in the poster.
+  settleCopiedFiles(posterId, files.filter((file) => file.to));
 }
 
 /** How often an open poster's stored images are signed again (their URLs are cached for 50 minutes). */

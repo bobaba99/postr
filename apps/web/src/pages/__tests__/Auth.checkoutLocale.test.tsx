@@ -42,7 +42,7 @@ vi.mock('@/hooks/usePlan', () => ({
     hasActiveTerm: false,
     isGuest: false,
     credits: 0,
-    refresh: vi.fn(),
+    refresh: async () => ({ hasActiveTerm: false, credits: 0 }),
     applyCredits: vi.fn(),
   }),
 }));

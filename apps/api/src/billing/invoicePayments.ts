@@ -28,7 +28,8 @@ import type Stripe from 'stripe';
  */
 export const LATEST_INVOICE_PAYMENT_INTENT_EXPAND = 'latest_invoice.payments';
 
-function idOf(value: unknown): string | null {
+/** The id of a Stripe object that arrives as an id or as the whole object. */
+export function idOf(value: unknown): string | null {
   if (typeof value === 'string' && value) return value;
   if (value && typeof value === 'object' && typeof (value as { id?: unknown }).id === 'string') {
     return (value as { id: string }).id;

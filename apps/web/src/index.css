@@ -514,6 +514,31 @@ body {
   }
 }
 
+/* Glow up in the top bar: the picture alone in a narrow window, and no
+ * button on a phone, where the bar holds Undo, text size and Save PDF. */
+@media (max-width: 519px) {
+  [data-postr-glow-up-label] {
+    display: none;
+  }
+  button[data-postr-glow-up] {
+    padding: 0 9px !important;
+  }
+}
+
+@media (max-width: 439px) {
+  button[data-postr-glow-up] {
+    display: none !important;
+  }
+}
+
+/* Glow up: another color of the look fades over on the poster (glowup/morph.ts keeps the shapes). */
+[data-postr-look] [fill],
+[data-postr-look] [stroke] {
+  transition:
+    fill 180ms ease,
+    stroke 180ms ease;
+}
+
 @keyframes postr-caret-blink {
   0%,
   45% {

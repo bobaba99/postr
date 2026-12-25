@@ -51,6 +51,7 @@ vi.mock('@/data/thumbnails', () => ({
   captureThumbnail: (uid: string, id: string) => captureMock(uid, id),
 }));
 
+import { usePosterStore } from '@/stores/posterStore';
 import { useAutosave } from '../useAutosave';
 
 function makeDoc(font = 'Inter'): PosterDoc {
@@ -94,6 +95,7 @@ beforeEach(() => {
   upsertMock.mockReset();
   upsertMock.mockResolvedValue({ id: 'poster-1', updated_at: new Date('2026-09-30T12:00:00Z').toISOString() });
   captureMock.mockClear();
+  usePosterStore.getState().setPoster('poster-1', makeDoc());
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -134,6 +136,18 @@ describe('the thumbnail is never written as another user', () => {
     await releaseIdle();
     await settle();
     expect(captureMock).toHaveBeenCalledWith('owner', 'poster-1');
+  });
+
+  // docs/bugs/2026-12-24-restored-version-lands-on-another-poster.md: the picture is taken from the sheet on screen.
+  it('a poster opened while the user is looked up gives no picture to the one that was left', async () => {
+    const { rerender, unmount } = renderHook(({ doc }) => useAutosave('poster-1', doc), { initialProps: { doc: makeDoc() } });
+    await settle();
+    rerender({ doc: makeDoc('Roboto') });
+    unmount();
+    usePosterStore.getState().setPoster('poster-2', makeDoc('Lora'));
+    await settle();
+    expect(upsertMock, 'precondition: the change was saved').toHaveBeenCalled();
+    expect(captureMock).not.toHaveBeenCalled();
   });
 
   // Fix 23's step 9 review (CRa-5, MEASURED in the browser): the owner was

@@ -29,11 +29,11 @@ import type { Block } from '@postr/shared';
  * NOT "you can't do that" (scolding) and NOT "upgrade to remove".
  *
  * It says "canvas", not "poster", and makes no claim about price:
- * paying users see this toast too, and paid PowerPoint and LaTeX
- * exports leave the credit out (`stripAckBlock`), so "Postr is free —
- * this credit stays on the poster" was false for them. The only block
- * that is ever locked is the credit (`ackBlock.ts`), so "this credit"
- * always names the right thing.
+ * paying users see this toast too, and paid exports leave the credit
+ * out (`stripAckBlock`, and `stripPostrMarks` for a PDF with Glow up),
+ * so "Postr is free — this credit stays on the poster" was false for
+ * them. The only block that is ever locked is the credit
+ * (`ackBlock.ts`), so "this credit" always names the right thing.
  */
 export const LOCKED_BLOCK_REFUSAL = 'This credit stays on the canvas.';
 

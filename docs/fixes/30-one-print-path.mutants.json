@@ -328,11 +328,11 @@
       ]
     },
     "F-sidebar-line": {
-      "undoes": "F — the Export tab says one line: \"Your browser’s print window opens. Choose Save as PDF.\"",
+      "undoes": "F — the Export tab says one line: \"When your browser’s print window opens, choose Save as PDF.\"",
       "edits": [
         [
           "src/poster/Sidebar.tsx",
-          "        Your browser’s print window opens. Choose Save as PDF.\n",
+          "        When your browser’s print window opens, choose Save as PDF.\n",
           "        Click Save PDF, then in the dialog set Margins to None and enable Background graphics.\n"
         ]
       ]

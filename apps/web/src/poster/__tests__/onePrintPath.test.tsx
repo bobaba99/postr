@@ -551,7 +551,7 @@ describe('record 30 — the Export tab says one line; the print window holds the
     await k.nextTask();
     const save = button(/^⎙ Save PDF$/)!;
     const next = save.nextElementSibling as HTMLElement;
-    expect(next.textContent?.trim()).toBe('Your browser’s print window opens. Choose Save as PDF.');
+    expect(next.textContent?.trim()).toBe('When your browser’s print window opens, choose Save as PDF.');
     let panel: HTMLElement | null = save.parentElement;
     while (panel && !/Editable formats/.test(panel.textContent ?? '')) panel = panel.parentElement;
     expect(panel?.textContent ?? '').not.toMatch(/Background graphics|Margins|Destination/);

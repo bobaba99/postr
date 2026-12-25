@@ -128,7 +128,7 @@ describe('rule 1 — the top bar shows [A−] Body 36 pt [A+]', () => {
     expect(sizeButton('Decrease text size'), 'A− in the top bar').not.toBeNull();
     expect(sizeButton('Increase text size'), 'A+ in the top bar').not.toBeNull();
     const names = [...bar().querySelectorAll('button')].map((b) => b.getAttribute('aria-label') ?? b.textContent!.trim());
-    expect(names).toEqual(['Undo', 'Redo', 'Decrease text size', 'Increase text size', 'Save PDF']);
+    expect(names).toEqual(['Undo', 'Redo', 'Decrease text size', 'Increase text size', 'Glow up', 'Save PDF']);
     expect(label()).toBe('Body 36 pt');
     expect(up().title).toMatch(/40 pt/);
     expect(down().title).toMatch(/32 pt/);

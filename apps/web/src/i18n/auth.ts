@@ -13,7 +13,7 @@
 import type { Bilingual } from './lang';
 
 const en = {
-  alreadySubscribed: 'You already have an active term — PowerPoint export is unlocked.',
+  alreadySubscribed: 'You already have an active term — PowerPoint export is unlocked, and so are PDFs with Glow up.',
   checkoutFailed: 'We couldn’t start checkout. Please try again.',
   enterEmailFirst: 'Enter your email address first.',
   planLabels: {
@@ -100,7 +100,7 @@ const en = {
 export type AuthCopy = typeof en;
 
 const fr: AuthCopy = {
-  alreadySubscribed: 'Vous avez déjà un forfait à terme actif — l’exportation PowerPoint est débloquée.',
+  alreadySubscribed: 'Vous avez déjà un forfait à terme actif — l’exportation PowerPoint est débloquée, et les PDF avec «\u00a0Glow up\u00a0» aussi.',
   checkoutFailed: 'Nous n’avons pas pu lancer le paiement. Veuillez réessayer.',
   enterEmailFirst: 'Entrez d’abord votre adresse courriel.',
   planLabels: {

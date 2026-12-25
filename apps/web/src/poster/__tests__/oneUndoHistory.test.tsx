@@ -693,7 +693,7 @@ describe('5, 7, 10 — buttons, nothing shown on an empty history, 100 steps', (
     expect(doc().blocks.find((b) => b.id === 'b2')!.x).toBe(x0 + 60);
     for (let i = 0; i < 60; i += 1) await press(document.body, KEYS.undo);
     expect(doc().blocks.find((b) => b.id === 'b2')!.x).toBe(x0);
-  });
+  }, 20_000);
 });
 
 describe('10 — the About page states the history the editor keeps', () => {

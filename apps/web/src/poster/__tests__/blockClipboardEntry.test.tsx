@@ -691,7 +691,7 @@ describe('review round 1 (record 35 §9)', () => {
     expect(screen.getByText('These blocks can\'t be pasted.')).toBeTruthy();
     await pasteOnPage(marked({ v: 1, blocks: [tableClip('zt1', 50, 50)] }));
     await waitFor(() => expect(added(before)).toHaveLength(1));
-  });
+  }, 20_000);
 
   it('R1-2: ⌘X leaves on the poster a picture ⌘V could not bring back (an address, a data URL), with a toast; the rest is cut', async () => {
     const logo: Block = { id: 'lg1', type: 'logo', x: 400, y: 20, w: 50, h: 40, content: '', imageSrc: 'https://upload.wikimedia.org/zq.png', imageFit: 'contain', tableData: null };

@@ -31,7 +31,7 @@ import { PublicHeader } from '@/components/PublicHeader';
 import { STATIC_ROUTE_META } from '@/seo/siteMeta';
 import { useDocumentMeta } from '@/seo/useDocumentMeta';
 
-const LAST_UPDATED = 'October 6, 2026';
+const LAST_UPDATED = 'December 24, 2026';
 const CONTACT_EMAIL = 'support@resila.ai';
 
 export default function Terms() {
@@ -91,7 +91,7 @@ export default function Terms() {
             'You must provide accurate sign-up information and keep your login credentials confidential.',
             'You must be at least 16 years old (or the minimum age of digital consent in your country) to create a permanent account.',
             'You are responsible for everything that happens under your account.',
-            'You can delete your account at any time from your Profile page. Deletion is permanent and immediate. It also ends a paid term straight away, without a refund for the rest of the period, and removes any unused export credits.',
+            'You can delete your account at any time from your Profile page. Deletion is permanent and immediate. It also ends a paid term straight away, without a refund for the rest of the period, and removes any unused export credits and the Glow up unlocks on your posters.',
           ]}
         />
 
@@ -191,24 +191,28 @@ export default function Terms() {
 
         <SectionHeading n="6" title="Postr’s content and trademarks" />
         <Body>
-          The Postr software, branding, logo, palette, and the built-in templates
-          are owned by us (or used under licence). The fonts in the font menu are
-          third-party typefaces under their own licences. You may use our assets
-          only as necessary to create, export, and share posters you make on Postr.
-          You may not reuse our brand assets for other products or services without
-          written permission.
+          The Postr software, branding, logo, palette, the built-in templates and
+          the Glow up artwork are owned by us (or used under licence). The fonts in
+          the font menu are third-party typefaces under their own licences. You may
+          use our assets only as necessary to create, export, and share posters you
+          make on Postr; you may print, present and publish a poster that has Glow
+          up on it. You may not reuse our brand assets or the Glow up artwork for
+          other products or services without written permission.
         </Body>
 
         <SectionHeading n="7" title="Fees, subscriptions, and refunds" />
         <Body>
-          Building and editing posters, and exporting a print-ready PDF, are free.
-          Some features are paid. Prices are in Canadian dollars (CAD) and before
-          tax: applicable taxes are added at checkout.
+          Building and editing posters, trying Glow up (our one-click design by
+          topic) on your posters, and saving a plain print-ready PDF are free. The
+          plain PDF carries small Postr marks, with or without a paid plan. Saving a
+          PDF with Glow up and exporting to PowerPoint are paid. Prices are in
+          Canadian dollars (CAD) and before tax: applicable taxes are added at
+          checkout.
         </Body>
         <List
           items={[
-            'Term — CA$18.99 plus applicable taxes, billed every 4 months. A recurring subscription that unlocks unlimited PowerPoint export with no visible watermark. It renews automatically every 4 months until you cancel.',
-            'Export pack — CA$9.99 plus applicable taxes, one time, for 3 export credits. Each PowerPoint export uses one credit. Credits never expire.',
+            'Term — CA$18.99 plus applicable taxes, billed every 4 months. A recurring subscription that unlocks, while it is active, unlimited PDFs with Glow up and unlimited PowerPoint export, with no visible Postr marks. It renews automatically every 4 months until you cancel.',
+            'Export pack — CA$9.99 plus applicable taxes, one time, for 3 export credits. One credit unlocks Glow up on one poster for good: you can save that poster’s PDF with Glow up as often as you like, with no visible Postr marks. A copy of the poster is a new poster and takes its own credit, and a credit stays used if you delete the poster. Each PowerPoint export uses one credit. PowerPoint files have the plain design. Credits never expire.',
           ]}
         />
         <Body>
@@ -226,9 +230,10 @@ export default function Terms() {
           there. Cancellation takes effect at the end of the period you already paid
           for: it stops the next renewal, and your term stays active until the end of
           the paid period. There is no fee to cancel, and cancelling is not a refund.
-          The one exception is an unused term: if you have not taken a paid
-          PowerPoint export since the charge, you can ask for a full refund within 14
-          days of that charge, and the term then ends at once (Section 7.2).
+          The one exception is an unused term: if you have not taken a paid export
+          (a PDF saved with Glow up or a PowerPoint file) since the charge,
+          you can ask for a full refund within 14 days of that charge, and the term
+          then ends at once (Section 7.2).
         </Body>
 
         <SubHeading id="refunds">7.2 Refunds</SubHeading>
@@ -237,11 +242,13 @@ export default function Terms() {
           <br />
           If you change your mind, we will refund your most recent term charge in
           full within 14 days of that charge, as long as you have not taken a paid
-          PowerPoint export since that charge. The refund ends the term straight
-          away, and with it its PowerPoint exports. Taking a paid export uses the
-          product you paid for, so the guarantee ends there. After 14 days, or once
-          you have exported, the guarantee no longer covers that charge. You can still
-          cancel at any time to stop future renewals.
+          export since that charge. A paid export is a PowerPoint file or a PDF saved
+          with Glow up, which counts when its print window opens; a plain PDF never
+          counts. The refund ends the term straight away, and with it its PDFs with
+          Glow up and its PowerPoint exports. Taking a paid export uses the product
+          you paid for, so the guarantee ends there. After 14 days, or once you have
+          taken a paid export, the guarantee no longer covers that charge. You can
+          still cancel at any time to stop future renewals.
         </CalloutBox>
         <CalloutBox>
           <strong className="text-[#e2e2e8]">Export pack — refundable in full until you use a credit.</strong>
@@ -249,9 +256,10 @@ export default function Terms() {
           If you change your mind, we will refund the full amount you paid for your
           most recent pack (CA$9.99 plus the tax charged), as long as none of your
           export credits has been used, from that pack or an earlier one. Each credit
-          is a PowerPoint export you paid for, so once any credit has been used the
-          pack is no longer refundable, not even in part. Refunding a pack removes its 3
-          credits from your account.
+          pays for one PowerPoint export or unlocks Glow up on one poster, so once any
+          credit has been used the pack is no longer refundable, not even in part.
+          Refunding a pack removes its 3 credits from your account. If one of them
+          had unlocked Glow up on a poster, that poster is locked again.
         </CalloutBox>
         <Body>
           You can request a refund from the Subscription section of your Profile page,
@@ -266,8 +274,9 @@ export default function Terms() {
         <Body>
           <strong className="text-[#c8cad0]">If you are in the EU, the EEA, or the UK:</strong>{' '}
           you have a statutory 14-day right to withdraw from a distance purchase. When
-          you buy from the export prompt in the editor, you are asked to confirm that
-          you want access immediately and that you understand you lose this 14-day
+          you buy in the editor, from the export prompt or from the window that saves
+          a poster with Glow up, you are asked to confirm that you want access
+          immediately and that you understand you lose this 14-day
           withdrawal right once you take a paid export (for the term) or use a credit
           (for the pack). A purchase started from the Pricing page does not ask for
           this confirmation. Where that confirmation was not obtained, your statutory
