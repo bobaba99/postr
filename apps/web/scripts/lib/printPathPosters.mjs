@@ -206,7 +206,7 @@ export async function prepAssets(page, base, repo) {
     g.moveTo(60, 20); g.lineTo(60, 360); g.lineTo(580, 360);
     g.stroke();
     ['#1a80bb', '#ea801c', '#1f6f6f', '#a00000'].forEach((c, i) => { g.fillStyle = c; g.fillRect(100 + i * 120, 360 - 70 * (i + 1), 80, 70 * (i + 1)); });
-    return { templates, charts, figure: cv.toDataURL('image/png') };
+    return { templates, charts, figure: cv.toDataURL('image/png'), photo: cv.toDataURL('image/jpeg'), webp: cv.toDataURL('image/webp') };
   }, TEMPLATE_NEEDS);
-  return { t: got.templates, charts: got.charts, figure: got.figure, seed: await welcomeSeed(repo) };
+  return { ...got, t: got.templates, seed: await welcomeSeed(repo) };
 }

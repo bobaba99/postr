@@ -74,7 +74,7 @@ describe.each(BOTH)('%s', (_which, look) => {
     });
 
     it('turn around the middle of what the sheet shows, in a block that somebody turned', async () => {
-      const blocks = makeFixtureDoc().blocks.map((block) => (block.id === 'text1' ? { ...block, rotation: 90 } : block));
+      const blocks = makeFixtureDoc().blocks.map((block) => (block.id === 'text1' ? { ...block, rotation: 90, content: 'We measured naps.' } : block));
       const { x, y, w } = blocks.find(({ id }) => id === 'text1')!;
       const slide = await slideOf(look, { blocks }, { ...PLACES, heights: { text1: 12 } });
       expect(saying(slide, 'We measured ').place).toEqual([x, y, w, 12].map((units) => inches(units / 10)));
@@ -313,38 +313,42 @@ describe.each(BOTH)('%s', (_which, look) => {
   });
 
   describe('a list', () => {
-    /** Each line of a text in the file: its mark, how far in its words and its first line begin, in tenths of a letter, and its words. "⏎" is a line break inside of it. */
+    /** How far left of its words a dot begins, in tenths of a letter: a browser keeps 7 units between them at any size of the letters. */
+    const DOT = 70 / LETTERS + 6;
+    /** Each line of a text in the file: its mark, how far inside the block its words and its first line begin, in tenths of a letter, and its words. "⏎" is a line break inside of it. */
     const linesOf = async (content: string) => {
-      const text = (await slideOf(look, { blocks: saysInstead('text1', content) })).find(({ words }) => words.includes('Aa'))!;
+      const blocks = saysInstead('text1', content);
+      const text = (await slideOf(look, { blocks })).find(({ words }) => words.includes('Aa'))!;
+      const further = inches(blocks.find(({ id }) => id === 'text1')!.x / 10) - text.place[0];
       const lines = [...text.element.getElementsByTagName('a:p')].map((line) => {
         const [first] = line.getElementsByTagName('a:pPr');
         const [mark] = ['a:buChar', 'a:buAutoNum'].flatMap((name) => [...first!.getElementsByTagName(name)]);
-        const inLetters = (attribute: string) => Math.round(Number(first!.getAttribute(attribute)) / (LETTERS * 9_144));
+        const inLetters = (...attributes: string[]) => Math.round((attributes.reduce((sum, attribute) => sum + Number(first!.getAttribute(attribute)), 0) - further) / (LETTERS * 9_144));
         const words = [...line.children].map((part) => (part.nodeName === 'a:br' ? '⏎' : part.nodeName === 'a:r' ? wordsIn(part) : '')).join('');
-        return [mark ? (mark.getAttribute('char') ?? `from ${mark.getAttribute('startAt') ?? 1}`) : '', inLetters('marL'), inLetters('marL') + inLetters('indent'), words];
+        return [mark ? (mark.getAttribute('char') ?? `from ${mark.getAttribute('startAt') ?? 1}`) : '', inLetters('marL'), inLetters('marL', 'indent'), words];
       });
       return { lines, text };
     };
     const roomAround = (line: Element) => ['a:spcBef', 'a:spcAft'].map((side) => Number(line.getElementsByTagName(side)[0]?.firstElementChild?.getAttribute('val') ?? 0));
 
-    it('has its words 1.2 letters in, and leaves the counting to PowerPoint', async () => {
+    it('has its words 1.2 letters in and its marks as far beside them as a browser, and leaves the counting to PowerPoint', async () => {
       const { lines, text } = await linesOf('Aa<ul><li>A <b>round</b> point</li><li>Another</li></ul>Between<ol><li>Step one</li><li>Step <i>two</i></li></ol>');
       expect(lines).toEqual([
-        ['', 0, 0, 'Aa'], ['•', 12, 0, 'A round point'], ['•', 12, 0, 'Another'], ['', 0, 0, 'Between'], ['from 1', 12, 0, 'Step one'], ['from 1', 12, 0, 'Step two'],
+        ['', 0, 0, 'Aa'], ['•', 12, 12 - DOT, 'A round point'], ['•', 12, 12 - DOT, 'Another'], ['', 0, 0, 'Between'], ['from 1', 12, 0, 'Step one'], ['from 1', 12, 0, 'Step two'],
       ]);
       expect(settings(text, 'a:buAutoNum', 'startAt'), 'a program that takes "begins at 1" at its word counts 1, 1, 1').toEqual([null]);
     });
 
     it.each<[string, string, [string, number, number, string][]]>([
-      ['with a list inside an item', '<ul><li>Aa<ul><li>Bb</li></ul></li><li>Cc</li></ul>Dd', [['•', 12, 0, 'Aa'], ['◦', 24, 12, 'Bb'], ['•', 12, 0, 'Cc'], ['', 0, 0, 'Dd']]],
-      ['with a list inside a list, as Google Docs copies it', '<ol><li>Aa</li><ul><li>Bb</li></ul><li>Cc</li></ol>', [['from 1', 12, 0, 'Aa'], ['◦', 24, 12, 'Bb'], ['from 1', 12, 0, 'Cc']]],
-      ['three lists deep, each of which goes on after the one inside it', '<ul><li>Aa<ol><li>Bb<ul><li>Cc</li></ul></li><li>Dd</li></ol></li><li>Ee</li></ul>', [['•', 12, 0, 'Aa'], ['from 1', 24, 12, 'Bb'], ['▪', 36, 24, 'Cc'], ['from 1', 24, 12, 'Dd'], ['•', 12, 0, 'Ee']]],
-      ['four lists deep', '<ul><li>Aa<ul><li>Bb<ul><li>Cc<ul><li>Dd</li></ul></li></ul></li></ul></li></ul>', [['•', 12, 0, 'Aa'], ['◦', 24, 12, 'Bb'], ['▪', 36, 24, 'Cc'], ['▪', 48, 36, 'Dd']]],
-      ['of ten or more inside an item, where its numbers have room', `Aa<ul><li>Bb<ol>${'<li>Cc</li>'.repeat(10)}</ol></li></ul>`, [['', 0, 0, 'Aa'], ['•', 12, 0, 'Bb'], ...Array<[string, number, number, string]>(10).fill(['from 1', 24, 6, 'Cc'])]],
+      ['with a list inside an item', '<ul><li>Aa<ul><li>Bb</li></ul></li><li>Cc</li></ul>Dd', [['•', 12, 12 - DOT, 'Aa'], ['◦', 24, 24 - DOT, 'Bb'], ['•', 12, 12 - DOT, 'Cc'], ['', 0, 0, 'Dd']]],
+      ['with a list inside a list, as Google Docs copies it', '<ol><li>Aa</li><ul><li>Bb</li></ul><li>Cc</li></ol>', [['from 1', 12, 0, 'Aa'], ['◦', 24, 24 - DOT, 'Bb'], ['from 1', 12, 0, 'Cc']]],
+      ['three lists deep, each of which goes on after the one inside it', '<ul><li>Aa<ol><li>Bb<ul><li>Cc</li></ul></li><li>Dd</li></ol></li><li>Ee</li></ul>', [['•', 12, 12 - DOT, 'Aa'], ['from 1', 24, 12, 'Bb'], ['▪', 36, 36 - DOT, 'Cc'], ['from 1', 24, 12, 'Dd'], ['•', 12, 12 - DOT, 'Ee']]],
+      ['four lists deep', '<ul><li>Aa<ul><li>Bb<ul><li>Cc<ul><li>Dd</li></ul></li></ul></li></ul></li></ul>', [['•', 12, 12 - DOT, 'Aa'], ['◦', 24, 24 - DOT, 'Bb'], ['▪', 36, 36 - DOT, 'Cc'], ['▪', 48, 48 - DOT, 'Dd']]],
+      ['of ten or more inside an item, where its numbers have room', `Aa<ul><li>Bb<ol>${'<li>Cc</li>'.repeat(10)}</ol></li></ul>`, [['', 0, 0, 'Aa'], ['•', 12, 12 - DOT, 'Bb'], ...Array<[string, number, number, string]>(9).fill(['from 1', 24, 12, 'Cc']), ['from 1', 24, 6, 'Cc']]],
       ['with a line break at the end of its items, as Safari saves them', '<ol><li>Aa<br></li><li>Bb<br></li></ol>Cc', [['from 1', 12, 0, 'Aa'], ['from 1', 12, 0, 'Bb'], ['', 0, 0, 'Cc']]],
       ['with a second line inside an item, from Shift and Enter', '<ol><li>Aa<br>more</li><li>Bb\nmore</li><li>Cc<br><br>more</li></ol>', [['from 1', 12, 0, 'Aa⏎more'], ['from 1', 12, 0, 'Bb⏎more'], ['from 1', 12, 0, 'Cc⏎⏎more']]],
-      ['with an empty item, which has a mark', '<ul><li>Aa</li><li><br></li><li></li><li>Bb</li></ul>', [['•', 12, 0, 'Aa'], ['•', 12, 0, ' '], ['•', 12, 0, ' '], ['•', 12, 0, 'Bb']]],
-      ['with words after an inner list', '<ul><li>Aa<ul><li>Bb</li></ul>more</li><li>Cc</li></ul>', [['•', 12, 0, 'Aa'], ['◦', 24, 12, 'Bb'], ['', 12, 12, 'more'], ['•', 12, 0, 'Cc']]],
+      ['with an empty item, which has a mark', '<ul><li>Aa</li><li><br></li><li></li><li>Bb</li></ul>', [['•', 12, 12 - DOT, 'Aa'], ['•', 12, 12 - DOT, ' '], ['•', 12, 12 - DOT, ' '], ['•', 12, 12 - DOT, 'Bb']]],
+      ['with words after an inner list', '<ul><li>Aa<ul><li>Bb</li></ul>more</li><li>Cc</li></ul>', [['•', 12, 12 - DOT, 'Aa'], ['◦', 24, 24 - DOT, 'Bb'], ['', 12, 12, 'more'], ['•', 12, 12 - DOT, 'Cc']]],
       ['that begins at 5: every item says so, as PowerPoint writes it', '<ol start="5"><li>Aa</li><li>Bb</li></ol>', [['from 5', 12, 0, 'Aa'], ['from 5', 12, 0, 'Bb']]],
     ])('%s, is as on the sheet', async (_what, content, expected) => {
       expect((await linesOf(content)).lines).toEqual(expected);
@@ -359,11 +363,11 @@ describe.each(BOTH)('%s', (_which, look) => {
     it('ten lists deep stays within the nine depths that PowerPoint has, and its words as far in as on the sheet', async () => {
       const { lines, text } = await linesOf(`${'<ul><li>Aa'.repeat(10)}${'</li></ul>'.repeat(10)}`);
       expect(settings(text, 'a:pPr', 'lvl')).toEqual([null, '1', '2', '3', '4', '5', '6', '7', '8']);
-      expect(lines.at(-1)).toEqual(['▪', 120, 108, 'Aa']);
+      expect(lines.at(-1)).toEqual(['▪', 120, 120 - DOT, 'Aa']);
     });
 
     it.each([
-      ['above ten numbers', `Aa\tBb<ol>${'<li>Cc</li>'.repeat(10)}</ol>`, ['', 6, 6, 'Aa\tBb']],
+      ['above ten numbers', `Aa\tBb<ol>${'<li>Cc</li>'.repeat(10)}</ol>`, ['', 0, 0, 'Aa\tBb']],
       ['below an inner list', '<ul><li>Aa<ul><li>Bb</li></ul>Cc\tDd</li></ul>', ['', 12, 12, 'Cc\tDd']],
     ])('leaves a line with a tab %s where the line begins without it', async (_where, content, expected) => {
       expect((await linesOf(content)).lines).toContainEqual(expected);
@@ -371,17 +375,49 @@ describe.each(BOTH)('%s', (_which, look) => {
 
     it('has no line for an item that holds nothing but another list', async () => {
       const { lines } = await linesOf('<ul><li><ul><li>Aa</li></ul></li><li>Bb</li></ul>');
-      expect(lines).toEqual([['◦', 24, 12, 'Aa'], ['•', 12, 0, 'Bb']]);
+      expect(lines).toEqual([['◦', 24, 24 - DOT, 'Aa'], ['•', 12, 12 - DOT, 'Bb']]);
     });
 
-    it('of ten or more has room for two digits: its numbers stick out at the left, and all words stay in place', async () => {
-      const { lines, text } = await linesOf(`Aa<ol>${'<li>Bb</li>'.repeat(10)}</ol><ul><li>Cc</li></ul>`);
+    it('of ten or more has room for two digits from the tenth on: it sticks out at the left, below numbers that end where it ends, and all words stay in place', async () => {
+      const { lines, text } = await linesOf(`Aa<ol>${'<li>Bb</li>'.repeat(10)}</ol>`);
       const { text: usual } = await linesOf('Aa<ol><li>Bb</li></ol>');
-      expect(lines).toEqual([['', 6, 6, 'Aa'], ...Array(10).fill(['from 1', 18, 0, 'Bb']), ['•', 18, 6, 'Cc']]);
+      expect(lines).toEqual([['', 0, 0, 'Aa'], ...Array(9).fill(['from 1', 12, 0, 'Bb']), ['from 1', 12, -6, 'Bb']]);
       const sixTenths = Math.round(0.6 * LETTERS * 91_440);
       expect(usual.place[0] - text.place[0], 'the box begins further left').toBeCloseTo(sixTenths, -2);
       expect(text.place[2] - usual.place[2], 'and ends where it did').toBeCloseTo(sixTenths, -2);
       expect(text.element.getElementsByTagName('a:tab'), 'a tab that somebody types later goes as far as in any other text').toHaveLength(0);
+    });
+
+    it.each([[90, [-1, -1]], [180, [0, 0]], [270, [-1, 1]]] as const)('in a text turned by %s degrees stands where it stands there: the block turns around its own middle', async (rotation, [right, down]) => {
+      const turned = (content: string) => saysInstead('text1', content).map((block) => (block.id === 'text1' ? { ...block, rotation } : block));
+      const { x, y, w } = turned('').find(({ id }) => id === 'text1')!;
+      const box = saying(await slideOf(look, { blocks: turned('Aa<ul><li>Bb</li></ul>') }, { ...PLACES, heights: { text1: 20 } }), 'Aa');
+      const further = 7 - 0.6 * LETTERS; // the words are 1.2 letters in, the dot 0.6 letters and 7 units to their left
+      expect(box.place).toEqual([x + (right * further) / 2, y + (down * further) / 2, w + further, 20].map((units) => inches(units / 10)));
+    });
+
+    it('stays inside a color that the style lays behind it, as its numbers do', async () => {
+      const doc = makeFixtureDoc();
+      const styles = { ...doc.styles, body: { ...doc.styles.body, highlight: '#FFEB3B' } };
+      const text = saying(await slideOf(look, { styles, blocks: saysInstead('text1', 'Aa<ul><li>Bb</li></ul>') }), 'Aa');
+      expect(text.place[0]).toBe(inches(doc.blocks.find(({ id }) => id === 'text1')!.x / 10));
+      expect(['marL', 'indent'].map((side) => Number(settings(text, 'a:pPr', side)[1]) / (LETTERS * 91_440))).toEqual([expect.closeTo(1.2, 2), expect.closeTo(-1.2, 2)]);
+    });
+
+    it('in a cell begins at the edge of the cell, and its words stand where they stand there', async () => {
+      const cells = ['<ul><li>One</li></ul>', `<ol>${'<li>Two</li>'.repeat(10)}</ol>`, 'Cats', '<ol start="100"><li>Three</li></ol>'];
+      const table = saying(await slideOf(look, { blocks: makeFixtureDoc().blocks.map((block) => (block.type === 'table' ? { ...block, tableData: { ...block.tableData!, cells } } : block)) }), 'Cats');
+      const placesIn = (cell: Element) => {
+        const from = Number(cell.getElementsByTagName('a:tcPr')[0]!.getAttribute('marL'));
+        const last = [...cell.getElementsByTagName('a:pPr')].at(-1)!;
+        return [from + Number(last.getAttribute('marL')), from + Number(last.getAttribute('marL')) + Number(last.getAttribute('indent')), from].map((at) => at / 91_440);
+      };
+      const [dots, numbers, plain, wide] = [...table.element.getElementsByTagName('a:tc')].map(placesIn);
+      const wordsAt = 4 + 1.2 * LETTERS; // 4 units of room in a cell
+      expect(dots!.slice(0, 2)).toEqual([expect.closeTo(wordsAt, 2), expect.closeTo(Math.max(0, wordsAt - 7 - 0.6 * LETTERS), 2)]);
+      expect(numbers!.slice(0, 2)).toEqual([expect.closeTo(wordsAt, 2), expect.closeTo(wordsAt - 1.8 * LETTERS, 2)]);
+      expect(plain![0]).toBeCloseTo(4, 2);
+      expect(wide![2], 'a number wider than all of the room moves the words, and never the edge of the cell').toBe(0);
     });
 
     it('has a quarter of a letter free above and below', async () => {
@@ -405,13 +441,13 @@ describe.each(BOTH)('%s', (_which, look) => {
     });
 
     it('in a caption, a note or a cell has its words 1.2 of the letters there in, and "Table 1." on a line of its own', async () => {
-      const list = '<ul><li>One</li><li>Two</li></ul>';
+      const list = '<ol><li>One</li><li>Two</li></ol>';
       const noteOn = async (note: string) =>
         (await slideOf(look, { blocks: makeFixtureDoc().blocks.map((block) => (block.type === 'table' ? { ...block, note } : block)) })).filter(({ words }) => words.includes('One')).at(-1)!;
       const withLists = makeFixtureDoc().blocks.map((block) =>
         block.type === 'table' ? { ...block, caption: list, note: list, tableData: { ...block.tableData!, cells: [list, 'Naps', 'Cats', '42'] } } : block);
       const lines = (await slideOf(look, { blocks: withLists })).flatMap(({ element }) => [...element.getElementsByTagName('a:p')]);
-      const items = lines.filter((line) => ['One', 'Two'].includes(wordsIn(line)) && line.getElementsByTagName('a:buChar').length);
+      const items = lines.filter((line) => ['One', 'Two'].includes(wordsIn(line)) && line.getElementsByTagName('a:buAutoNum').length);
       expect(lines.map(wordsIn)).toContain('Table 1. ');
       const within = items.map((item) => Number(item.getElementsByTagName('a:pPr')[0]!.getAttribute('marL')));
       const letters = items.map((item) => Number(item.getElementsByTagName('a:rPr')[0]!.getAttribute('sz')));
@@ -422,6 +458,21 @@ describe.each(BOTH)('%s', (_which, look) => {
       const [plainNote, listNote] = [await noteOn('One'), await noteOn(list)].map((note) => Number(settings(note, 'a:bodyPr', 'tIns')[0]) / (letters.at(-1)! * 127));
       expect(listNote! - plainNote!, 'a quarter of a letter in the box of the note').toBeCloseTo(0.25, 2);
       expect(roomAbove.map((share) => Math.round(share * 100)), 'in the cell, below "Table 1.", and in the note, whose box has it').toEqual([0, 0, 25, 0, 0, 0]);
+    });
+
+    it('in a caption or a note has its dots as far from its words as in a text, and its words in place', async () => {
+      const list = '<ul><li>One</li></ul>';
+      const [dots, plain] = await Promise.all([list, 'One'].map(async (words) => {
+        const blocks = makeFixtureDoc().blocks.map((block) => (block.type === 'table' ? { ...block, caption: words, note: words } : block));
+        return (await slideOf(look, { blocks })).filter(({ element, words: all }) => element.nodeName === 'p:sp' && all.includes('One'));
+      }));
+      expect([dots, plain].map((boxes) => boxes!.length)).toEqual([2, 2]);
+      dots!.forEach((box, i) => {
+        const letters = Number(settings(box, 'a:rPr', 'sz').at(-1)) / 720;
+        const further = (plain![i]!.place[0] - box.place[0]) / 91_440;
+        const [words, dot] = ['marL', 'indent'].map((side) => Number(settings(box, 'a:pPr', side).at(-1)) / 91_440);
+        expect([further, words! - further, dot]).toEqual([expect.closeTo(7 - 0.6 * letters, 1), expect.closeTo(1.2 * letters, 1), expect.closeTo(-7 - 0.6 * letters, 1)]);
+      });
     });
 
     it('of ten or more in a caption leaves "Table 1." where its words begin, too', async () => {
@@ -645,10 +696,11 @@ describe.each(BOTH)('%s', (_which, look) => {
       expect(settings(table, 'a:spcPct', 'val'), 'lines 1.5 times the letters apart').toEqual(['125000']);
     });
 
-    it('as a table has the pale tint of its first row, a 25th of the accent color', async () => {
+    it('as a table has the pale tint of its first row, a 25th of the accent color, which lets a picture under the table through', async () => {
       const table = saying(await slideOf(look, { blocks }, places), 'Cats & kittens');
-      const tints = [...table.element.getElementsByTagName('a:tcPr')].map((cell) => [...cell.children].find(({ nodeName }) => nodeName === 'a:solidFill')).map((fill) => fill && colorIn(fill));
-      expect(tints).toEqual(['FAF9FE', 'FAF9FE', undefined, undefined]);
+      const fills = [...table.element.getElementsByTagName('a:tcPr')].map((cell) => [...cell.children].find(({ nodeName }) => nodeName === 'a:solidFill'));
+      const tints = fills.map((fill) => fill && [colorIn(fill), fill.getElementsByTagName('a:alpha')[0]?.getAttribute('val')]);
+      expect(tints).toEqual([['7C6AED', '3922'], ['7C6AED', '3922'], undefined, undefined]);
     });
 
     it('that still waits for its picture has its caption', async () => {
@@ -745,6 +797,19 @@ describe.each(BOTH)('%s', (_which, look) => {
         return [first!.getAttribute('marL'), first!.getAttribute('indent'), item.getElementsByTagName('a:spcBef')[0]!.firstElementChild!.getAttribute('val')].map(Number);
       };
       const [half, whole] = [await listOn(LARGE), await listOn({})];
+      half.forEach((value, i) => expect(value / whole[i]!).toBeCloseTo(0.5, 2));
+    });
+
+    it('has the dots of a list in a caption half as far beside its words, which stay in place', async () => {
+      const further = async (size: Partial<PosterDoc>) => {
+        const [dots, plain] = await Promise.all(['<ul><li>Bb</li></ul>', 'Bb'].map(async (caption) => {
+          const blocks = makeFixtureDoc().blocks.map((block) => (block.type === 'table' ? { ...block, caption } : block));
+          return saying(await slideOf(look, { ...size, blocks }), 'Bb').place;
+        }));
+        return [plain![0] - dots![0], dots![2] - plain![2]];
+      };
+      const [half, whole] = [await further(LARGE), await further({})];
+      expect(whole[0]).toBeGreaterThan(inches(0.1));
       half.forEach((value, i) => expect(value / whole[i]!).toBeCloseTo(0.5, 2));
     });
   });

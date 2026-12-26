@@ -67,6 +67,15 @@ export const inset = (ctx: Ctx, side: number, below = 0.5, above = below): [numb
   [pt(side, ctx.scale), pt(side, ctx.scale), pt(below, ctx.scale), pt(above, ctx.scale)];
 
 /**
+ * A box that begins `outside` further left, for the marks of a list, while its words stay in place. PowerPoint turns a box
+ * around its own middle, which is another one now, so a turned box moves as well.
+ */
+function widerAtLeft<T extends Pick<SubBox, 'x' | 'y' | 'w'>>(box: T, outside: number, degrees = 0): T {
+  const turn = (degrees * Math.PI) / 180;
+  return { ...box, x: box.x - (outside / 2) * (1 + Math.cos(turn)), y: box.y - (outside / 2) * Math.sin(turn), w: box.w + outside };
+}
+
+/**
  * A block's box for its words, which the sheet begins one unit inside. `behind`: the color of its style, which stays
  * see-through, so that the drawings of a Glow up show behind it. Where the height of the box shows, it is as tall as on the
  * sheet: around a color, and in a turned block, which turns around its middle.
@@ -75,12 +84,13 @@ export function wordBox(
   b: Block, ctx: Ctx, { outside, above }: Pick<Words, 'outside' | 'above'> = { outside: 0, above: 0 }, behind: SeeThrough | null = null,
 ): SubBox & Pick<PptxGenJS.TextPropsOptions, 'margin' | 'fill'> {
   const shownHeight = b.rotation || behind ? ctx.places.heights[b.id] : undefined;
-  const box = { x: b.x - outside, y: b.y, w: b.w + outside, h: shownHeight ?? b.h };
+  const box = widerAtLeft({ x: b.x, y: b.y, w: b.w, h: shownHeight ?? b.h }, outside, b.rotation);
   return { ...rect(box, ctx.scale), margin: inset(ctx, 1, 0.5, 0.5 + above), ...(behind && { fill: asFill(behind) }) };
 }
 
-/** The words of a text, a note or a cell. `size`: of the letters, in poster units. */
-export const wordsOf = (html: string, size: number, ctx: Ctx, paper = ctx.doc.palette.bg): Words => shownWords(linesAsShown(html), { size, scale: ctx.scale, paper });
+/** The words of a text, a note or a cell. `size`: of the letters, in poster units. `besideText`: see `Letters` in words.ts. */
+export const wordsOf = (html: string, size: number, ctx: Ctx, paper = ctx.doc.palette.bg, besideText?: number): Words =>
+  shownWords(linesAsShown(html), { size, scale: ctx.scale, paper, besideText });
 
 /** The words of a title or a heading, where the sheet shows the line ends of a pasted text as spaces. */
 export const wordsInOneGo = (html: string, size: number, ctx: Ctx, paper?: string): Words => wordsOf(html.replace(/[ \t\r\n]+/g, ' '), size, ctx, paper);
@@ -182,7 +192,7 @@ export function captionText(b: Block, ctx: Ctx, label: 'Figure' | 'Table'): Word
   const text = `${label} ${ctx.captionNumbers[b.id]}. `;
   // On the sheet, "Figure 1." stands upright and in the color of the text.
   const options = { bold: true, italic: false, color: hex(ctx.doc.palette.primary, '111111') };
-  return shownWords(linesAsShown(b.caption ?? ''), { size: mutedSize(ctx), scale: ctx.scale, paper: ctx.doc.palette.bg }, { text, options });
+  return shownWords(linesAsShown(b.caption ?? ''), { size: mutedSize(ctx), scale: ctx.scale, paper: ctx.doc.palette.bg, besideText: Infinity }, { text, options });
 }
 
 /** Small muted italic text shape — captions and figure/table notes,
@@ -195,13 +205,10 @@ export function addMutedText(
   /** A turned chart's caption turns with it (record 31). */
   rotate?: number,
 ): void {
-  const sticksOut = unitsToInches(outside) * ctx.scale;
   // The library slants every run of a slanted box, also one that is to stand upright, so each run says it for itself.
   const words = orEmptyRun(runs).map((run) => ({ ...run, options: { ...run.options, italic: run.options?.italic !== false } }));
   slide.addText(words, {
-    ...box,
-    x: box.x - sticksOut,
-    w: box.w + sticksOut,
+    ...widerAtLeft(box, unitsToInches(outside) * ctx.scale, rotate),
     ...(rotate ? { rotate } : {}),
     fontFace: ctx.font,
     fontSize: pt(mutedSize(ctx), ctx.scale),
@@ -218,7 +225,7 @@ const ABOVE_NOTE = 4;
 
 /** The note under a figure or a table. */
 export function addNote(slide: PptxGenJS.Slide, b: Block, box: SubBox, ctx: Ctx, rotate?: number): void {
-  const words = wordsOf(b.note ?? '', mutedSize(ctx), ctx);
+  const words = wordsOf(b.note ?? '', mutedSize(ctx), ctx, undefined, Infinity);
   addMutedText(slide, { ...words, above: words.above + ABOVE_NOTE }, box, ctx, rotate);
 }
 

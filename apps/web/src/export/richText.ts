@@ -64,8 +64,8 @@ const INITIAL_STATE: StyleState = {
   highlight: null,
 };
 
-/** Browser default `<mark>` background. */
-const MARK_HIGHLIGHT = '#FFFF00';
+/** How a browser shows the words of a `<mark>`, whatever color the words around them have. */
+const MARKED = { highlight: '#FFFF00', color: '#000000' };
 
 /**
  * Tags the sanitizer can emit, plus `div` and `p` — anything else is
@@ -174,7 +174,7 @@ function applyTag(state: StyleState, tag: ParsedTag): StyleState {
     case 'del':
       return { ...state, strike: true };
     case 'mark':
-      return { ...state, highlight: MARK_HIGHLIGHT };
+      return { ...state, ...MARKED };
     case 'sub':
       return { ...state, sub: true };
     case 'sup':

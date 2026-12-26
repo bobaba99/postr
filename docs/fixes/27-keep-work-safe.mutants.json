@@ -53,8 +53,8 @@
       "edits": [
         [
           "src/export/pptx/writer.ts",
-          "wordsOf(data.cells[r * data.cols + c] ?? '', size, ctx, paper).runs;",
-          "wordsOf(data.cells[r * data.cols + c] ?? '', size, ctx, paper).runs\n        .map((run) => ({ ...run, options: { ...run.options, breakLine: false } }));"
+          "const runsCells: PptxGenJS.TableCell[] = words.runs;",
+          "const runsCells: PptxGenJS.TableCell[] = words.runs\n        .map((run) => ({ ...run, options: { ...run.options, breakLine: false } }));"
         ]
       ]
     },

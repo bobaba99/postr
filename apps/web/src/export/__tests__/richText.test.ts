@@ -77,9 +77,9 @@ describe('parseRichText', () => {
     expect(p?.runs[3]).toMatchObject({ text: '2', sup: true });
   });
 
-  it('maps mark to the default highlight', () => {
-    const [p] = parseRichText('<mark>hi</mark>');
-    expect(p?.runs[0]).toMatchObject({ text: 'hi', highlight: '#FFFF00' });
+  it('maps mark to the browser\'s colors: black on yellow, but for words with a color of their own', () => {
+    const [p] = parseRichText('<span style="color: #ffffff"><mark>hi<span style="color: #cc0000">red</span></mark></span>');
+    expect(p?.runs).toMatchObject([{ text: 'hi', highlight: '#FFFF00', color: '#000000' }, { text: 'red', highlight: '#FFFF00', color: '#cc0000' }]);
   });
 
   it('reads span color and background-color', () => {

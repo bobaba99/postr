@@ -2898,7 +2898,11 @@ No UI — logic only.
 
 #### `export/pptx/rasterizeSvg.ts` — SVG→PNG rasterizer for PPTX (pptxgenjs can't embed SVG)
 
-No UI — logic only. (Internal error `'svg image failed to load'` at rasterizeSvg.ts:93 never reaches the user; failures degrade to the missing-image placeholder.)
+No UI — logic only. An SVG gets the dots that its room on the sheet takes at 300 an inch (`pixelsFor`); every other picture that PowerPoint shows empty, such as AVIF, HEIC and WebP, is drawn with the dots it has (`docs/bugs/2026-12-25-pictures-differ-in-powerpoint-files.md`). (Internal error `'svg image failed to load'` never reaches the user; failures degrade to the missing-image placeholder.)
+
+#### `export/pptx/photo.ts` — a photo with a camera's note stands upright in the file
+
+No UI — logic only. `photoToTurn` reads which side of a JPEG is up and `frameBefore` turns the frame of the picture, as PowerPoint does when somebody inserts a photo; `addImage` in `writer.ts` uses both.
 
 #### `export/pptx/tableBorders.ts` — canvas table border rules → pptxgenjs BorderProps
 
@@ -2970,11 +2974,11 @@ No UI. `documentHasWebFont(family)` (a loaded FontFace of that family); `embedde
 
 #### `export/pptx/shapeKit.ts` — the emitters' shared pieces (record 31)
 
-No UI. Moved from `writer.ts`: `Ctx`, `rect`, `pt`, `hex`, `captionSplit`, `captionText`, `addMutedText` (with an optional turn), `normalizeRotation` (re-exported), `bytesToBase64`. `Ctx.places` has the places and heights that the sheet drew, `Ctx.colors` the colors of a look; `inset` and `wordBox` are the sheet's margin of 0.1 in. `lineSpacing`: PowerPoint counts from its own single spacing, about 1.2 times the size of the letters, so a line height is divided by that (`docs/bugs/2026-12-24-powerpoint-text-looser-than-the-poster.md`).
+No UI. Moved from `writer.ts`: `Ctx`, `rect`, `pt`, `hex`, `captionSplit`, `captionText`, `addMutedText` (with an optional turn), `normalizeRotation` (re-exported), `bytesToBase64`. `Ctx.places` has the places and heights that the sheet drew, `Ctx.colors` the colors of a look; `inset` and `wordBox` are the sheet's margin of 0.1 in; `widerAtLeft` begins a box further left for the marks of a list, also in a turned block. `lineSpacing`: PowerPoint counts from its own single spacing, about 1.2 times the size of the letters, so a line height is divided by that (`docs/bugs/2026-12-24-powerpoint-text-looser-than-the-poster.md`).
 
 #### `export/pptx/words.ts` — the words of a text as runs for the PowerPoint file
 
-No UI. `shownWords`: lists in PowerPoint's own levels, with the sheet's marks, indents and room (`docs/bugs/2026-12-25-lists-lose-their-marks-in-files.md`). Letters stay see-through (`asFill`); a color behind single words is mixed with all that lies below it, since PowerPoint has only full ones there (`docs/bugs/2026-12-25-colors-behind-words-differ-in-files.md`).
+No UI. `shownWords`: lists in PowerPoint's own levels, with the sheet's marks, indents and room; a dot stands as far from its words as a browser puts it, 7 units and six tenths of a letter, where its box can be made wider (`besideText`) (`docs/bugs/2026-12-25-lists-lose-their-marks-in-files.md`). Letters stay see-through (`asFill`); a color behind single words is mixed with all that lies below it, since PowerPoint has only full ones there (`docs/bugs/2026-12-25-colors-behind-words-differ-in-files.md`).
 
 #### `export/pptx/look/*` — a look as PowerPoint's own shapes (Glow up, 2026-12-24)
 
@@ -2984,7 +2988,7 @@ No UI. Feature document: `docs/features/2026-12-24-glow-up-in-powerpoint.md`. Ev
 - [ ] `shapeXml.ts` — a shape as a PowerPoint freeform; each object is marked as decoration, so a screen reader passes over it
 - [ ] `lookObjects.ts`, `names.ts` — a group per piece, under its name in the panel: "Glow up: Banner" ("Glow up: Title line" in Close-up), "Glow up: Scenery", "Glow up: Drawing", "Glow up: Bottom border"; the line and the icon of each heading are objects of their own, "Glow up: Heading lines" and "Glow up: Heading icons", to move along with it. Half as large for a poster over 56 in
 - [ ] `../finishFile.ts` puts them into the finished file as the first objects on the slide
-- Tests: `export/__tests__/pptxAsOnSheet.test.ts` (what holds for a plain and for a dressed poster), `export/__tests__/pptxLook.test.ts` (what a look adds), `export/pptx/look/__tests__/*` (each step), `glowup/save/__tests__/powerPointFile.test.tsx` and `powerPointLoading.test.tsx` (from the click). Harness: `scripts/glow-up-pptx-check.mjs` compares each look on the poster with LibreOffice's drawing of the file, and `scripts/glow-up-pptx-words.mjs` compares the place, the letters and the color behind every word; PowerPoint itself is opened by hand (`docs/manual-test-flows.md` §47)
+- Tests: `export/__tests__/pptxAsOnSheet.test.ts` (what holds for a plain and for a dressed poster), `export/__tests__/pptxLook.test.ts` (what a look adds), `export/pptx/look/__tests__/*` (each step), `glowup/save/__tests__/powerPointFile.test.tsx` and `powerPointLoading.test.tsx` (from the click). Harness: `scripts/glow-up-pptx-check.mjs` compares each look on the poster with LibreOffice's drawing of the file, and `scripts/glow-up-pptx-words.mjs` compares the place, the letters and the color behind every word, the marks of lists, and every uploaded picture; PowerPoint itself is opened by hand (`docs/manual-test-flows.md` §47)
 
 #### `export/stripEditorChrome.ts` — no UI, logic only
 

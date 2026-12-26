@@ -35,6 +35,9 @@ A second review, of the first fix, found five more:
 | Pale letters let what is below them through | A paler full color |
 | Two institutions, while a row without a name belongs to one of them | That one alone |
 
+A third review found one more: words in a `<mark>`, as other programs write it, are black on yellow in every browser. In the
+file they had the color of the words around them, on a dark poster white on yellow.
+
 **To see it:** from `apps/web`, with the settings of `.env.example` in the environment, `node
 scripts/glow-up-pptx-words.mjs texts-on-colors texts-styles-with-colors texts-styles-with-colors-boxed texts-turned-lists --plain`.
 It exports four practice posters with the editor's buttons and compares every word of the file with the same word on the
@@ -82,6 +85,15 @@ itself, by the tests below.
   In the looks Day and Night: 0, 0 and 0.
 - **Fixed:** yes, in every PowerPoint file.
 
+### Attempt 3
+
+- **Hypothesis:** the reader of the text knows the yellow that browsers lay behind a `<mark>`, and leaves out the black
+  that they give its letters.
+- **Method:** the check above left the color of such words out, as a blind spot. It compares them now, and
+  `texts-on-colors` has one inside green words.
+- **Result:** MEASURED: "color 000000 to 1F6F6F" with the code from before, and 0 words with another color now.
+- **Fixed:** yes, in every PowerPoint file.
+
 ## Cause
 
 `cssColorToHex6` in `apps/web/src/export/richText.ts` reads `#FFEB3B66` as `FFEB3B`, and `runOptions` in
@@ -104,14 +116,16 @@ Glow up, then the tint of a heading or of a table's first row, then the color of
 `lies on the tint of a filled heading, and of the first row of a table`,
 `of a style lies behind the whole block, as tall as the sheet draws it: %s`, `are as heavy as their style says: %d`,
 `leave the numbers of the institutions out while nobody is named`, `%s turn with their block, around its middle`,
-`that still waits for its picture has its caption` and `as a table has the pale tint of its first row, a 25th of the accent color`
-in `apps/web/src/export/__tests__/pptxAsOnSheet.test.ts`, each for a plain poster and for one with Glow up. The second
-table by `lies on the color that a style lays behind every word: %s, %s, %s`, `is the one that the sheet shows, with %s`,
+`that still waits for its picture has its caption` and
+`as a table has the pale tint of its first row, a 25th of the accent color, which lets a picture under the table through`
+in `apps/web/src/export/__tests__/pptxAsOnSheet.test.ts`, each for a plain poster and for one with Glow up. The second table by `lies on the color that a style lays behind every word: %s, %s, %s`, `is the one that the sheet shows, with %s`,
 `is both where a see-through one lies in another`, `is under letters that are as see-through as on the sheet`,
 `the see-through color of a style lets the tint of its headings through (%s, filled: %s)`,
 `see-through letters of the title stay so, also on a banner where they read well` and
 `list every institution while nobody is named, also when somebody who waits for a name belongs to one of them` there, and
-by the tests of `readColor` in `richText.test.ts`. The last four rows of the first table by `ten lists deep stays within the nine depths that PowerPoint has, and its words as far in as on the sheet`,
+by the tests of `readColor` in `richText.test.ts`; words in a `<mark>` by
+`maps mark to the browser's colors: black on yellow, but for words with a color of their own` there. The last four rows of
+the first table by `ten lists deep stays within the nine depths that PowerPoint has, and its words as far in as on the sheet`,
 `has whole numbers for a block that stands or reaches more than 100 inches away, still off the slide`,
 `has whole numbers for a turned figure there, with its caption: %s` and
 `has a number of its own for every object on the slide` there, and by the test on narrow frames in
@@ -121,9 +135,10 @@ by the tests of `readColor` in `richText.test.ts`. The last four rows of the fir
 ## Still open
 
 - The caption and the note of a turned picture stay upright.
-- The number of a list item takes the bold or the slant of the item's first word.
-- A turned text with ten or more list items stands 1.5 units beside its place.
-- A color that a style lays behind its texts reaches one unit farther on each side than on the poster.
+- The number or the dot of a list item takes the bold, the slant and the color of the item's first word.
+- A color that a style lays behind its texts reaches one unit farther on each side than on the poster. Behind a text of one
+  line it is 12 units tall, the least height of a block.
+- A highlight on words that stand on a picture is mixed with the paper: PowerPoint has only full colors behind words.
 
 ## Lesson
 

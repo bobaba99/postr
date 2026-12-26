@@ -1,8 +1,9 @@
 /**
  * Made-up posters whose words are hard to put in the same place twice, for
  * scripts/glow-up-pptx-words.mjs: headings of two lines, lists and lists in
- * lists, words beside a figure, references, words on a color and turned words.
- * Names and findings are invented.
+ * lists, words beside a figure, references, words on a color and turned words,
+ * and one with every kind of picture that browsers show. Names and findings are
+ * invented.
  */
 const COLUMN_GAP = 6;
 const EDGE = 10;
@@ -90,7 +91,7 @@ const turned = (border) => (assets) => ({
   blocks: [
     ...topOf(assets, 480),
     ...TURNS.map((rotation, i) => block(`turned-heading${rotation}`, 'heading', { x: 20 + i * 150, y: 150, w: 100, h: 12 }, 'Turned heading', { rotation })),
-    ...TURNS.map((rotation, i) => block(`turned-text${rotation}`, 'text', { x: 20 + i * 150, y: 260, w: 90, h: 40 }, 'Turned words of a text that needs two lines', { rotation })),
+    ...TURNS.map((rotation, i) => block(`turned-text${rotation}`, 'text', { x: 20 + i * 150, y: 260, w: 90, h: 40 }, 'Turned words of a text that needs two lines<ul><li>and has a list</li></ul>', { rotation })),
   ],
 });
 const turnedLists = (assets) => ({
@@ -111,6 +112,7 @@ const COLORS_IN_COLORS = [
   '<span style="background-color: #FFEB3B66">Yellow <span style="background-color: #4CAF5055">under green</span> alone again</span>',
   '<span style="background-color: #fff59d">yellow <span style="background-color: transparent">around nothing</span></span>',
   '<span style="color: rgba(200, 0, 0, 0.5)">pale letters <span style="background-color: #2196F355">on blue</span></span>',
+  '<span style="color: #1f6f6f">green letters <mark>under a marker</mark></span>',
 ].join(', ');
 /** Highlighted words everywhere, bold names, the first row of a table, and a figure that waits for its picture. */
 const onColors = (assets, { styles, palette }) => ({
@@ -170,6 +172,39 @@ const references = (assets) => ({
   blocks: [...topOf(assets, 480), ...[[10, 220], [240, 120], [370, 100]].map(([x, w], i) => block(`references${i}`, 'references', { x, y: 95, w, h: 200 }, ''))],
 });
 
+/** A photo with the note that a phone writes into it: how its dots have to be turned to stand upright. */
+const withNote = (photo, turn) => {
+  const bytes = Buffer.from(photo.split(',')[1], 'base64');
+  const note = Buffer.concat([Buffer.from('Exif\0\0MM\0*\0\0\0\x08\0\x01\x01\x12\0\x03\0\0\0\x01\0', 'latin1'), Buffer.from([turn, 0, 0, 0, 0, 0, 0])]);
+  return `data:image/jpeg;base64,${Buffer.concat([bytes.subarray(0, 2), Buffer.from([0xff, 0xe1, 0, note.length + 2]), note, bytes.subarray(2)]).toString('base64')}`;
+};
+const drawing = (size, inside) => `data:image/svg+xml;base64,${Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" ${size}>${inside}</svg>`).toString('base64')}`;
+/** 6.4 by 4.8 inches of a screen, as matplotlib saves a figure. */
+const PLOT = drawing('width="460.8pt" height="345.6pt" viewBox="0 0 460 345"', '<path d="M60 20V300H440" fill="none" stroke="#222" stroke-width="2"/><path d="M80 280L200 230 300 120 420 60" fill="none" stroke="#1a80bb" stroke-width="4"/><circle cx="80" cy="280" r="14" fill="#a00000"/>');
+const LOGO = drawing('width="200" height="60"', '<rect width="200" height="60" fill="#7a1f3d"/><rect x="12" y="12" width="60" height="36" fill="#ffd54f"/>');
+const PANEL = drawing('width="100" height="100"', '<rect width="100" height="100" fill="#1f6f6f"/><rect width="50" height="50" fill="#7a1f3d"/>');
+/** Four colors in another order than from any other side. */
+const AVIF = 'data:image/avif;base64,AAAAIGZ0eXBhdmlmAAAAAE1pUHJhdmlmbWlhZm1pZjEAAAEhbWV0YQAAAAAAAAAhaGRscgAAAAAAAAAAcGljdAAAAAAAAAAAAAAAAAAAAAAkZGluZgAAABxkcmVmAAAAAAAAAAEAAAAMdXJsIAAAAAEAAAAOcGl0bQAAAAAAAQAAACNpaW5mAAAAAAABAAAAFWluZmUCAAAAAAEAAGF2MDEAAAAAgWlwcnAAAABgaXBjbwAAABNjb2xybmNseAACAAIABoAAAAAMY2xsaQDLAEAAAAAUaXNwZQAAAAAAAAGQAAABLAAAAAlpcm90AAAAABBwaXhpAAAAAAMICAgAAAAMYXYxQ4EADAAAAAAZaXBtYQAAAAAAAAABAAEGgQIDBYaEAAAAHmlsb2MAAAAARAAAAQABAAAAAQAAAVEAAADpAAAAAW1kYXQAAAAAAAAA+RIACg4AAAAERj5Wf/wIEBA0IDLUARABhIACCCCItFVVk8YJVKAuN7WvowUe1bWnsoB/JsVZoCSk0+90XDOosEVFkEbBiksdYaddqdyDFNHbkgUVzmSmwe6Do9Q8TRD+flzWqPDHnJ95yIHQXLiB9rLyc69va++G/wHbC+FbPfkifV606Yy99QRJsGysT2AC4xgbTdqryQ98sF6eQepBfaFasMKm3nMwjkc6vD4EnYNihwnPccWMmxRu/q67V1wOg/41GdIMmIr6Wqn79k/pCCJSliXKj6hGtKyNLHwC6FuvsPFofVl2yFiA';
+
+/** Photos that lie on their side in their file, drawings, pictures that PowerPoint does not know, and a table on a picture. */
+const pictures = (assets) => {
+  const picture = (id, imageSrc, more) => (at) => block(id, 'image', { ...at, h: 70 }, '', { imageSrc, ...more });
+  const table = { tableData: { rows: 3, cols: 2, cells: ['Group', 'Naps', 'Cats', '42', 'Dogs', '17'], colWidths: null, borderPreset: 'apa' } };
+  return {
+    blocks: [...topOf(assets, 480), ...inColumns(480, 90, [
+      picture('photo', withNote(assets.photo, 6), { w: 45, caption: 'A photo from a phone.', captionPosition: 'bottom' }),
+      picture('photo-filling', withNote(assets.photo, 7), { imageFit: 'fill' }),
+      picture('photo-turned', withNote(assets.photo, 3), { rotation: 180, captionPosition: 'none' }),
+      picture('plot', PLOT, { caption: 'A drawing.', captionPosition: 'top' }),
+      picture('webp', assets.webp),
+      picture('avif', AVIF),
+      picture('panel', PANEL, { imageFit: 'fill' }),
+      (at) => block('logo', 'logo', { ...at, h: 40 }, '', { imageSrc: LOGO }),
+      ({ x, y }) => block('on-the-panel', 'table', { x: x - 300, y: y + 10, w: 120, h: 40 }, '', table),
+    ])],
+  };
+};
+
 const LANDSCAPE = { w: 48, h: 36 };
 const UPRIGHT = { w: 36, h: 48 };
 
@@ -190,4 +225,5 @@ export const TEXT_POSTERS = [
   { id: 'texts-styles-with-colors', size: LANDSCAPE, build: markedStyles('left', false) },
   { id: 'texts-styles-with-colors-boxed', size: LANDSCAPE, build: markedStyles('box', true, [{ id: 'waiting', name: '', affiliationIds: ['i0'], isCorresponding: false, equalContrib: false }]) },
   { id: 'texts-over-the-edge', size: LANDSCAPE, build: overTheEdge },
+  { id: 'pictures', size: LANDSCAPE, build: pictures },
 ];

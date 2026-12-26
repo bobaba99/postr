@@ -24,7 +24,7 @@
 import type PptxGenJS from 'pptxgenjs';
 import type { Block, PosterDoc } from '@postr/shared';
 import { unitsToInches, planPptxScale } from '../units';
-import { colorOnPaper, readColor } from '../richText';
+import { readColor } from '../richText';
 import { effectiveTop } from '@/poster/blockGeometry';
 import { PX } from '@/poster/constants';
 import { HANGING_INDENT } from '@/poster/references/apa';
@@ -36,7 +36,7 @@ import {
   formatReferencesForExport,
   type ExportContentOptions,
 } from '../posterContent';
-import { resolvePosterAssets, type AssetFetcher } from '../resolveAssets';
+import { resolvePosterAssets, sniffExt, type AssetFetcher } from '../resolveAssets';
 import { tableCellBorders } from './tableBorders';
 import { attributionDocProperty, attributionPptxBox } from '../attribution';
 import { stripAckBlock } from '../stripAckBlock';
@@ -68,7 +68,7 @@ import {
   type Ctx,
 } from './shapeKit';
 import { addChart, type ChartPicture } from './chartShape';
-import { editorChartPicture, type ChartDraw, type ChartDrawer } from './chartPicture';
+import { editorChartPicture, picturePixels, type ChartDraw, type ChartDrawer } from './chartPicture';
 import { SheetNotShownError } from '@/charts/chartDrawing';
 import type { LookOnPaper } from '@/glowup/dress';
 import { paletteUnder } from '@/glowup/blockColors';
@@ -77,6 +77,8 @@ import { pieceName } from '@/glowup/look';
 import { lookObjects } from './look/lookObjects';
 import { finishFile } from './finishFile';
 import { NOT_MEASURED, type PlacesOnSheet } from './placesOnSheet';
+import { frameBefore, photoToTurn } from './photo';
+import { asFill, type Words } from './words';
 
 // Moved to shapeKit.ts (record 31); still exported from here for callers.
 export { normalizeRotation };
@@ -134,6 +136,9 @@ export interface PptxExportResult {
   note: string | null;
   warnings: string[];
 }
+
+/** In every version, on every computer. */
+const SHOWN_BY_POWERPOINT = new Set(['png', 'jpg', 'gif']);
 
 // ── block emitters ───────────────────────────────────────────────────
 
@@ -208,7 +213,7 @@ function addAuthors(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
 function addText(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const st = ctx.doc.styles.body;
   const behind = readColor(st.highlight);
-  const words = wordsOf(b.content, st.size, ctx, paperUnder(behind, ctx.doc.palette.bg));
+  const words = wordsOf(b.content, st.size, ctx, paperUnder(behind, ctx.doc.palette.bg), behind ? 0 : Infinity);
   slide.addText(orEmptyRun(words.runs), {
     ...wordBox(b, ctx, words, behind),
     ...styleOptions(st, ctx, hex(ctx.doc.palette.primary, '111111')),
@@ -225,29 +230,24 @@ function addImage(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const muted = hex(ctx.doc.palette.muted, '6B7280');
 
   if (asset) {
-    // No SVG warning here any more: SVG assets are rasterized to PNG in
-    // `exportPosterPptx` before this runs (pptxgenjs cannot embed SVG at
-    // all — it does not merely degrade on old PowerPoint, it throws and
-    // fails the whole export), so by this point every asset is a raster
-    // that renders everywhere. If rasterization failed the asset was
-    // dropped and the `else` branch below emits a placeholder.
+    // No SVG warning here any more: an SVG, and any other picture that
+    // PowerPoint does not show, is a PNG by now (`exportPosterPptx`). If
+    // that failed the asset was dropped and the `else` branch below emits a
+    // placeholder.
     if (b.crop && (b.crop.top || b.crop.right || b.crop.bottom || b.crop.left)) {
       ctx.warnings.push(
         'An inline image crop is not applied in the PowerPoint export — the full image is included.',
       );
     }
     const fit = b.imageFit ?? 'contain';
+    const { asset: photo, turn } = photoToTurn(asset);
+    const frame = frameBefore(turn, content);
     slide.addImage({
-      data: `${asset.mime};base64,${bytesToBase64(asset.bytes)}`,
-      x: content.x,
-      y: content.y,
-      w: content.w,
-      h: content.h,
-      sizing:
-        fit === 'fill'
-          ? undefined
-          : { type: fit, w: content.w, h: content.h },
-      rotate: normalizeRotation(b.rotation),
+      data: `${photo.mime};base64,${bytesToBase64(photo.bytes)}`,
+      ...frame,
+      sizing: fit === 'fill' ? undefined : { type: fit, w: frame.w, h: frame.h },
+      rotate: normalizeRotation((b.rotation ?? 0) + turn.degrees),
+      flipH: turn.isMirrored,
     });
   } else if (b.imageSrc) {
     ctx.warnings.push('An image could not be loaded — exported as a placeholder box.');
@@ -268,10 +268,13 @@ function addImage(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   }
 }
 
-/** The room around the words of a cell and the distance of its lines on the sheet (TableBlock in poster/blocks.tsx; 1.5 is the page's own). */
-const cellAsShown = (ctx: Ctx): Pick<PptxGenJS.TextPropsOptions, 'margin' | 'lineSpacingMultiple'> => {
-  const [ends, sides] = [2, 4].map((units) => unitsToInches(units) * ctx.scale) as [number, number];
-  return { margin: [ends, sides, ends, sides], lineSpacingMultiple: lineSpacing(1.5) };
+/** What the sheet keeps free beside the words of a cell, and above and below them (TableBlock in poster/blocks.tsx), in poster units. */
+const CELL = { sides: 4, ends: 2 };
+
+/** That room, in which the marks of a list stand, and the distance of the lines (1.5 is the page's own). */
+const cellAsShown = (ctx: Ctx, { outside }: Words): Pick<PptxGenJS.TextPropsOptions, 'margin' | 'lineSpacingMultiple'> => {
+  const [ends, right, left] = [CELL.ends, CELL.sides, Math.max(0, CELL.sides - outside)].map((units) => unitsToInches(units) * ctx.scale) as [number, number, number];
+  return { margin: [ends, right, ends, left], lineSpacingMultiple: lineSpacing(1.5) };
 };
 
 function addTable(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
@@ -283,8 +286,8 @@ function addTable(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const { caption, content, note } = captionSplit(b, ctx);
   const primary = hex(ctx.doc.palette.primary, '111111');
   const { size } = ctx.doc.styles.body;
-  /** Of the first row, as in TableBlock (poster/blocks.tsx). */
-  const tint = colorOnPaper(readColor(`${paletteUnder(ctx.colors, 'table', ctx.doc.palette).accent}0a`), ctx.doc.palette.bg);
+  /** Of the first row, as in TableBlock (poster/blocks.tsx): so pale that a picture under the table shows. */
+  const tint = readColor(`${paletteUnder(ctx.colors, 'table', ctx.doc.palette).accent}0a`);
 
   const rows: PptxGenJS.TableRow[] = [];
   for (let r = 0; r < data.rows; r++) {
@@ -294,16 +297,17 @@ function addTable(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
       // into one run list joined the words either side of an Enter typed
       // in the cell ("Measure ZQEZQF", MEASURED, fix 27,
       // docs/fixes/27-keep-work-safe.md).
-      const paper = r === 0 && tint ? `#${tint}` : ctx.doc.palette.bg;
-      const runsCells: PptxGenJS.TableCell[] = wordsOf(data.cells[r * data.cols + c] ?? '', size, ctx, paper).runs;
+      const paper = paperUnder(r === 0 ? tint : null, ctx.doc.palette.bg);
+      const words = wordsOf(data.cells[r * data.cols + c] ?? '', size, ctx, paper, CELL.sides);
+      const runsCells: PptxGenJS.TableCell[] = words.runs;
       row.push({
         text: runsCells.length > 0 ? runsCells : '',
         options: {
           bold: r === 0 ? true : undefined,
-          ...(r === 0 && tint && { fill: { color: tint } }),
+          ...(r === 0 && tint && { fill: asFill(tint) }),
           border: tableCellBorders(data, r, c, ctx.doc.palette, ctx.scale),
           valign: 'middle',
-          ...cellAsShown(ctx),
+          ...cellAsShown(ctx, words),
         },
       });
     }
@@ -419,31 +423,28 @@ export async function exportPosterPptx(
   }
   const { assets } = await resolvePosterAssets(doc, options.fetcher);
 
-  // pptxgenjs cannot embed SVG (see rasterizeSvg.ts). Convert every
-  // resolved SVG asset to PNG in place BEFORE any slide is drawn, so
-  // `addImage` only ever sees a raster the library can load. The passed
-  // size is a FALLBACK: an SVG with intrinsic width/height (the ack mark
-  // is 64×64) rasters at its own resolution, so this only bounds a
-  // dimensionless SVG. block.w/.h are poster units (PX = 10 u/in); ×2
-  // gives a reasonable raster for such a case. On conversion failure the
-  // asset is dropped (not left as SVG, which would make pptxgenjs
-  // throw), so `addImage` emits a missing-image placeholder — because
-  // `b.imageSrc` is untouched, its `else` branch fires — instead of
-  // aborting the whole export.
+  // pptxgenjs cannot embed SVG (see rasterizeSvg.ts), and PowerPoint shows
+  // nothing for an AVIF or, before 2021, a WebP. Convert each of them to PNG
+  // in place BEFORE any slide is drawn, so `addImage` only ever sees a
+  // picture that shows. An SVG gets as many dots as its room on the sheet
+  // takes at 300 an inch, like a chart: one at a time, each is a canvas of
+  // up to 16.8 MP. On conversion failure the asset is dropped (not left as
+  // SVG, which would make pptxgenjs throw), so `addImage` emits a
+  // missing-image placeholder — because `b.imageSrc` is untouched, its
+  // `else` branch fires — instead of aborting the whole export.
   const rasterizeSvg = options.rasterizeSvg ?? browserRasterizeSvg;
-  const svgBlocks = doc.blocks.filter((b) => assets.get(b.id)?.ext === 'svg');
-  await Promise.all(
-    svgBlocks.map(async (block) => {
-      const asset = assets.get(block.id);
-      if (!asset) return;
-      const png = await rasterizeSvg(asset.bytes, block.w * 2, block.h * 2);
-      if (png && png.length > 0) {
-        assets.set(block.id, { bytes: png, ext: 'png', mime: 'image/png' });
-      } else {
-        assets.delete(block.id);
-      }
-    }),
-  );
+  for (const block of doc.blocks) {
+    const asset = assets.get(block.id);
+    if (!asset || SHOWN_BY_POWERPOINT.has(sniffExt(asset.bytes) ?? '')) continue;
+    const [left, top, right, bottom] = options.places?.figures[block.id]?.body ?? [0, 0, block.w, block.h];
+    const room = picturePixels((right - left) / PX, (bottom - top) / PX);
+    const png = await rasterizeSvg(asset.bytes, room.w, room.h, asset.mime);
+    if (png && png.length > 0) {
+      assets.set(block.id, { bytes: png, ext: 'png', mime: 'image/png' });
+    } else {
+      assets.delete(block.id);
+    }
+  }
 
   // Each chart block's picture, from what was read above (record 31): one
   // at a time, each picture is a canvas of up to 16.8 MP.

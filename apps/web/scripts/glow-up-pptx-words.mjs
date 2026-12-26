@@ -5,7 +5,7 @@
  * (docs/features/2026-12-24-glow-up-in-powerpoint.md). Every poster is opened in
  * the editor, dressed and exported with its buttons; LibreOffice draws the file,
  * and every word of the drawing is compared with the same word on the sheet. What
- * a word looks like is read from the file itself.
+ * a word looks like is read from the file itself. Pictures are compared as pixels.
  * The pieces of a look are compared by scripts/glow-up-pptx-check.mjs.
  *
  * CLAIMS (a part is a block, or the caption, the note or the body of a figure)
@@ -13,6 +13,9 @@
  *   PLACE  a word begins more than 2 units (1/5 inch) beside, above or below its place
  *   OVER   words of two parts lie on each other, and on the sheet the two parts lie apart
  *   STYLE  letters have another color, weight, slant, size, line or color behind them than on the sheet, or a font of their own
+ *   MARK   on a plain poster, the mark of a list item begins more than 2 units beside its place, or is not drawn
+ *   PICTURE  in more than a twentieth of an uploaded picture, the file has nothing of the sheet's color there: it lies on its side, is
+ *          missing, or something covers it; or a drawing has fewer than 300 dots an inch, or another picture fewer than it came with
  * It also lists WRAP: a part whose lines break one word apart, where a line is full to within half a percent of its
  * room, or would be with one more word. Two programs measure letters that differently, so this is no fault.
  *
@@ -20,25 +23,26 @@
  *   K-match   at least 85 % of a poster's words are found again in the file
  *   K-font    both sides draw letters of the same width: the same words are as wide, within 3 %
  *   K-notice  with the sheet's words moved by 5 units, every word in its place counts as moved
+ *   K-mark    on a plain poster, four of five marks have ink on the sheet, where a caption cuts its own off
+ *   K-picture every picture of the sheet beside itself upside down counts as another one
  *
  * BLIND SPOTS: PowerPoint breaks and spaces lines in its own way; words in a
  * chart are part of its picture; a block that is turned by anything but a
- * quarter is left out; so is where the mark of a list item stands. LibreOffice
- * gives every item of a list that begins at 5 the number 5, so the drawing is
+ * quarter is left out; so are how large and how high the mark of a list item is,
+ * and marks in a turned text. LibreOffice gives every item of a list that begins at 5 the number 5, so the drawing is
  * searched for that, and the file for the right numbers. In the file, a centered
  * heading has its number beside its words and every line in the middle,
  * which was decided, so it is compared up and down only. A word wider than its
- * column sticks out on the sheet and is broken in the file. STYLE leaves out
- * two colors: of a block past the edge of the sheet, which the editor writes in
- * white as a warning, and of a word in a <mark>, which only old posters have and
- * browsers write in black. Words past the edge are read in the file alone, since
- * no drawing shows them.
+ * column sticks out on the sheet and is broken in the file. STYLE leaves out the
+ * colors of a block past the edge of the sheet, which the editor writes in white
+ * as a warning. Words past the edge are read in the file alone, since no drawing
+ * shows them.
  *
  * RUN (from apps/web): node scripts/glow-up-pptx-words.mjs [poster ...] [--looks Day,Night]
  *   [--off "Heading lines"] [--font Arial] [--plain] [--out folder] [--again]
  *   --plain exports the posters without a look. --again compares the files that an earlier run left in --out.
  *   A poster can carry its size and its look: welcome@72x48:Night. PowerPoint takes a poster over 56 inches at half its size.
- *   Needs soffice (LibreOffice), pdftotext (Poppler) and the font, or one that is as wide, on this computer.
+ *   Needs soffice (LibreOffice), pdftotext and pdftoppm (Poppler) and the font, or one that is as wide, on this computer.
  * EXIT 0 no claim observed · 1 a claim observed · 2 a control failed or an error.
  */
 import { execFile } from 'node:child_process';
@@ -52,6 +56,7 @@ import { STUDIES } from './lib/glowUpPosters.mjs';
 import { pagesAtOnce, settled } from './lib/glowUpRead.mjs';
 import { PANEL, glowUp } from './lib/glowUpTab.mjs';
 import { downloadPptx } from './lib/keepWorkKit.mjs';
+import { bothSides, inkBegins, lostDots, picturesOnSheet, shareApart } from './lib/picturesInPptx.mjs';
 import { POSTERS, prepAssets } from './lib/printPathPosters.mjs';
 import { TEXT_POSTERS } from './lib/textPosters.mjs';
 import { wordsDrawn, wordsWritten } from './lib/wordsInPptx.mjs';
@@ -71,7 +76,8 @@ const OUT = path.resolve(valueOf('--out', fs.mkdtempSync(path.join(tmpdir(), 'gl
 
 const FAR = 2; // poster units, tenths of an inch
 const NEARLY = 0.005; // of a line's room
-const CLAIMS = ['LOST', 'PLACE', 'OVER', 'STYLE'];
+const OTHER_PICTURE = 0.05; // of its points
+const CLAIMS = ['LOST', 'PLACE', 'OVER', 'STYLE', 'MARK', 'PICTURE'];
 
 const withTitle = (poster, title) => ({
   ...poster,
@@ -222,6 +228,18 @@ function overprints(pairs) {
   }));
 }
 
+/** Every list item with a mark and a word: how far the mark begins beside its place, null where only the sheet shows it, and undefined where the sheet shows none. */
+function marksBeside(sheet, pairs, pictures) {
+  return sheet.flatMap((mark, i) => {
+    const pair = mark.isMark && !mark.turn && pairs.find(({ sheet: { at, part, isMark } }) => at === i + 1 && part === mark.part && !isMark);
+    if (!pair) return [];
+    const size = Math.max(...pair.sheet.styles.map((style) => style.size));
+    const room = (/\d/.test(mark.drawn) ? 0.6 * mark.drawn.length * size : 0.6 * size + 7) + 2.5;
+    const [own, other] = ['sheet', 'file'].map((side) => inkBegins(pictures[side], { ...pair[side], x: pair[side].x - room, w: room - 0.5 }, pictures.perUnit));
+    return [{ what: `${mark.text} ${pair.sheet.text}`, part: mark.part, right: own === null ? undefined : other === null ? null : other - own }];
+  });
+}
+
 async function exported(h, assets, { poster, look, name }) {
   const { context, page, state } = await openEditor(h, {
     viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, poster: poster.size, rowTitle: name,
@@ -239,7 +257,8 @@ async function exported(h, assets, { poster, look, name }) {
   await settled(page);
   // The printed sheet, as the file, has none of the editor's own prompts, such as "Add authors in sidebar".
   const withoutPrompts = await page.addStyleTag({ content: '[data-postr-editor-ui] { display: none !important }' });
-  const sheet = await page.evaluate(wordsOnSheet);
+  const sheet = { words: await page.evaluate(wordsOnSheet), pictures: await page.evaluate(picturesOnSheet) };
+  fs.writeFileSync(path.join(OUT, `${name}.png`), await page.locator('#poster-canvas').screenshot());
   await withoutPrompts.evaluate((element) => element.remove());
   fs.writeFileSync(path.join(OUT, `${name}.json`), JSON.stringify(sheet));
   const file = path.join(OUT, `${name}.pptx`);
@@ -272,20 +291,25 @@ async function exportAll(cases) {
 
 const seen = Object.fromEntries([...CLAIMS, 'WRAP'].map((claim) => [claim, []]));
 const controlFails = [];
-const total = { words: 0, farthest: 0 };
+const total = { words: 0, marks: 0, pictures: 0, farthest: 0 };
 
 const quoted = (words) => words.slice(0, 8).map(({ text }) => `"${text}"`).join(' ');
 
-function compare({ name, poster, sheet, drawn, written }) {
+function compare({ name, look, poster, sheet: { words: sheet, pictures }, drawn, written, shown, isHalf }) {
   const isWithin = (middle, end) => middle > 0 && middle < end;
   const onPaper = sheet.filter(({ isMark, x, y, w, h }) => isMark || (isWithin(x + w / 2, poster.size.w * 10) && isWithin(y + h / 2, poster.size.h * 10)));
-  const { pairs, lost, added } = pairUp(onPaper.map((word) => ({ ...word, text: word.drawn ?? word.text })), drawn);
+  const { pairs, lost, added } = pairUp(onPaper.map((word) => ({ ...word, text: word.drawn ?? word.text, at: sheet.indexOf(word) })), drawn);
   const inText = pairUp(sheet, written);
   if (!(pairs.length / onPaper.length >= 0.85)) controlFails.push(`K-match ${name}: ${pairs.length} of ${onPaper.length} words found again`);
   const placed = pairs.filter(({ sheet: { isMark } }) => !isMark).map(withDistance);
   const wider = median(placed.filter(({ sheet: { text }, file }) => text.length > 4 && text === file.text).map(({ sheet: { turn, ...own }, file }) => (turn % 180 ? file.h / own.h : file.w / own.w)));
   if (Math.abs(wider - 1) > 0.03) controlFails.push(`K-font ${name}: the file's words are ${wider.toFixed(3)} times as wide`);
   if (placed.some((pair) => distance(pair) <= FAR && distance({ ...pair, down: pair.down + 5 }) <= FAR)) controlFails.push(`K-notice ${name}`);
+
+  const marks = look === 'plain' ? marksBeside(sheet, pairs, shown) : [];
+  const unseen = marks.filter(({ right }) => right === undefined).length;
+  if (unseen > marks.length / 5) controlFails.push(`K-mark ${name}: the sheet shows ${unseen} of ${marks.length} marks nowhere`);
+  for (const picture of pictures) if (shareApart(shown, picture, true) <= OTHER_PICTURE) controlFails.push(`K-picture ${name}: ${picture.name} looks the same upside down`);
 
   const moved = movedIn(placed);
   const claims = {
@@ -297,11 +321,19 @@ function compare({ name, poster, sheet, drawn, written }) {
     WRAP: moved.filter(({ isWrap }) => isWrap).map(({ line }) => line),
     OVER: overprints(placed),
     STYLE: restyled(inText.pairs),
+    MARK: marks.filter(({ right }) => right === null || Math.abs(right) > FAR)
+      .map(({ what, part, right }) => `${part}: the mark of "${what}" ${right === null ? 'is not drawn' : `stands ${right.toFixed(1)} right of its place`}`),
+    PICTURE: pictures.flatMap((picture) => {
+      const [apart, dots] = [shareApart(shown, picture), lostDots(path.join(OUT, `${name}.pptx`), picture, isHalf)];
+      return [apart > OTHER_PICTURE && `${picture.name}: ${Math.round(100 * apart)} % of it looks different`, dots && `${picture.name} ${dots}`].filter(Boolean);
+    }),
   };
   for (const claim of Object.keys(seen)) for (const line of claims[claim]) seen[claim].push(`${name}: ${line}`);
   total.words += pairs.length;
+  total.marks += marks.length;
+  total.pictures += pictures.length;
   total.farthest = Math.max(total.farthest, ...placed.map(distance));
-  console.log(`${name.padEnd(38)} ${String(poster.size.w).padStart(3)} x ${poster.size.h}  ${byPart(pairs).size} parts, ${pairs.length} words: ${lost.length + added.length} lost, ${claims.PLACE.length} parts moved, ${claims.OVER.length} on each other, ${claims.STYLE.length} restyled${claims.WRAP.length ? `, ${claims.WRAP.length} wrapped` : ''}`);
+  console.log(`${name.padEnd(38)} ${String(poster.size.w).padStart(3)} x ${poster.size.h}  ${byPart(pairs).size} parts, ${pairs.length} words: ${lost.length + added.length} lost, ${claims.PLACE.length} parts moved, ${claims.OVER.length} on each other, ${claims.STYLE.length} restyled, ${claims.MARK.length} of ${marks.length} marks and ${claims.PICTURE.length} of ${pictures.length} pictures apart${claims.WRAP.length ? `, ${claims.WRAP.length} wrapped` : ''}`);
 }
 
 async function main() {
@@ -325,13 +357,15 @@ async function main() {
       ...result,
       drawn: await wordsDrawn(path.join(OUT, `${result.name}.pdf`), isHalf),
       written: wordsWritten(path.join(OUT, `${result.name}.pptx`), isHalf),
+      shown: await bothSides(fs.readFileSync(path.join(OUT, `${result.name}.png`)), path.join(OUT, `${result.name}.pdf`), result.poster.size.w * 10),
+      isHalf,
     });
   }
   for (const claim of Object.keys(seen)) {
     console.log(`\n${claim}: ${seen[claim].length}`);
     for (const line of seen[claim].slice(0, 12)) console.log(`  ${line}`);
   }
-  console.log(`\n${results.length} files, ${total.words} words. The farthest stands ${total.farthest.toFixed(2)} units from its place. Files in ${OUT}`);
+  console.log(`\n${results.length} files, ${total.words} words, ${total.marks} marks, ${total.pictures} pictures. The farthest stands ${total.farthest.toFixed(2)} units from its place. Files in ${OUT}`);
   if (controlFails.length) {
     console.log(`\nCONTROLS FAILED\n  ${controlFails.join('\n  ')}`);
     return 2;
