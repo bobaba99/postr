@@ -46,6 +46,11 @@ buttons, draws the file with LibreOffice, and compares every picture with the sa
 
   Each picture beside itself upside down counts as another one, so the comparison notices a turned picture.
 - **Fixed:** yes, in every PowerPoint file.
+- **After it:** the tests on GitHub ran until their time was up. `powerPointFile.test.tsx` gave a block a made-up picture of
+  three bytes, the export now asks the browser to draw such a picture, and jsdom, the browser of the tests, stays silent
+  about it. Real browsers answer: MEASURED in Chromium, Firefox and WebKit with three zero bytes, no bytes, words
+  named SVG and half a PNG, each reported as broken within 64 ms. The test has a real picture now, and the 2,579 tests of
+  the export and of Glow up pass in 76 files.
 
 ## Cause
 

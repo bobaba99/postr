@@ -33,6 +33,7 @@ vi.mock('pptxgenjs', async (original) => {
   };
 });
 
+import { TINY_PNG_DATA_URL } from '@/export/__tests__/fixtures';
 import { inches, piecesOf, saying, settings } from '@/export/__tests__/slideObjects';
 import { ACK_BLOCK_ID } from '@/export/ackBlock';
 import { ackMarkDataUri } from '@/export/ackMark';
@@ -172,7 +173,7 @@ describe.each(BOTH)('the words in the file of %s', (_which, look) => {
     look,
     ...withBlocks(
       { ...base, id: 'names', type: 'authors', x: 20, y: 80, w: 440, h: 15 },
-      { ...base, id: 'photo', type: 'image', x: 20, y: 230, w: 100, h: 60, imageSrc: 'data:image/png;base64,AAAA', caption: 'A cat on a keyboard', captionPosition: 'bottom' },
+      { ...base, id: 'photo', type: 'image', x: 20, y: 230, w: 100, h: 60, imageSrc: TINY_PNG_DATA_URL, caption: 'A cat on a keyboard', captionPosition: 'bottom' },
       { ...base, id: 'refs', type: 'references', x: 250, y: 230, w: 210, h: 60 },
     ),
     references: [{ id: 'r1', authors: ['DeMeow, F.'], year: '2024', title: 'Naps', journal: 'Rest' }] as PosterDoc['references'],
