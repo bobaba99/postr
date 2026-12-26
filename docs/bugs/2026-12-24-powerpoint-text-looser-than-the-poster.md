@@ -39,7 +39,7 @@ sheet and Liberation Sans, whose letters are as wide, in the file's drawing:
 | Line under a heading | 10.8 pt | 1 pt |
 | Thick line under a heading, and the bar at its side | 21.6 pt | 2.4 and 2.5 pt |
 | Box around a heading | 7.2 pt | 1 pt |
-| Lines of a table: thin, under its first row, first and last | 5.76 pt at a third of their color, 7.2 and 10.8 pt | 0.75, 1 and 1.5 pt |
+| Lines of a table: thin, under its first row, first and last | 5.76 pt at a third of their color, 7.2 and 10.8 pt by its styles; Chrome and Firefox round each to 7.2 pt | 0.75, 1 and 1.5 pt |
 
 MEASURED 2026-12-25 with `node scripts/glow-up-pptx-words.mjs --plain` (from `apps/web`), which compares every word of
 the file with the sheet: in 34 files of practice posters, 361 of 435 parts begin more than 0.2 inches away from their
@@ -130,6 +130,8 @@ file is written from the saved blocks, as before.
 - The words were measured in LibreOffice. In Microsoft PowerPoint for Mac 16.115.3, five plain files open without a message about repairs and look
   like the poster (INSPECTED on December 25, 2026).
 - A PowerPoint file that somebody saved before December 25, 2026 stays as it is; a new export has the new places.
+- LibreOffice puts large or airy lines a little lower than the poster: 1.5 units for text of 36 points, up to 2.6 for 72
+  points or for lines two letters apart.
 - A turned figure keeps an estimate for the place of its caption, and a picture that covers its area (`cover`) is
   stretched, in every file.
 

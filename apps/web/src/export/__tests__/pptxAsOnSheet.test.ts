@@ -22,6 +22,12 @@ it('is the same for both but for the look’s pieces and its colors', async () =
   expect(dressed).toEqual(plain);
 });
 
+/** The color of a shape and how much of it covers what lies below, in thousandths of a percent; null for all of it. */
+const fillOf = ({ element }: SlideObject): [string | null, string | null] | null => {
+  const fill = [...element.getElementsByTagName('p:spPr')[0]!.children].find(({ nodeName }) => nodeName === 'a:solidFill');
+  return fill ? [colorIn(fill), fill.getElementsByTagName('a:alpha')[0]?.getAttribute('val') ?? null] : null;
+};
+
 describe.each(BOTH)('%s', (_which, look) => {
   const barColor = look ? 'DD8833' : '7C6AED';
 
@@ -105,7 +111,7 @@ describe.each(BOTH)('%s', (_which, look) => {
 
   describe('a color behind words', () => {
     const mark = (slide: SlideObject[], words: string) => {
-      const run = [...saying(slide, words).element.getElementsByTagName('a:r')].find((each) => wordsIn(each) === words)!;
+      const run = [...saying(slide, words).element.getElementsByTagName('a:r')].find((each) => wordsIn(each).includes(words))!;
       const [found] = run.getElementsByTagName('a:highlight');
       return found ? colorIn(found) : null;
     };
@@ -114,14 +120,35 @@ describe.each(BOTH)('%s', (_which, look) => {
     it.each([
       ['#FFEB3B66', 'FFF7B1'], ['rgba(255, 235, 59, 0.4)', 'FFF7B1'], ['#9C27B055', 'DEB7E5'], ['#f0f8', 'FF77FF'],
       ['#fff59d', 'FFF59D'], ['rgb(255, 245, 157)', 'FFF59D'], ['rgba(0, 0, 0, 0)', null],
+      ['rgba(255, 235, 59, 40%)', 'FFF7B1'], ['rgb(255, 235, 59, 0.4)', 'FFF7B1'], ['rgb(255 235 59)', 'FFEB3B'], ['rgba(100%, 92%, 23%, 0.4)', 'FFF7B1'],
+      ['rgba(255, 235, 59)', 'FFEB3B'], ['rgba(255, 235, 59, 2)', 'FFEB3B'], ['rgba(0, 0, 0, 100)', '000000'], ['rgba(255, 235, 59, 0%)', null],
     ])('is as pale as on the white sheet: %s', async (color, inFile) => {
       const slide = await slideOf(look, { blocks: saysInstead('text1', `Long <span style="background-color: ${color}">naps</span> help`) });
       expect(mark(slide, 'naps')).toBe(inFile);
     });
 
-    it('is under letters that are as pale as on the sheet, when they are see-through', async () => {
+    /** Firefox leaves the color of the whole sentence around a word whose own color somebody took away. */
+    it.each([
+      ['yellow around a word without a color', '#fff59d', 'transparent', 'FFF59D'],
+      ['yellow around a word that takes what is there', '#fff59d', 'inherit', 'FFF59D'],
+      ['yellow around blue', '#fff59d', '#90caf9', '90CAF9'],
+      ['nothing around a word without a color', 'transparent', 'transparent', null],
+    ])('is the one that the sheet shows, with %s', async (_what, outer, inner, inFile) => {
+      const slide = await slideOf(look, { blocks: saysInstead('text1', `<span style="background-color: ${outer}">Long <span style="background-color: ${inner}">naps</span></span> help`) });
+      expect(mark(slide, 'naps')).toBe(inFile);
+    });
+
+    it('is both where a see-through one lies in another', async () => {
+      const slide = await slideOf(look, { blocks: saysInstead('text1', '<span style="background-color: #FFEB3B66">Long <span style="background-color: #4CAF5055">naps</span></span> help') });
+      const channels = (color: string) => color.match(/../g)!.map((pair) => parseInt(pair, 16));
+      const [shown, wanted] = [mark(slide, 'naps')!, 'C3DF90'].map(channels);
+      expect(Math.max(...shown!.map((channel, i) => Math.abs(channel - wanted![i]!))), `${mark(slide, 'naps')}, one of 255 away at most`).toBeLessThanOrEqual(1);
+    });
+
+    it('is under letters that are as see-through as on the sheet', async () => {
       const slide = await slideOf(look, { blocks: saysInstead('text1', 'Long <span style="color: rgba(255, 0, 0, 0.5)">naps</span> help') });
-      expect(letterColor(saying(slide, 'naps'), 'naps')).toBe('FF8080');
+      const [letters] = [...saying(slide, 'naps').element.getElementsByTagName('a:r')].filter((run) => wordsIn(run) === 'naps').map((run) => run.getElementsByTagName('a:rPr')[0]!);
+      expect([colorIn(letters!), letters!.getElementsByTagName('a:alpha')[0]?.getAttribute('val')]).toEqual(['FF0000', '50000']);
     });
 
     it('lets the paper through, whatever its color, and the banner behind the title', async () => {
@@ -145,6 +172,15 @@ describe.each(BOTH)('%s', (_which, look) => {
       expect([...table.element.getElementsByTagName('a:highlight')].map(colorIn)).toEqual(['828284', '808080']);
     });
 
+    it.each([
+      ['title', 'title1', '#ffeb3b80', look ? '799C4E' : 'C3DE83'], ['body', 'text1', '#ffeb3b80', 'C3DE83'], ['body', 'text1', '#FFEB3B', 'C3D742'], ['heading', 'head1', '#FFEB3B44', 'C3E1A2'],
+    ] as const)('lies on the color that a style lays behind every word: %s, %s, %s', async (level, id, highlight, shown) => {
+      const { styles } = makeFixtureDoc();
+      const blocks = saysInstead(id, 'Long <span style="background-color: #4CAF5055">naps</span> help');
+      const slide = await slideOf(look, { styles: { ...styles, [level]: { ...styles[level], highlight } }, ...headingsWith('none'), blocks });
+      expect(mark(slide, 'naps')).toBe(shown);
+    });
+
     /** Before the highlighter, a style could mark every text, every title or every heading. */
     it.each([
       ['title', 'title1', 'Whisker Maps', 41],
@@ -157,7 +193,7 @@ describe.each(BOTH)('%s', (_which, look) => {
       const block = saying(await slideOf(look, changes, places), words);
       const { x, y, w } = makeFixtureDoc().blocks.find((each) => each.id === id)!;
       expect(block.place).toEqual([x, y, w, height].map((units) => inches(units / 10)));
-      expect(colorIn(block.element.getElementsByTagName('p:spPr')[0]!)).toBe(look && level === 'title' ? '8F934D' : 'FFF59D');
+      expect(fillOf(block), 'see-through, so that the drawings of a look show behind it').toEqual(['FFEB3B', '50196']);
       const without = saying(await slideOf(look, headingsWith('none'), places), words);
       expect(without.element.getElementsByTagName('p:spPr')[0]!.getElementsByTagName('a:solidFill')).toHaveLength(0);
     });
@@ -166,13 +202,31 @@ describe.each(BOTH)('%s', (_which, look) => {
   it.each([['box', false], ['box', true], ['left', true], ['none', true]] as const)('the color of a style covers the tint of its headings (%s, filled: %s)', async (border, fill) => {
     const { styles } = makeFixtureDoc();
     const changes = { styles: { ...styles, heading: { ...styles.heading, highlight: '#fff59d' } }, headingStyle: { border, align: 'left' as const, fill } };
-    const fillOf = ({ element }: SlideObject) => [...element.getElementsByTagName('p:spPr')[0]!.children].find(({ nodeName }) => nodeName === 'a:solidFill');
-    const methods = saying(await slideOf(look, changes), 'Methods');
-    expect([colorIn(fillOf(methods)!), fillOf(methods)!.getElementsByTagName('a:alpha').length], 'the color, all of it').toEqual(['FFF59D', 0]);
+    expect(fillOf(saying(await slideOf(look, changes), 'Methods')), 'the color, all of it').toEqual(['FFF59D', null]);
 
     const wide = await slideOf(look, changes, { ...PLACES, wordsWidth: { head1: 200 } });
     const words = saying(wide, 'Methods');
-    expect([colorIn(fillOf(wide[wide.indexOf(words) - 1]!)!), fillOf(words)], 'a word that sticks out of its block has it as far as the block goes').toEqual(['FFF59D', undefined]);
+    expect([fillOf(wide[wide.indexOf(words) - 1]!), fillOf(words)], 'a word that sticks out of its block has it as far as the block goes').toEqual([['FFF59D', null], null]);
+  });
+
+  /** A shape has one color, so the two are mixed; how much of it covers the drawings of a look stays the same. */
+  it.each([
+    ['box', false, look ? ['FEE83B', '51759'] : ['FBE740', '51759']], ['box', true, look ? ['FCE43A', '54298'] : ['F5E148', '54298']],
+    ['left', true, look ? ['FCE43A', '54298'] : ['F5E148', '54298']], ['left', false, ['FFEB3B', '50196']],
+  ] as const)('the see-through color of a style lets the tint of its headings through (%s, filled: %s)', async (border, fill, shown) => {
+    const { styles } = makeFixtureDoc();
+    const changes = { styles: { ...styles, heading: { ...styles.heading, highlight: '#ffeb3b80' } }, headingStyle: { border, align: 'left' as const, fill } };
+    expect(fillOf(saying(await slideOf(look, changes), 'Methods'))).toEqual(shown);
+  });
+
+  it('see-through letters of the title stay so, also on a banner where they read well', async () => {
+    const slide = await slideOf(look, { blocks: saysInstead('title1', 'Long <span style="color: rgba(255, 255, 255, 0.7)">naps</span> <span style="color: rgba(31, 58, 95, 0.7)">help</span>') });
+    const letters = (words: string) => {
+      const [run] = [...saying(slide, 'Long naps').element.getElementsByTagName('a:r')].filter((each) => wordsIn(each) === words).map((each) => each.getElementsByTagName('a:rPr')[0]!);
+      return [colorIn(run!), run!.getElementsByTagName('a:alpha')[0]?.getAttribute('val') ?? null];
+    };
+    expect(letters('naps')).toEqual(['FFFFFF', '70000']);
+    expect(letters('help'), 'as dark as the banner: the title’s own color').toEqual(look ? ['FFFFFF', null] : ['1F3A5F', '70000']);
   });
 
   describe('the names', () => {
@@ -191,6 +245,12 @@ describe.each(BOTH)('%s', (_which, look) => {
       const names = saying(await slideOf(look, { authors: [], styles: { ...styles, authors: { ...styles.authors, weight: 700, lineHeight: 1.5 } } }), 'Acme State University');
       expect(boldIn(names)).toEqual([['Acme State University, Dept. of Cat Studies', false], [' · ', false], ['Sample Research Institute', false]]);
       expect(settings(names, 'a:spcPct', 'val'), 'in lines 1.15 letters apart').toEqual(['95800']);
+    });
+
+    it('list every institution while nobody is named, also when somebody who waits for a name belongs to one of them', async () => {
+      const blank = { id: 'a', name: '', affiliationIds: ['sri'], isCorresponding: false, equalContrib: false };
+      const names = saying(await slideOf(look, { authors: [blank] }), 'Sample Research Institute');
+      expect(names.words).toBe('Acme State University, Dept. of Cat Studies · Sample Research Institute');
     });
   });
 
@@ -442,9 +502,9 @@ describe.each(BOTH)('%s', (_which, look) => {
     });
 
     it.each([
-      ['a box', headingsWith('box'), '3000'],
-      ['a tinted box', headingsWith('box', true), '8000'],
-      ['a tint alone', headingsWith('none', true), '8000'],
+      ['a box', headingsWith('box'), '3137'],
+      ['a tinted box', headingsWith('box', true), '8235'],
+      ['a tint alone', headingsWith('none', true), '8235'],
     ])('with %s is filled with a little of the color', async (_what, headings, share) => {
       const [fill] = saying(await slideOf(look, headings), 'Methods').element.getElementsByTagName('p:spPr')[0]!.getElementsByTagName('a:solidFill');
       expect(colorIn(fill!)).toBe(barColor);
@@ -598,6 +658,15 @@ describe.each(BOTH)('%s', (_which, look) => {
       expect(saying(slide, 'Nap duration').place).toEqual(shown(1, PICTURE.caption));
     });
 
+    /** Pulling a group by its upper left corner can bring a table there. */
+    it.each([[-12, 170], [-0.5, 170], [20, -8], [-400, -3]])('as a table that reaches over the left or the upper edge does so in the file: %d, %d', async (x, y) => {
+      const outside = blocks.map((block) => (block.id === 'tbl1' ? { ...block, x, y } : block));
+      const body = [x, y, x + 144, y + 58] as const;
+      const table = saying(await slideOf(look, { blocks: outside }, { ...PLACES, figures: { tbl1: { ...TABLE, body } } }), 'Cats & kittens');
+      expect(table.place.slice(0, 2)).toEqual([x, y].map((units) => inches(units / 10)));
+      expect(saying(await slideOf(look, { blocks: outside }), 'Cats & kittens').place[0], 'on a sheet that was not measured, too').toBe(inches(x / 10));
+    });
+
     it('that is empty writes nothing', async () => {
       const empty = blocks.map((block) => (block.id === 'img1' ? { ...block, imageSrc: null, note: '', caption: '' } : block));
       expect((await slideOf(look, { blocks: empty }, places)).filter(({ words }) => words.includes('Figure'))).toEqual([]);
@@ -607,7 +676,7 @@ describe.each(BOTH)('%s', (_which, look) => {
     it.each([
       ['apa', [10.8, 7.2, 10.8], ['1A1A26']],
       ['all', [5.76], ['CED0D5']],
-    ] as const)('as a table has lines as thick and as pale as there (%s)', async (borderPreset, points, colors) => {
+    ] as const)('as a table has lines as thick as its styles say, and as pale as there (%s)', async (borderPreset, points, colors) => {
       const lined = blocks.map((block) => (block.type === 'table' ? { ...block, tableData: { ...block.tableData!, borderPreset } } : block));
       const table = saying(await slideOf(look, { blocks: lined }, places), 'Cats & kittens');
       const lines = ['a:lnT', 'a:lnR', 'a:lnB', 'a:lnL'].flatMap((side) => [...table.element.getElementsByTagName(side)]).filter((line) => colorIn(line));
@@ -628,6 +697,21 @@ describe.each(BOTH)('%s', (_which, look) => {
     const { place } = saying(await slideOf(look, { blocks: far }), 'We measured');
     expect(place.filter((length) => !Number.isInteger(length))).toEqual([]);
     expect(place[0]).toBeGreaterThan(inches(56));
+  });
+
+  it('has the note and the caption of a figure that was not measured 0.06 inches below each other, each as tall as 1.6 small letters', async () => {
+    const { styles, blocks } = makeFixtureDoc();
+    const withNote = blocks.map((block) => (block.id === 'img1' ? { ...block, x: 200, y: 95, w: 120, h: 90, captionPosition: 'bottom' as const, note: 'Drawn by a cat.' } : block));
+    // letters of 4 units make small ones of 3, whose lines are 4.8 tall
+    const slide = await slideOf(look, { blocks: withNote, styles: { ...styles, body: { ...styles.body, size: 4 } } });
+    expect(saying(slide, 'Drawn by a cat').place).toEqual([20, 18.56, 12, 0.48].map(inches));
+    expect(saying(slide, 'Nap duration').place).toEqual([20, 19.1, 12, 0.48].map(inches));
+  });
+
+  it.each(['top', 'bottom', 'left', 'right'] as const)('has whole numbers for a turned figure there, with its caption: %s', async (captionPosition) => {
+    const far = makeFixtureDoc().blocks.map((block) => (block.id === 'img1' ? { ...block, x: 1005, y: 1005, rotation: 90, captionPosition, note: 'Drawn by a cat.' } : block));
+    const slide = await slideOf(look, { blocks: far });
+    expect(slide.flatMap(({ words, place }) => (place.every(Number.isInteger) ? [] : [[words, place]]))).toEqual([]);
   });
 
   it('has a number of its own for every object on the slide', async () => {

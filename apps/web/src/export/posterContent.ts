@@ -76,7 +76,8 @@ export function deriveAuthorsContent(
   const linked = institutions.filter((inst) =>
     authors.some((a) => a.affiliationIds.includes(inst.id)),
   );
-  const used = linked.length > 0 ? linked : [...institutions];
+  // like the sheet (AuthorLine in poster/blocks.tsx), which lists all of them while nobody is named
+  const used = validAuthors.length > 0 && linked.length > 0 ? linked : [...institutions];
 
   const authorSegments: AuthorSegment[] = validAuthors.map((a) => {
     const indices = a.affiliationIds

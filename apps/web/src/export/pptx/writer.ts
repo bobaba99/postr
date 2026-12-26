@@ -24,7 +24,7 @@
 import type PptxGenJS from 'pptxgenjs';
 import type { Block, PosterDoc } from '@postr/shared';
 import { unitsToInches, planPptxScale } from '../units';
-import { colorOnPaper } from '../richText';
+import { colorOnPaper, readColor } from '../richText';
 import { effectiveTop } from '@/poster/blockGeometry';
 import { PX } from '@/poster/constants';
 import { HANGING_INDENT } from '@/poster/references/apa';
@@ -59,6 +59,7 @@ import {
   lineSpacing,
   normalizeRotation,
   orEmptyRun,
+  paperUnder,
   pt,
   styleOptions,
   wordBox,
@@ -140,13 +141,13 @@ export interface PptxExportResult {
 function addTitle(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const st = ctx.doc.styles.title;
   const { banner, title } = ctx.colors;
-  const paper = banner ?? ctx.doc.palette.bg;
+  const behind = readColor(st.highlight);
   const isLost = (color?: string) => color !== undefined && banner !== undefined && title !== undefined && isLostOn(banner, `#${color}`);
-  const runs = wordsInOneGo(b.content, st.size, ctx, paper).runs
-    .map(({ text, options }) => ({ text, options: { ...options, ...(isLost(options?.color) && { color: undefined }) } }));
+  const runs = wordsInOneGo(b.content, st.size, ctx, paperUnder(behind, banner ?? ctx.doc.palette.bg)).runs
+    .map(({ text, options }) => ({ text, options: { ...options, ...(isLost(options?.color) && { color: undefined, transparency: undefined }) } }));
   slide.addText(orEmptyRun(runs), {
-    ...wordBox(b, ctx, undefined, Boolean(st.highlight)),
-    ...styleOptions({ ...st, color: title ?? st.color }, ctx, hex(ctx.doc.palette.primary, '111111'), paper),
+    ...wordBox(b, ctx, undefined, behind),
+    ...styleOptions({ ...st, color: title ?? st.color }, ctx, hex(ctx.doc.palette.primary, '111111')),
     align: 'center',
     valign: 'top',
     rotate: normalizeRotation(b.rotation),
@@ -205,10 +206,12 @@ function addAuthors(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
 }
 
 function addText(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
-  const words = wordsOf(b.content, ctx.doc.styles.body.size, ctx);
+  const st = ctx.doc.styles.body;
+  const behind = readColor(st.highlight);
+  const words = wordsOf(b.content, st.size, ctx, paperUnder(behind, ctx.doc.palette.bg));
   slide.addText(orEmptyRun(words.runs), {
-    ...wordBox(b, ctx, words, Boolean(ctx.doc.styles.body.highlight)),
-    ...styleOptions(ctx.doc.styles.body, ctx, hex(ctx.doc.palette.primary, '111111')),
+    ...wordBox(b, ctx, words, behind),
+    ...styleOptions(st, ctx, hex(ctx.doc.palette.primary, '111111')),
     align: 'left',
     valign: 'top',
     rotate: normalizeRotation(b.rotation),
@@ -281,7 +284,7 @@ function addTable(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const primary = hex(ctx.doc.palette.primary, '111111');
   const { size } = ctx.doc.styles.body;
   /** Of the first row, as in TableBlock (poster/blocks.tsx). */
-  const tint = colorOnPaper(`${paletteUnder(ctx.colors, 'table', ctx.doc.palette).accent}0a`, ctx.doc.palette.bg);
+  const tint = colorOnPaper(readColor(`${paletteUnder(ctx.colors, 'table', ctx.doc.palette).accent}0a`), ctx.doc.palette.bg);
 
   const rows: PptxGenJS.TableRow[] = [];
   for (let r = 0; r < data.rows; r++) {

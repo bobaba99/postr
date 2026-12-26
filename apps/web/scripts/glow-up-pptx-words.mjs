@@ -277,10 +277,11 @@ const total = { words: 0, farthest: 0 };
 const quoted = (words) => words.slice(0, 8).map(({ text }) => `"${text}"`).join(' ');
 
 function compare({ name, poster, sheet, drawn, written }) {
-  const isOnPaper = ({ isMark, x, y, w, h }) => isMark || (x + w / 2 < poster.size.w * 10 && y + h / 2 < poster.size.h * 10);
-  const { pairs, lost, added } = pairUp(sheet.filter(isOnPaper).map((word) => ({ ...word, text: word.drawn ?? word.text })), drawn);
+  const isWithin = (middle, end) => middle > 0 && middle < end;
+  const onPaper = sheet.filter(({ isMark, x, y, w, h }) => isMark || (isWithin(x + w / 2, poster.size.w * 10) && isWithin(y + h / 2, poster.size.h * 10)));
+  const { pairs, lost, added } = pairUp(onPaper.map((word) => ({ ...word, text: word.drawn ?? word.text })), drawn);
   const inText = pairUp(sheet, written);
-  if (!(pairs.length / sheet.length >= 0.85)) controlFails.push(`K-match ${name}: ${pairs.length} of ${sheet.length} words found again`);
+  if (!(pairs.length / onPaper.length >= 0.85)) controlFails.push(`K-match ${name}: ${pairs.length} of ${onPaper.length} words found again`);
   const placed = pairs.filter(({ sheet: { isMark } }) => !isMark).map(withDistance);
   const wider = median(placed.filter(({ sheet: { text }, file }) => text.length > 4 && text === file.text).map(({ sheet: { turn, ...own }, file }) => (turn % 180 ? file.h / own.h : file.w / own.w)));
   if (Math.abs(wider - 1) > 0.03) controlFails.push(`K-font ${name}: the file's words are ${wider.toFixed(3)} times as wide`);

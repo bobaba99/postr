@@ -21,7 +21,7 @@ export type CellBorders = [PptxBorder, PptxBorder, PptxBorder, PptxBorder];
 
 const NONE: PptxBorder = { type: 'none' };
 
-/** How thick the sheet draws its lines, in poster units; a unit is a tenth of an inch. */
+/** How thick the sheet's styles make its lines, in poster units; a unit is a tenth of an inch. Chrome and Firefox round each to 1. */
 const THICKNESS = { thin: 0.8, mid: 1, heavy: 1.5 };
 /** How much of its color a thin line has there; the rest is paper. */
 const THIN_STRENGTH = 1 / 3;

@@ -104,7 +104,14 @@ const turnedLists = (assets) => ({
 
 /** The five colors of the highlighter, each see-through, and the yellow of a poster from before. */
 const HIGHLIGHTS = ['#FFEB3B66', '#4CAF5055', '#2196F355', '#FF572255', '#9C27B055', '#fff59d'];
-const marked = (words) => words.split(' ').map((word, i) => (HIGHLIGHTS[i] ? `<span style="background-color: ${HIGHLIGHTS[i]}">${word}</span>` : word)).join(' ');
+const marked = (words, colors = HIGHLIGHTS) => words.split(' ').map((word, i) => (colors[i] ? `<span style="background-color: ${colors[i]}">${word}</span>` : word)).join(' ');
+/** The yellow as only markup from elsewhere writes it: pale in the first three, full in the next two, and nowhere to be seen. */
+const FORMS = ['rgba(255, 235, 59, 40%)', 'rgb(255, 235, 59, 0.4)', 'rgba(100%, 92%, 23%, 0.4)', 'rgb(255 235 59)', 'rgba(255, 235, 59, 2)', 'rgba(255, 235, 59, 0%)'];
+const COLORS_IN_COLORS = [
+  '<span style="background-color: #FFEB3B66">Yellow <span style="background-color: #4CAF5055">under green</span> alone again</span>',
+  '<span style="background-color: #fff59d">yellow <span style="background-color: transparent">around nothing</span></span>',
+  '<span style="color: rgba(200, 0, 0, 0.5)">pale letters <span style="background-color: #2196F355">on blue</span></span>',
+].join(', ');
 /** Highlighted words everywhere, bold names, the first row of a table, and a figure that waits for its picture. */
 const onColors = (assets, { styles, palette }) => ({
   palette: { ...palette, bg: '#fdf6e3' },
@@ -118,20 +125,34 @@ const onColors = (assets, { styles, palette }) => ({
       caption: marked('A caption on colors'), captionPosition: 'top', note: marked('A note on colors'),
     }),
     (at) => block('waiting', 'image', at, '', { caption: 'A figure that waits for its picture.', captionPosition: 'bottom' }),
+    (at) => block('forms', 'text', at, marked('Pale pale pale full full none', FORMS)),
+    (at) => block('colors-in-colors', 'text', at, COLORS_IN_COLORS),
   ])],
 });
-/** A color behind every title, heading and text, as a style could have it before the highlighter, and institutions alone. */
-const markedStyles = (border, fill) => (assets, { styles }) => ({
-  authors: [],
+/** A color behind every title, heading and text, as a style could have it before the highlighter, highlighted words on it, and institutions alone. */
+const markedStyles = (border, fill, authors = []) => (assets, { styles }) => ({
+  authors,
+  institutions: ['Acme State University', 'Sample Research Institute'].map((name, i) => ({ id: `i${i}`, name, dept: '' })),
   headingStyle: { border, align: 'left', fill },
   styles: {
     ...styles,
     title: { ...styles.title, highlight: '#fff59d' }, heading: { ...styles.heading, highlight: '#90caf980' }, body: { ...styles.body, highlight: 'rgba(255, 235, 59, 0.3)' },
   },
-  blocks: [...topOf(assets, 480), ...inColumns(480, 90, [
-    ...['Introduction', 'A heading that needs two lines in a column of this width'].map((words, i) => (at) => block(`styled-heading${i}`, 'heading', { ...at, h: 12 }, words)),
-    (at) => block('styled-text', 'text', at, 'A text of two or three lines on the color that its style has for every text of the poster'),
+  blocks: [...topOf(assets, 480, marked('Cats and keyboards')), ...inColumns(480, 90, [
+    ...['Introduction', marked('A heading that needs two lines in a column of this width')].map((words, i) => (at) => block(`styled-heading${i}`, 'heading', { ...at, h: 12 }, words)),
+    (at) => block('styled-text', 'text', at, marked('A text of two or three lines on the color that its style has for every text of the poster')),
   ])],
+});
+
+/** A table that reaches over the left and the upper edge, beside the title, as a group that somebody pulled by its corner. */
+const overTheEdge = (assets) => ({
+  blocks: [
+    ...topOf(assets, 480).map((each) => ({ ...each, x: 190, w: 280 })),
+    block('outside', 'table', { x: -28, y: -9, w: 200, h: 60 }, '', {
+      tableData: { rows: 4, cols: 3, cells: ['Group', 'Naps', 'Meals', 'Cats', 'Many short naps', '4', 'Dogs', 'One long nap', '2', 'Goats', 'Hardly any', '9'], colWidths: null, borderPreset: 'apa' },
+    }),
+    ...inColumns(480, 90, [(at) => block('beside', 'text', { ...at, x: -0.5 }, 'A text whose block begins a little outside of the sheet and whose words stand on it')]),
+  ],
 });
 
 /** One of each kind, typed, imported and pasted, with links that are longer than a line. */
@@ -167,5 +188,6 @@ export const TEXT_POSTERS = [
   { id: 'texts-turned-lists', size: LANDSCAPE, build: turnedLists },
   { id: 'texts-on-colors', size: LANDSCAPE, build: onColors },
   { id: 'texts-styles-with-colors', size: LANDSCAPE, build: markedStyles('left', false) },
-  { id: 'texts-styles-with-colors-boxed', size: LANDSCAPE, build: markedStyles('box', true) },
+  { id: 'texts-styles-with-colors-boxed', size: LANDSCAPE, build: markedStyles('box', true, [{ id: 'waiting', name: '', affiliationIds: ['i0'], isCorresponding: false, equalContrib: false }]) },
+  { id: 'texts-over-the-edge', size: LANDSCAPE, build: overTheEdge },
 ];

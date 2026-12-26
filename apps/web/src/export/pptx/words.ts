@@ -1,6 +1,6 @@
 /** The words of a text as runs for the library that writes the PowerPoint file, line by line as the sheet shows them. */
 import type PptxGenJS from 'pptxgenjs';
-import { colorOnPaper, type RichRun, type ShownLine } from '../richText';
+import { colorOnPaper, readColor, type RichRun, type SeeThrough, type ShownLine } from '../richText';
 import { unitsToInches, unitsToPoints } from '../units';
 
 export interface Words {
@@ -11,6 +11,10 @@ export interface Words {
   above: number;
 }
 
+/** How the library writes a color that lets something through. */
+export const asFill = ({ digits, strength }: SeeThrough): { color: string; transparency: number } => ({ color: digits, transparency: (1 - strength) * 100 });
+
+/** PowerPoint knows see-through letters, and behind words only full colors: those are mixed with the paper. */
 function runOptions(run: RichRun, paper: string): PptxGenJS.TextPropsOptions {
   const opts: PptxGenJS.TextPropsOptions = {};
   if (run.bold) opts.bold = true;
@@ -19,9 +23,9 @@ function runOptions(run: RichRun, paper: string): PptxGenJS.TextPropsOptions {
   if (run.strike) opts.strike = 'sngStrike';
   if (run.sub) opts.subscript = true;
   if (run.sup) opts.superscript = true;
-  const color = colorOnPaper(run.color, paper);
-  if (color) opts.color = color;
-  const highlight = colorOnPaper(run.highlight, paper);
+  const letters = readColor(run.color);
+  if (letters) Object.assign(opts, asFill(letters));
+  const highlight = colorOnPaper(readColor(run.highlight), paper);
   if (highlight) opts.highlight = highlight;
   return opts;
 }

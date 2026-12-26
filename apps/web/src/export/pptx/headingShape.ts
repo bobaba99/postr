@@ -5,26 +5,27 @@
 import type PptxGenJS from 'pptxgenjs';
 import type { Block } from '@postr/shared';
 import { unitsToInches } from '../units';
-import { colorOnPaper } from '../richText';
-import { hex, inset, normalizeRotation, orEmptyRun, pt, rect, styleOptions, wordsInOneGo, type Ctx } from './shapeKit';
+import { onTop, readColor, type SeeThrough } from '../richText';
+import { hex, inset, normalizeRotation, orEmptyRun, paperUnder, pt, rect, styleOptions, wordsInOneGo, type Ctx } from './shapeKit';
+import { asFill } from './words';
 
-/** The poster's color under the pale tint of its headings (`bg` in poster/blocks.tsx). A see-through color lies on that. */
-function paperOf(ctx: Ctx): string {
+/** What lies behind the words of every heading: the pale tint of its frame and, on that, the color of its style (`bg` and `txtStyle` in poster/blocks.tsx). */
+function behindWords(ctx: Ctx): SeeThrough | null {
   const { border, fill } = ctx.doc.headingStyle;
-  const { bg, accent } = ctx.doc.palette;
-  const tint = (fill || border === 'box') && colorOnPaper(`${ctx.colors.headingLine ?? accent}${fill ? '15' : '08'}`, bg);
-  return tint ? `#${tint}` : bg;
+  const tint = fill || border === 'box' ? readColor(`${ctx.colors.headingLine ?? ctx.doc.palette.accent}${fill ? '15' : '08'}`) : null;
+  const mark = readColor(ctx.doc.styles.heading.highlight);
+  return tint && mark ? onTop(mark, tint) : mark ?? tint;
 }
 
 /** As tall as the sheet draws the heading, whose block is often taller, and with the frame of the poster's heading style. */
 export function addHeading(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const st = ctx.doc.styles.heading;
   const accent = hex(ctx.doc.palette.accent, '0F4C75');
-  const paper = paperOf(ctx);
-  const words = withNumber(orEmptyRun(wordsInOneGo(b.content, st.size, ctx, paper).runs), b, ctx);
-  addInFrame(slide, b, words, {
+  const behind = behindWords(ctx);
+  const words = withNumber(orEmptyRun(wordsInOneGo(b.content, st.size, ctx, paperUnder(behind, ctx.doc.palette.bg)).runs), b, ctx);
+  addInFrame(slide, b, words, behind, {
     ...rect(b, ctx.scale),
-    ...styleOptions({ ...st, color: ctx.colors.headingWords ?? st.color }, ctx, accent, paper),
+    ...styleOptions({ ...st, color: ctx.colors.headingWords ?? st.color }, ctx, accent),
     align: ctx.doc.headingStyle.align === 'center' ? 'center' : 'left',
     valign: 'top',
     rotate: normalizeRotation(b.rotation),
@@ -49,10 +50,9 @@ function withNumber(words: PptxGenJS.TextProps[], b: Block, ctx: Ctx): PptxGenJS
  * The words with the line, bar, box or tint around them, as thick, as pale and as far from the words as on the sheet
  * (headingBorderStyle in poster/blocks.tsx, one unit inside the block).
  */
-function addInFrame(slide: PptxGenJS.Slide, b: Block, words: PptxGenJS.TextProps[], options: PptxGenJS.TextPropsOptions, ctx: Ctx): void {
-  const { border, fill } = ctx.doc.headingStyle;
-  /** `mark`: the color that the style of all headings has behind its words. It covers the tint. */
-  const { fill: mark, ...opts } = options;
+function addInFrame(slide: PptxGenJS.Slide, b: Block, words: PptxGenJS.TextProps[], behind: SeeThrough | null, opts: PptxGenJS.TextPropsOptions, ctx: Ctx): void {
+  const { border } = ctx.doc.headingStyle;
+  const shade = behind && { fill: asFill(behind) };
   const color = hex(ctx.colors.headingLine, hex(ctx.doc.palette.accent, '0F4C75'));
   const height = ctx.places.heights[b.id] ?? b.h;
   /**
@@ -93,7 +93,7 @@ function addInFrame(slide: PptxGenJS.Slide, b: Block, words: PptxGenJS.TextProps
     const box = {
       ...part(1.5, 1.5, b.w - 3, Math.max(1, height - 3)),
       rectRadius: rect({ x: 0, y: 0, w: corner, h: corner }, ctx.scale).w,
-      fill: mark ?? { color, transparency: fill ? 92 : 97 },
+      ...shade,
       line: { color, width: pt(1, ctx.scale), transparency: 80 },
     };
     if (sticksOut) {
@@ -103,9 +103,8 @@ function addInFrame(slide: PptxGenJS.Slide, b: Block, words: PptxGenJS.TextProps
     return;
   }
 
-  const tint = mark ? { fill: mark } : fill && { fill: { color, transparency: 92 } };
-  if (sticksOut && tint) slide.addShape('rect', { ...part(0, 0, b.w, height), ...tint });
-  slide.addText(words, { ...frame, ...(!sticksOut && tint) });
+  if (sticksOut && shade) slide.addShape('rect', { ...part(0, 0, b.w, height), ...shade });
+  slide.addText(words, { ...frame, ...(!sticksOut && shade) });
   if (border === 'left') {
     slide.addShape('rect', { ...part(1, 1, 3, Math.max(1, height - 2)), fill: { color } });
   } else if (border === 'bottom' || border === 'thick') {

@@ -10,12 +10,12 @@
 import type PptxGenJS from 'pptxgenjs';
 import type { Block, PosterDoc, TypeStyle } from '@postr/shared';
 import { unitsToInches, unitsToPoints } from '../units';
-import { colorOnPaper, cssColorToHex6, linesAsShown } from '../richText';
+import { colorOnPaper, cssColorToHex6, linesAsShown, type SeeThrough } from '../richText';
 import type { ResolvedAsset } from '../resolveAssets';
 import type { BlockColors } from '@/glowup/drawing/lookLayer';
 import type { Box } from '@/glowup/drawing/types';
 import type { PlacesOnSheet } from './placesOnSheet';
-import { shownWords, type Words } from './words';
+import { asFill, shownWords, type Words } from './words';
 import type { PptxExportOptions } from './writer';
 
 export interface Ctx {
@@ -67,15 +67,16 @@ export const inset = (ctx: Ctx, side: number, below = 0.5, above = below): [numb
   [pt(side, ctx.scale), pt(side, ctx.scale), pt(below, ctx.scale), pt(above, ctx.scale)];
 
 /**
- * A block's box for its words, which the sheet begins one unit inside. Where its height shows, it is as tall as there: a
- * turned block turns around its middle, and a style can lay a color behind it (`isMarked`).
+ * A block's box for its words, which the sheet begins one unit inside. `behind`: the color of its style, which stays
+ * see-through, so that the drawings of a Glow up show behind it. Where the height of the box shows, it is as tall as on the
+ * sheet: around a color, and in a turned block, which turns around its middle.
  */
 export function wordBox(
-  b: Block, ctx: Ctx, { outside, above }: Pick<Words, 'outside' | 'above'> = { outside: 0, above: 0 }, isMarked = false,
-): SubBox & Pick<PptxGenJS.TextPropsOptions, 'margin'> {
-  const shownHeight = b.rotation || isMarked ? ctx.places.heights[b.id] : undefined;
+  b: Block, ctx: Ctx, { outside, above }: Pick<Words, 'outside' | 'above'> = { outside: 0, above: 0 }, behind: SeeThrough | null = null,
+): SubBox & Pick<PptxGenJS.TextPropsOptions, 'margin' | 'fill'> {
+  const shownHeight = b.rotation || behind ? ctx.places.heights[b.id] : undefined;
   const box = { x: b.x - outside, y: b.y, w: b.w + outside, h: shownHeight ?? b.h };
-  return { ...rect(box, ctx.scale), margin: inset(ctx, 1, 0.5, 0.5 + above) };
+  return { ...rect(box, ctx.scale), margin: inset(ctx, 1, 0.5, 0.5 + above), ...(behind && { fill: asFill(behind) }) };
 }
 
 /** The words of a text, a note or a cell. `size`: of the letters, in poster units. */
@@ -87,13 +88,10 @@ export const wordsInOneGo = (html: string, size: number, ctx: Ctx, paper?: strin
 export const hex = (css: string | null | undefined, fallback: string): string =>
   cssColorToHex6(css ?? null) ?? fallback;
 
-export function styleOptions(
-  style: TypeStyle,
-  ctx: Ctx,
-  fallbackColor: string,
-  paper = ctx.doc.palette.bg,
-): PptxGenJS.TextPropsOptions {
-  const mark = colorOnPaper(style.highlight, paper);
+/** The color that words stand on: the one behind their block, on paper of this color. */
+export const paperUnder = (behind: SeeThrough | null, paper: string): string => (behind ? `#${colorOnPaper(behind, paper)}` : paper);
+
+export function styleOptions(style: TypeStyle, ctx: Ctx, fallbackColor: string): PptxGenJS.TextPropsOptions {
   return {
     fontFace: ctx.font,
     fontSize: pt(style.size, ctx.scale),
@@ -101,7 +99,6 @@ export function styleOptions(
     italic: style.italic,
     color: hex(style.color, fallbackColor),
     lineSpacingMultiple: lineSpacing(style.lineHeight),
-    ...(mark && { fill: { color: mark } }),
   };
 }
 
@@ -120,19 +117,22 @@ export function captionSplit(
   ctx: Ctx,
 ): { caption: SubBox | null; content: SubBox; note: SubBox | null } {
   const shown = ctx.places.figures[b.id];
-  if (shown) {
-    // A picture can be dragged so flat that the sheet shows nothing of it. The library writes a size of 0 as one inch.
-    const least = 0.01;
-    const place = ([left, top, right, bottom]: Box) =>
-      rect({ x: left, y: top, w: Math.max(least, right - left), h: Math.max(least, bottom - top) }, ctx.scale);
-    return { caption: shown.caption && place(shown.caption), content: place(shown.body), note: shown.note && place(shown.note) };
-  }
-  const box = rect(b, ctx.scale);
+  // A picture can be dragged so flat that the sheet shows nothing of it. The library writes a size of 0 as one inch.
+  const least = 0.01;
+  const boxOf = ([left, top, right, bottom]: Box): SubBox => ({ x: left, y: top, w: Math.max(least, right - left), h: Math.max(least, bottom - top) });
+  const { caption, content, note } = shown
+    ? { caption: shown.caption && boxOf(shown.caption), content: boxOf(shown.body), note: shown.note && boxOf(shown.note) }
+    : estimatedSplit(b, ctx);
+  return { caption: caption && rect(caption, ctx.scale), content: rect(content, ctx.scale), note: note && rect(note, ctx.scale) };
+}
+
+/** Where they stand for all that the poster has saved, in poster units. */
+function estimatedSplit(b: Block, ctx: Ctx): ReturnType<typeof captionSplit> {
+  const box = { x: b.x, y: b.y, w: b.w, h: b.h };
   const position = b.captionPosition ?? 'top';
   const n = ctx.captionNumbers[b.id];
-  const smallPt = pt(Math.round(ctx.doc.styles.body.size * 0.85), ctx.scale);
-  const smallH = (smallPt / 72) * 1.6; // one small-text line + breathing room, inches
-  const gap = 0.06 * ctx.scale;
+  const smallH = mutedSize(ctx) * 1.6; // one line of small text and some air
+  const gap = 0.6;
   const noteUnder = (content: SubBox): SubBox | null =>
     b.note
       ? { x: content.x, y: content.y + content.h + gap, w: content.w, h: smallH }

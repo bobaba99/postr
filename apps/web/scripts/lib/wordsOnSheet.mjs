@@ -31,7 +31,7 @@ export function wordsOnSheet() {
   const styleOf = (element, block) => {
     const { color, fontWeight, fontStyle, fontSize, fontFamily } = getComputedStyle(element);
     const style = {
-      color: block.dataset.postrOob || element.closest('mark') ? null : hexOf(color), opacity: 1,
+      color: block.dataset.postrOob || element.closest('mark') ? null : hexOf(color), opacity: partsOf(color)[3] ?? 1,
       isBold: Number(fontWeight) >= 600, isSlanted: fontStyle === 'italic', isUnderlined: false, isStruck: false,
       behind: block.dataset.postrOob ? null : behind(element, block),
       size: parseFloat(fontSize), hasOwnFont: fontFamily !== posterFont,

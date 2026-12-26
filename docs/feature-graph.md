@@ -1,6 +1,6 @@
 # Postr — Feature Graph & Refactoring Checklist (v2)
 
-**Revised 2026-12-25 — PowerPoint files of plain posters follow the sheet** (`docs/bugs/2026-12-24-powerpoint-text-looser-than-the-poster.md`, `docs/bugs/2026-12-25-lists-lose-their-marks-in-files.md`, `docs/bugs/2026-12-25-soft-line-break-breaks-the-powerpoint-file.md`, `docs/bugs/2026-12-25-empty-layouts-with-a-height-below-zero.md`; owner: "fix"). Every file is written one way now: places, heights and widths come from the sheet (`export/pptx/placesOnSheet.ts`, new), lines are as far apart as there, lists have their marks, and `export/pptx/finishFile.ts` (new; it takes the place of `themePatch.ts` and `look/slidePatch.ts`) tidies the finished file. A look adds its pieces and its colors, and nothing else. A paste turns PowerPoint's soft line break into a line break (`poster/pasteClean.ts`). Updated: §6.8, §6.11.
+**Revised 2026-12-25 — PowerPoint files of plain posters follow the sheet** (`docs/bugs/2026-12-24-powerpoint-text-looser-than-the-poster.md`, `docs/bugs/2026-12-25-lists-lose-their-marks-in-files.md`, `docs/bugs/2026-12-25-soft-line-break-breaks-the-powerpoint-file.md`, `docs/bugs/2026-12-25-empty-layouts-with-a-height-below-zero.md`, `docs/bugs/2026-12-25-colors-behind-words-differ-in-files.md`, `docs/bugs/2026-12-25-table-past-the-edge-loses-its-place-in-files.md`; owner: "fix"). Every file is written one way now: places, heights and widths come from the sheet (`export/pptx/placesOnSheet.ts`, new), lines are as far apart as there, lists have their marks, and `export/pptx/finishFile.ts` (new; it takes the place of `themePatch.ts` and `look/slidePatch.ts`) tidies the finished file. A look adds its pieces and its colors, and nothing else. A paste turns PowerPoint's soft line break into a line break (`poster/pasteClean.ts`). Updated: §6.8, §6.11.
 
 **Revised 2026-12-25 — Glow up is a tab of its own** (`docs/features/2026-12-24-glow-up.md`; owner: "glow up should be its own tab right before export on the left and the text needs to different, have glow effect (static) as the menu title"). The sidebar has a `glow up` tab right above Export, whose name glows (`glowup/glowing.ts`, new; it stands still); a plain poster gets its first look from `Glow up my poster` in it (`glowup/panel/GlowUpNow.tsx`, new). The button in the top bar is gone (`glowup/GlowUpButton.tsx` deleted), and the Style tab always shows its own content. Updated: the top bar line, the tab rail and Style tab lines, §6.18.
 
@@ -2921,7 +2921,7 @@ No UI — logic only. Lines are as pale as on the sheet, and as thick as its sty
 
 #### `export/pptx/finishFile.ts` — the steps over the finished file
 
-No UI — logic only. For every file: the poster's palette as the theme's colors (an unknown theme keeps the Office swatches, by design), each paragraph's settings once at its start, numbers that count for themselves, line breaks as tall as their letters, and no character that XML forbids. For a dressed poster: the look's objects first on the slide; a slide with another form than expected ends the export: no file, no credit spent.
+No UI — logic only. For every file: the poster's palette as the theme's colors (an unknown theme keeps the Office swatches, by design), each paragraph's settings once at its start, numbers that count for themselves, line breaks as tall as their letters, tables past the edge in their place, and no character that XML forbids. For a dressed poster: the look's objects first on the slide; a slide with another form than expected ends the export: no file, no credit spent.
 
 #### `export/pptx/placesOnSheet.ts` — where the sheet shows things
 
@@ -2974,7 +2974,7 @@ No UI. Moved from `writer.ts`: `Ctx`, `rect`, `pt`, `hex`, `captionSplit`, `capt
 
 #### `export/pptx/words.ts` — the words of a text as runs for the PowerPoint file
 
-No UI. `shownWords`: lists in PowerPoint's own levels, with the sheet's marks, indents and room (`docs/bugs/2026-12-25-lists-lose-their-marks-in-files.md`).
+No UI. `shownWords`: lists in PowerPoint's own levels, with the sheet's marks, indents and room (`docs/bugs/2026-12-25-lists-lose-their-marks-in-files.md`). Letters stay see-through (`asFill`); a color behind single words is mixed with all that lies below it, since PowerPoint has only full ones there (`docs/bugs/2026-12-25-colors-behind-words-differ-in-files.md`).
 
 #### `export/pptx/look/*` — a look as PowerPoint's own shapes (Glow up, 2026-12-24)
 
@@ -3015,7 +3015,7 @@ No UI — logic only.
 
 #### `export/richText.ts` — sanitized-HTML → styled-run parser shared by both writers
 
-No UI — logic only. `linesAsShown` gives the lines of PowerPoint files, `parseRichText` those of LaTeX files (hidden); both ask `export/listWalker.ts` where a line stands in its lists. Paragraph boundaries: `<br>`, a newline, `<li>`, and since fix 27 `<div>` and `<p>` (a table cell saved before fix 27 can hold the browser's `<div>` from Enter; it was written into the PowerPoint cell as text). The PowerPoint writer's table cells keep their paragraphs (`wordsOf`, `pptx/writer.ts addTable`; they were flattened into one run list, which joined a cell's lines: fix 27).
+No UI — logic only. `linesAsShown` gives the lines of PowerPoint files, `parseRichText` those of LaTeX files (hidden); both ask `export/listWalker.ts` where a line stands in its lists. `readColor` knows every form of a color that a poster can have, with how much of it covers what lies below; `onTop` puts two on each other, `colorOnPaper` one on the paper. Paragraph boundaries: `<br>`, a newline, `<li>`, and since fix 27 `<div>` and `<p>` (a table cell saved before fix 27 can hold the browser's `<div>` from Enter; it was written into the PowerPoint cell as text). The PowerPoint writer's table cells keep their paragraphs (`wordsOf`, `pptx/writer.ts addTable`; they were flattened into one run list, which joined a cell's lines: fix 27).
 
 #### `export/units.ts` — unit conversions + the PowerPoint 56-inch ceiling policy
 

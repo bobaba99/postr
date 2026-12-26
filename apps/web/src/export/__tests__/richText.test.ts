@@ -4,9 +4,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import {
+  colorOnPaper,
   cssColorToHex6,
   decodeEntities,
+  onTop,
   parseRichText,
+  readColor,
   richTextToPlain,
 } from '../richText';
 
@@ -155,6 +158,23 @@ describe('parseRichText', () => {
   });
 });
 
+describe('a color inside another one', () => {
+  /** The last run: the inner word, or the whole text where the two look the same. */
+  const inner = (style: string, around: string) => parseRichText(`<span style="${around}">Long <span style="${style}">naps</span></span>`)[0]!.runs.at(-1)!;
+
+  it.each(['transparent', 'inherit', 'rgba(0, 0, 0, 0)'])('leaves the letters and what is behind them as they are, where it says %s', (nothing) => {
+    expect(inner(`color: ${nothing}; background-color: ${nothing}`, 'color: #c1121f; background-color: #fff59d')).toMatchObject({ color: '#c1121f', highlight: '#fff59d' });
+  });
+
+  it('takes its place, or lies on it where it is see-through', () => {
+    expect(inner('color: #0f4c75; background-color: #90caf9', 'color: #c1121f; background-color: #fff59d')).toMatchObject({ color: '#0f4c75' });
+    expect(readColor(inner('background-color: #90caf9', 'background-color: #fff59d').highlight)).toEqual({ digits: '90CAF9', strength: 1 });
+    // 0x55 of 255 on 0x66 of 255 cover 0.6 of the paper together
+    expect(readColor(inner('background-color: #4CAF5055', 'background-color: #FFEB3B66').highlight)).toEqual({ digits: expect.stringMatching(/^9C[CD]/), strength: 0.6 });
+    expect(inner('background-color: #4CAF5055', 'color: #c1121f').highlight).toBe('#4CAF5055');
+  });
+});
+
 describe('decodeEntities', () => {
   it('decodes named, decimal, and hex entities', () => {
     expect(decodeEntities('&amp;&lt;&gt;&quot;&apos;&#65;&#x42;')).toBe('&<>"\'AB');
@@ -162,6 +182,30 @@ describe('decodeEntities', () => {
 
   it('leaves unknown entities untouched', () => {
     expect(decodeEntities('&bogus; &;')).toBe('&bogus; &;');
+  });
+});
+
+describe('readColor', () => {
+  it.each([
+    ['#fe4', 'FFEE44', 1], ['#fe48', 'FFEE44', 0x88 / 255], ['#FFEB3B66', 'FFEB3B', 0.4], ['rgba(100%, 92%, 23%, 40%)', 'FFEB3B', 0.4],
+    ['rgb(255 235 59)', 'FFEB3B', 1], [' RGB( 255 , 235 , 59 ) ', 'FFEB3B', 1], ['rgb(255 235 59 / 0.4)', 'FFEB3B', 0.4], ['rgba(300, 235, 59, 2)', 'FFEB3B', 1], ['rgb(-5, 235, 59)', '00EB3B', 1],
+  ])('knows %s', (css, digits, strength) => {
+    expect(readColor(css)).toEqual({ digits, strength });
+  });
+
+  it.each(['#ab', '#abcde', '#abcdefa', '#aabbccddee', 'rgb(1, 2)', 'rgb(1, 2, 3, 4, 5)', 'rgb(1, 2, x)', 'rgb()', 'rgba(1, 2, 3, 0)', '#ffeb3b00', 'transparent', 'red', ''])('has none for %s', (css) => {
+    expect(readColor(css)).toBeNull();
+  });
+
+  it('shows on paper as a browser paints it, and on white paper where the poster has no color that anybody knows', () => {
+    expect(colorOnPaper(readColor('#FFEB3B66'), '#ffffff')).toBe('FFF7B1');
+    expect(colorOnPaper(readColor('#FFEB3B66'), 'paper')).toBe('FFF7B1');
+    expect(colorOnPaper(null, '#ffffff')).toBeNull();
+  });
+
+  it('puts two on each other as one that lets as much through as both', () => {
+    expect(onTop({ digits: '000000', strength: 0.5 }, { digits: 'FFFFFF', strength: 0.5 })).toEqual({ digits: '555555', strength: 0.75 });
+    expect(onTop({ digits: '000000', strength: 0.5 }, { digits: 'FFFFFF', strength: 1 })).toEqual({ digits: '808080', strength: 1 });
   });
 });
 

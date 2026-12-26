@@ -114,6 +114,11 @@ describe('deriveAuthorsContent', () => {
     expect(c.footnote).toBeNull();
   });
 
+  it('lists ALL institutions while nobody is named, as the sheet does, also when an author who waits for a name has one', () => {
+    const c = deriveAuthorsContent([{ id: 'x', name: '', affiliationIds: ['sri'], isCorresponding: false, equalContrib: false }], institutions);
+    expect(c.affiliations.map(({ text }) => text)).toEqual(['Acme State University, Dept. of Testing', 'Sample Research Institute']);
+  });
+
   it('skips authors without names', () => {
     const c = deriveAuthorsContent(
       [{ id: 'x', name: '', affiliationIds: [], isCorresponding: false, equalContrib: false }],

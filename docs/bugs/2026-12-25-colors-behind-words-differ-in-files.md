@@ -1,5 +1,5 @@
 ---
-summary: In a PowerPoint file, highlighted words stood on a color 2.5 to 3 times as strong as on the poster, bold names were thin, turned names and references stood upright, and the caption of an empty figure was missing; the file follows the poster now
+summary: In a PowerPoint file, highlighted words stood on a color 2.5 to 3 times as strong as on the poster, bold names were thin, turned names and references stood upright, and the caption of an empty figure was missing; the file follows the poster now, also where one color lies on another
 status: fixed
 ---
 
@@ -22,14 +22,24 @@ compared both sides, part by part, and found eleven differences:
 | `Figure 1.` with its caption, while the figure still waits for its picture | Missing |
 | Ten lists inside each other | A tenth depth, which the format forbids |
 | A heading in a block of 2 or 3 units, in a box or beside a bar | A frame with a height below zero |
-| A block that is more than 1,000 units wide or away | A length with a fraction, which the format forbids |
+| A block that is more than 1,000 units wide or away, or a turned figure there | A length with a fraction, which the format forbids |
 | Every object is one of its own | A table has the number of another object |
+
+A second review, of the first fix, found five more:
+
+| On the poster | In the file after attempt 1 |
+| --- | --- |
+| A highlight on the color of a style, or inside another highlight, shows both | The highlight alone on the paper, or one of the two |
+| The see-through color of a style lets the drawings of a Glow up show | A full color that covers them |
+| Colors in the forms of other programs, such as `rgba(255, 235, 59, 40%)` and `rgb(255 235 59)` | The full color, or white |
+| Pale letters let what is below them through | A paler full color |
+| Two institutions, while a row without a name belongs to one of them | That one alone |
 
 **To see it:** from `apps/web`, with the settings of `.env.example` in the environment, `node
 scripts/glow-up-pptx-words.mjs texts-on-colors texts-styles-with-colors texts-styles-with-colors-boxed texts-turned-lists --plain`.
 It exports four practice posters with the editor's buttons and compares every word of the file with the same word on the
-sheet: its place, its letters and the color behind it. The last four rows are read from the file itself, by the tests
-below.
+sheet: its place, its letters and the color behind it. The last four rows of the first table are read from the file
+itself, by the tests below.
 
 ## Attempts
 
@@ -50,6 +60,26 @@ below.
 
   The same four posters in the looks Day and Night: 0, 0 and 0. The tests for the last four rows were red before and are
   green now.
+- **Fixed:** yes, for one color on the paper.
+
+### Attempt 2
+
+- **Hypothesis:** attempt 1 mixes each see-through color with the paper alone, once and for all. So a color on another
+  color is wrong again, and a color that was mixed covers what the poster shows through it.
+- **Method:** the practice posters got highlighted words on the colors of styles, a color inside another one, pale
+  letters, the forms of other programs, and a waiting author who belongs to one of two institutions. The check ran on the
+  code after attempt 1 and on the new code. Expected colors in the tests come from plain arithmetic, those of the other
+  forms from Chromium.
+- **Result:** MEASURED with `node scripts/glow-up-pptx-words.mjs texts-on-colors texts-styles-with-colors
+  texts-styles-with-colors-boxed --plain`:
+
+  | | After attempt 1 | Now |
+  | --- | --- | --- |
+  | Parts with another color behind their words, of 21 | 8 | 0 |
+  | Words that are missing | 4, the second institution | 0 |
+  | Parts out of place | 1, the first institution, by 26 units | 0 |
+
+  In the looks Day and Night: 0, 0 and 0.
 - **Fixed:** yes, in every PowerPoint file.
 
 ## Cause
@@ -59,24 +89,34 @@ below.
 `addImage` and `addTable` in `export/pptx/writer.ts` left out.
 
 **Same cause elsewhere:** see-through letters, as a paste can bring them, came out in the full color too; fixed here. The
-lines of tables already mixed their colors with the paper.
+lines of tables already mixed their colors with the paper. The hidden LaTeX export takes the six digits of a highlight
+as well (`export/latex/writer.ts`); it stays as it is.
 
 ## Fix
 
-`colorOnPaper` in `richText.ts` mixes a see-through color with what lies below it: the poster's color, the banner of a
-Glow up, or the tint of a heading or of a table's first row. PowerPoint itself has only full colors behind words.
+`readColor` in `richText.ts` reads a color and how much of it covers what lies below, in every form that a poster can
+have. In letters and in the box of a block, PowerPoint knows see-through colors, so these stay as they are (`asFill` in
+`export/pptx/words.ts`); a heading's tint and the color of its style become one (`onTop`). Behind single words PowerPoint
+has only full colors: `colorOnPaper` mixes them with all that lies below, which is the poster's color or the banner of a
+Glow up, then the tint of a heading or of a table's first row, then the color of the style.
 
 **Guarded by:** `is as pale as on the white sheet: %s`, `lets the paper through, whatever its color, and the banner behind the title`,
 `lies on the tint of a filled heading, and of the first row of a table`,
 `of a style lies behind the whole block, as tall as the sheet draws it: %s`, `are as heavy as their style says: %d`,
 `leave the numbers of the institutions out while nobody is named`, `%s turn with their block, around its middle`,
 `that still waits for its picture has its caption` and `as a table has the pale tint of its first row, a 25th of the accent color`
-in `apps/web/src/export/__tests__/pptxAsOnSheet.test.ts`, each for a plain poster and for one with Glow up; the last four
-rows by `ten lists deep stays within the nine depths that PowerPoint has, and its words as far in as on the sheet`,
-`has whole numbers for a block that stands or reaches more than 100 inches away, still off the slide` and
+in `apps/web/src/export/__tests__/pptxAsOnSheet.test.ts`, each for a plain poster and for one with Glow up. The second
+table by `lies on the color that a style lays behind every word: %s, %s, %s`, `is the one that the sheet shows, with %s`,
+`is both where a see-through one lies in another`, `is under letters that are as see-through as on the sheet`,
+`the see-through color of a style lets the tint of its headings through (%s, filled: %s)`,
+`see-through letters of the title stay so, also on a banner where they read well` and
+`list every institution while nobody is named, also when somebody who waits for a name belongs to one of them` there, and
+by the tests of `readColor` in `richText.test.ts`. The last four rows of the first table by `ten lists deep stays within the nine depths that PowerPoint has, and its words as far in as on the sheet`,
+`has whole numbers for a block that stands or reaches more than 100 inches away, still off the slide`,
+`has whole numbers for a turned figure there, with its caption: %s` and
 `has a number of its own for every object on the slide` there, and by the test on narrow frames in
-`docs/bugs/2026-12-25-empty-layouts-with-a-height-below-zero.md`. Mistakes planted on purpose: 32, each noticed; one
-slipped through at first, and its test is stricter now.
+`docs/bugs/2026-12-25-empty-layouts-with-a-height-below-zero.md`. Mistakes planted on purpose: 32 in attempt 1 and
+51 in attempt 2, each noticed; one and three of them slipped through at first and have a test of their own now.
 
 ## Still open
 
@@ -88,4 +128,5 @@ slipped through at first, and its test is stricter now.
 ## Lesson
 
 A check that compares two sides has to see everything a person sees. Ours read a highlight's color on the poster and
-dropped its strength, as the file did, so both sides agreed on the wrong color.
+dropped its strength, as the file did, so both sides agreed on the wrong color. And it needs samples that combine two
+things: each color was right by itself, and wrong on another one.

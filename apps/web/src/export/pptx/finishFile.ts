@@ -34,6 +34,14 @@ const withBreakSize = (paragraph: string): string => {
   return size ? paragraph.replaceAll('<a:br/>', `<a:br><a:rPr lang="en-US" sz="${size}"/></a:br>`) : paragraph;
 };
 
+const UNITS_PER_INCH = 914_400;
+/** It turns the place of a table beyond the left or the upper edge into units of the file three times over. Once is right. */
+const withTablesInPlace = (slide: string): string =>
+  slide.replace(/<p:xfrm><a:off x="(.*?)" y="(.*?)"/g, (_all, x: string, y: string) => {
+    const [left, top] = [x, y].map(Number).map((side) => (side < 0 ? Math.round(side / UNITS_PER_INCH ** 2) : side));
+    return `<p:xfrm><a:off x="${left}" y="${top}"`;
+  });
+
 /** It counts the tables by themselves, so that a table has the number of another object. The slide itself is the first. */
 function numbered(slide: string): string {
   let number = 0;
@@ -44,7 +52,7 @@ function numbered(slide: string): string {
  * And it begins every item of a numbered list at 1, which LibreOffice takes at its word, and lowers the 2 of H₂O by two
  * fifths of a letter, which pushes the next line down. The sheet lowers it by a fifth.
  */
-const tidied = (slide: string): string => numbered(slide)
+const tidied = (slide: string): string => numbered(withTablesInPlace(slide))
   .replace(/<a:p>.*?<\/a:p>/gs, (paragraph) => withBreakSize(setIn(settingsOnce(paragraph))))
   .replaceAll(' startAt="1"/>', '/>')
   .replaceAll(' baseline="-40000"', ' baseline="-20000"');
