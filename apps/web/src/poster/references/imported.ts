@@ -4,7 +4,7 @@ import type { Reference, ReferenceKind } from '@postr/shared';
 import { ONLINE_FIRST } from './apa';
 import { withoutHtml } from './htmlText';
 import { editionOf } from './numbers';
-import { doiOfPreprint, preprintSiteIn } from './preprints';
+import { doiOfPreprint, preprintSiteIn, preprintSiteOf } from './preprints';
 
 export interface FoundWork {
   kind: ReferenceKind;
@@ -25,8 +25,10 @@ export interface FoundWork {
   url: string;
 }
 
-/** An article that is online before its issue: SAGE writes "0", Wiley "n/a", others "ahead-of-print". */
-const WAITS_FOR_ISSUE = /^(?:0|n\/a|ahead.of.print|online.?first|in press|forthcoming)$/i;
+/** An article that is online before its issue: SAGE writes "0", Wiley "n/a", IEEE "PP", others "ahead-of-print". */
+const WAITS_FOR_ISSUE = /^(?:0|n\/a|pp|ahead.of.print|online.?first|in press|forthcoming)$/i;
+/** IEEE's pages of such an article, beside an empty volume. */
+const NO_PAGES_YET = /^1\s*-+\s*1$/;
 
 const inFieldsWithoutHtml = (work: FoundWork): FoundWork => ({
   ...work, ...Object.fromEntries(Object.entries(work).map(([field, value]) => [field, Array.isArray(value) ? value.map(withoutHtml) : withoutHtml(value ?? '')])),
@@ -35,7 +37,7 @@ const inFieldsWithoutHtml = (work: FoundWork): FoundWork => ({
 /** Without HTML, and without the words that some publishers and databases add to a number. */
 function tidied(found: FoundWork): FoundWork {
   const work = inFieldsWithoutHtml(found);
-  const isWaiting = WAITS_FOR_ISSUE.test(work.volume);
+  const isWaiting = WAITS_FOR_ISSUE.test(work.volume) || (!work.volume && NO_PAGES_YET.test(work.pages));
   // Google Scholar's words for a journal that it does not know
   const container = work.container.replace(/^\(no title\)$/i, '');
   return {
@@ -51,7 +53,7 @@ function tidied(found: FoundWork): FoundWork {
 
 /** A preprint stands alone, and its site is the source. APA 7 gives its year only. */
 function asPreprint(work: FoundWork): FoundWork {
-  const site = preprintSiteIn(work.container) ?? (work.kind === 'whole' ? preprintSiteIn(work.publisher) : undefined);
+  const site = preprintSiteIn(work.container) ?? (work.kind === 'whole' ? (preprintSiteIn(work.publisher) ?? preprintSiteOf(work.doi)) : undefined);
   if (!site) return work;
   return {
     ...work, kind: 'whole', publisher: site, container: '', volume: '', issue: '', pages: '', edition: '',
@@ -99,9 +101,12 @@ export function thesisIn(school: string, type: string): string {
   const name = /ph\.?\s?d|doctor|dissertation/i.test(type) ? 'Doctoral dissertation'
     : /master|^m\.?\s?(?:a|sc|s)\b|mathesis/i.test(type) ? "Master's thesis"
     : /bachelor|bathesis/i.test(type) ? "Bachelor's thesis"
-    : type || 'Thesis';
+    : `${type.charAt(0).toUpperCase()}${type.slice(1)}` || 'Thesis';
   return `[${[name, school].filter(Boolean).join(', ')}]`;
 }
+
+/** What APA prints in brackets behind the title of a poster or a talk: "[Poster presentation]". */
+export const isShownAtMeeting = (type: string): boolean => /poster|presentation|talk|lecture|slides/i.test(type);
 
 /** "(Report No. 12)", "(Working Paper No. 12)" */
 export const numbered = (type: string, number: string): string => (number ? `(${/^(?:tech)?report$|^$/i.test(type) ? 'Report' : type} No. ${number})` : '');

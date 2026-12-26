@@ -2,7 +2,7 @@
 import type { Reference, ReferenceKind } from '@postr/shared';
 import { DOI } from './apa';
 import { readDate } from './dates';
-import { addressOf, articleNumber, importedReference, numbered, thesisIn, versioned, type FoundWork } from './imported';
+import { addressOf, articleNumber, importedReference, isShownAtMeeting, numbered, thesisIn, versioned, type FoundWork } from './imported';
 import { isGroup } from './groups';
 import { lastNameFirst, personsName } from './names';
 
@@ -59,7 +59,9 @@ function workOf(lines: Lines, peopleHaveCommas: boolean): FoundWork {
   const first = (...tags: string[]): string => tags.flatMap((tag) => all(tag))[0] ?? '';
 
   const type = first('TY').toUpperCase();
-  const isMeeting = MEETINGS.has(type);
+  // a poster or a talk stands alone, and its meeting is the source
+  const isShown = type === 'SLIDE' || (MEETINGS.has(type) && isShownAtMeeting(first('M3')));
+  const isMeeting = MEETINGS.has(type) && !isShown;
   const second = first('T2');
   // T2 is the full name of the journal. For ScienceDirect it is the title of a special issue, and the journal stands in JO
   const isSpecialIssue = all('UR').some((address) => address.includes('sciencedirect.com')) && first('JO');
@@ -71,29 +73,34 @@ function workOf(lines: Lines, peopleHaveCommas: boolean): FoundWork {
   const kind = kindOf(type, container);
   const named = (name: string): string => nameOf(name, peopleHaveCommas);
   const authors = all('AU', 'A1').map(named);
-  const editors = all('ED', ...(kind === 'chapter' || authors.length === 0 ? ['A2'] : [])).map(named);
+  // of a book by its editors Zotero writes the editor of the series into A2
+  const editorsToo = BOOKS.has(type) && first('A3') ? 'A3' : 'A2';
+  const editors = all('ED', ...(kind === 'chapter' || authors.length === 0 ? [editorsToo] : [])).map(named);
   const [from, to, date] = [first('SP'), first('EP'), readDate(first('PY', 'Y1', 'DA'))];
-  // the year alone stands in PY, and the day in DA
-  const day = readDate(first('DA'));
+  // the year alone stands in PY, and the day in DA; EndNote writes "June 9" there
+  const written = first('DA');
+  const day = readDate(/\d{4}/.test(written) ? written : `${written} ${date.year}`);
   const full = day.year === date.year && day.full.length > date.full.length ? day.full : date.full;
   const [publisher, address] = [first('PB'), all('UR', 'L2', 'LK').map(addressOf).find(Boolean) ?? ''];
   const report = type === 'RPRT' ? numbered(first('M3'), first('SN', 'M1')) : '';
   // EndNote keeps the version of a program in the field of the edition
-  const program = type === 'COMP' ? [versioned(first('ET')), SOFTWARE].filter(Boolean).join(' ') : type === 'DATA' ? '[Data set]' : '';
+  const isDigital = type === 'COMP' || type === 'DATA';
+  const program = isDigital ? [versioned(first('ET')), type === 'COMP' ? SOFTWARE : '[Data set]'].filter(Boolean).join(' ') : '';
+  const presentation = isShown && first('M3') ? `[${first('M3')}]` : '';
   return {
     kind,
     authors: type === 'EDBOOK' ? [] : authors,
     editors: type === 'EDBOOK' ? [...authors, ...editors] : editors,
-    date: DATED.has(type) || (isMeeting && kind === 'whole') ? full : date.year,
+    date: DATED.has(type) || isShown || (isMeeting && kind === 'whole') ? full : date.year,
     title: first('TI', 'T1', 'CT', ...(kind === 'whole' ? ['BT'] : [])),
-    afterTitle: type === 'THES' ? thesisIn(publisher, first('M3')) : report || program,
+    afterTitle: type === 'THES' ? thesisIn(publisher, first('M3')) : report || program || presentation,
     container,
     // of a web page EndNote writes the year of the visit there
     volume: kind === 'whole' && !BOOKS.has(type) ? '' : first('VL'),
     issue: kind === 'whole' ? '' : first('IS'),
     pages: from ? [from, ...(to && to !== from ? [to] : [])].join('-') : articleNumber(first('C7', 'AR')),
-    edition: type === 'COMP' ? '' : first('ET'),
-    publisher: type === 'THES' ? '' : publisher,
+    edition: isDigital ? '' : first('ET'),
+    publisher: type === 'THES' ? '' : isShown ? [second || publisher, first('CY')].filter(Boolean).join(', ') : publisher,
     doi: first('DO') || (DOI.exec(first('M3'))?.[0] ?? ''),
     url: address,
   };

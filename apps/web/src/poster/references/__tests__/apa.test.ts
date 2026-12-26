@@ -103,6 +103,15 @@ describe('an article', () => {
     ['with its year in parentheses', article({ year: '(2020)' }), 'Clawsworth, M. (2020). Keyboard proximity in sibling cats. *Feline Letters*.'],
     ['with words before its numbers', article({ volume: 'Vol. 14', issue: 'No. 3', pages: 'pp. 88-91' }), `${BEGIN} *Feline Letters*, *14*(3), 88–91.`],
     ['with whole words before its numbers', article({ volume: 'Volume 14', issue: 'Issue 3' }), `${BEGIN} *Feline Letters*, *14*(3).`],
+    ['in a supplement', article({ volume: '4', issue: 'Supplement_1', pages: 'S12-S19' }), `${BEGIN} *Feline Letters*, *4*(Suppl. 1), S12–S19.`],
+    ['in a supplement without a period', article({ volume: '66', issue: 'Suppl 2' }), `${BEGIN} *Feline Letters*, *66*(Suppl. 2).`],
+    ['in a supplement without a space', article({ volume: '66', issue: 'Suppl.2' }), `${BEGIN} *Feline Letters*, *66*(Suppl. 2).`],
+    ['in a supplement without a space or a period', article({ volume: '66', issue: 'Suppl2' }), `${BEGIN} *Feline Letters*, *66*(Suppl. 2).`],
+    ['in the supplement of an issue', article({ volume: '9', issue: '3_suppl' }), `${BEGIN} *Feline Letters*, *9*(3 Suppl.).`],
+    ['with a supplement in the field of the volume', article({ volume: '31 Suppl 1', pages: 'S12-S19' }), `${BEGIN} *Feline Letters*, *31*(Suppl. 1), S12–S19.`],
+    ['with its issue in the field of the volume', article({ volume: '14(3)', pages: '88-91' }), `${BEGIN} *Feline Letters*, *14*(3), 88–91.`],
+    ['with its issue in both fields', article({ volume: 'Vol. 14(3)', issue: '3' }), `${BEGIN} *Feline Letters*, *14*(3).`],
+    ['with another issue in the field of the volume', article({ volume: '14(3)', issue: '4' }), `${BEGIN} *Feline Letters*, *14(3)*(4).`],
     ['with a volume in Roman numerals', article({ volume: 'Vol. XIV' }), `${BEGIN} *Feline Letters*, *XIV*.`],
     ['with its issue in parentheses', article({ volume: '14', issue: '(3)' }), `${BEGIN} *Feline Letters*, *14*(3).`],
     ['with an underscore in its DOI', article({ doi: '10.1162/jocn_a_01234' }), `${BEGIN} *Feline Letters*. https://doi.org/10.1162/jocn_a_01234`],
@@ -115,6 +124,12 @@ describe('an article', () => {
     ['with inches at the end of its title', article({ title: 'A box of 5"' }), 'Clawsworth, M. (2021). A box of 5". *Feline Letters*.'],
     ['with underscores in its title', article({ title: 'The _nap_ gene' }), 'Clawsworth, M. (2021). The _nap_ gene. *Feline Letters*.'],
     ['in press', article({ year: 'in press' }), 'Clawsworth, M. (in press). Keyboard proximity in sibling cats. *Feline Letters*.'],
+    ['in press, with a capital letter', article({ year: 'In press' }), 'Clawsworth, M. (in press). Keyboard proximity in sibling cats. *Feline Letters*.'],
+    ['on a day, with its year last', article({ year: 'June 9, 2021' }), 'Clawsworth, M. (2021, June 9). Keyboard proximity in sibling cats. *Feline Letters*.'],
+    ['on a day, with the day first', article({ year: '9 Jun. 2021' }), 'Clawsworth, M. (2021, June 9). Keyboard proximity in sibling cats. *Feline Letters*.'],
+    ['in a month, with its year last', article({ year: 'June 2021' }), 'Clawsworth, M. (2021, June). Keyboard proximity in sibling cats. *Feline Letters*.'],
+    ['in a season', article({ year: 'Spring 2021' }), 'Clawsworth, M. (Spring 2021). Keyboard proximity in sibling cats. *Feline Letters*.'],
+    ['with "N.D." as its year', article({ year: 'N.D.' }), 'Clawsworth, M. (n.d.). Keyboard proximity in sibling cats. *Feline Letters*.'],
     ['without a year', article({ year: '' }), 'Clawsworth, M. (n.d.). Keyboard proximity in sibling cats. *Feline Letters*.'],
     ['without an author', article({ authors: [] }), 'Keyboard proximity in sibling cats. (2021). *Feline Letters*.'],
     ['without an author or a year', article({ authors: [], year: '' }), 'Keyboard proximity in sibling cats. (n.d.). *Feline Letters*.'],
@@ -128,7 +143,7 @@ describe('an article', () => {
     ['1233--1246.e12', '1233–1246.e12'], ['30-33, 38', '30–33, 38'], ['12:1--12:25', '12:1–12:25'], ['e1-e9', 'e1–e9'], ['ii-iv', 'ii–iv'], ['123-130.e1-e3', '123–130.e1–e3'],
     ['783-92', '783–792'], ['1047-35', '1047–35'], ['1047–56', '1047–1056'], ['12-5', '12–5'], ['pp. 88-91', '88–91'], ['p45', '45'], ['P542-P543', 'P542–P543'], ['S12', 'S12'], ['A45', 'A45'],
     ['1234', '1234'], ['12345', 'Article 12345'], ['Article 1234', 'Article 1234'], ['n123', 'Article n123'], ['bmj.n123', 'Article bmj.n123'], ['CD001234', 'Article CD001234'],
-    ['ENEURO.0123--21.2021', 'Article ENEURO.0123-21.2021'],
+    ['ENEURO.0123--21.2021', 'Article ENEURO.0123-21.2021'], ['436--436', '436'], ['1-1--1-12', '1–1–1–12'], ['e87445-e87445', 'Article e87445'],
   ])('with the pages %s', (pages, printed) => {
     expect(shown(article({ volume: '9', pages }))).toBe(`${BEGIN} *Feline Letters*, *9*, ${printed}.`);
   });
@@ -250,6 +265,6 @@ it('numbers of 100,000 letters are written at once', () => {
   const long = 'a'.repeat(100_000);
   const from = performance.now();
   expect(shown(article({ volume: long, issue: long, pages: long }))).toContain(long);
-  expect(shown({ authors: [`Doe${' '.repeat(50_000)}Roe, J.`], title: 'Naps' })).toBe('Doe Roe, J. (n.d.). *Naps*.');
+  expect(shown({ authors: [`Doe${' '.repeat(200_000)}Roe, J.`], title: 'Naps' })).toBe('Doe Roe, J. (n.d.). *Naps*.');
   expect(performance.now() - from).toBeLessThan(2000);
 });

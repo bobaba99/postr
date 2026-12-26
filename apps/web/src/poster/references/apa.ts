@@ -1,7 +1,7 @@
 /** Writes a reference as APA 7 does: author, date, title, source, link. Rules: docs/features/2026-12-25-references-in-apa-7.md. */
 import type { Reference, ReferenceKind } from '@postr/shared';
 import { apaAuthors, apaEditors, savedAuthors } from './names';
-import { datesOf, editionOf, isArticle, issueOf, pagesOf, volumeOf } from './numbers';
+import { datesOf, editionOf, isArticle, issueOf, pagesOf, volumeAndIssue, volumeOf } from './numbers';
 
 /** A run of an entry. */
 export interface CitationPiece {
@@ -57,7 +57,8 @@ const WITH_THE_REST = new RegExp(
 );
 
 export function placeInJournal(ref: Reference): PlaceInJournal {
-  const place = { journal: clean(ref.journal), volume: clean(ref.volume), issue: clean(ref.issue), pages: clean(ref.pages) };
+  const [inVolume, inIssue] = volumeAndIssue(clean(ref.volume), clean(ref.issue));
+  const place = { journal: clean(ref.journal), volume: inVolume, issue: inIssue, pages: clean(ref.pages) };
   const typed = place.volume || place.issue || place.pages ? null : WITH_THE_REST.exec(place.journal);
   if (!typed) return place;
   const { journal = '', comma, vol, volume = '', issue = '', pages = '' } = typed.groups!;

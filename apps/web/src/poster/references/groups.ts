@@ -21,7 +21,7 @@ const GROUP = new RegExp(String.raw`(?<!\p{L})(?:${WORDS.join('|')})(?!\p{L})`, 
 /** "Parkinson’s UK", "Many Labs 2" */
 const NOT_OF_A_PERSON = /[’']s\s|\s\d+(?:\s|$)/;
 /** "Genome Canada", "Alzheimer Europe": as a last word only, since people are called America and Asia, too. */
-const PLACE_LAST = /\s(?:Canada|America|Europe|Australia|Zealand|Africa|Asia)$/;
+const PLACE_LAST = /(?:^|\s)(?:Canada|America|Europe|Australia|Zealand|Africa|Asia)$/;
 /** "U.S. Fish and Wildlife Service", "UK Biobank" */
 const COUNTRY_FIRST = /^(?:U\.\s?[SKN]\.|US|UK|UN|EU)\s/;
 export const isOfCountry = (name: string): boolean => COUNTRY_FIRST.test(name);
@@ -53,14 +53,28 @@ export const withoutLegalForm = (name: string): string => name.replace(new RegEx
 
 const LAST_WORD = new RegExp(
   '^(?:team|organi[sz]ation|association|group|consortium|collaboration|network|institute|society|committee|foundation|commission|initiative|agency' +
-    '|investigators|collaborators|nations|university|academy|federation|alliance|administration|department|ministry|government|authority)$',
+    '|investigators|collaborators|nations|university|academy|federation|alliance|administration|department|ministry|government|authority|program(?:me)?|survey|secretariat|panel)$',
   'i',
 );
 /** Words that end the names of groups. */
-export const isLastWordOfGroup = (word: string): boolean => LAST_WORD.test(word) || /^cent(?:er|re)$/i.test(word) || isSurnameToo(word);
+const isLastWordOfGroup = (word: string): boolean => LAST_WORD.test(word) || /^cent(?:er|re)$/i.test(word) || isSurnameToo(word);
+const hasLastWordOfGroup = (name: string): boolean => isLastWordOfGroup(/\S+$/.exec(name)?.[0] ?? '');
 
-/** Google Scholar turns the names of groups around: "Team, R Core", "Bank, World". "Center, Jane R." and "Bank, Jane" are people. */
+/** "Department of Health" can go on with "and Human Services". */
+export const canGoOn = (name: string): boolean => /\s(?:of|for)\s/i.test(name) && isGroup(name);
+/** "World Health Organization" has an end of its own, whatever stands behind its "and". */
+const isComplete = (name: string): boolean => isGroup(name) && hasLastWordOfGroup(name) && !canGoOn(name);
+/** "National Research Council", "American College of Rest": a whole name also behind an "and". */
+const NATIONAL = /^(?:the\s+)?(?:national|international|world|american|european|british|canadian|australian|african|asian|federal|royal)\s/i;
+const OFFICE_OF = /^(?:the\s+)?(?:institut\p{L}*|departments?|ministry|universit\p{L}*|cent(?:er|re)s?|offices?|agency|society|association|academ\p{L}+|college|council|committee|board|organi[sz]ation|bank)\s(?:of|for|on)\s/iu;
+const isWhole = (name: string): boolean => (NATIONAL.test(name) && hasLastWordOfGroup(name)) || OFFICE_OF.test(name);
+
+/** The words on both sides of an "and" are the names of two groups: "World Health Organization and World Bank". */
+export const areGroupsOfTheirOwn = (one: string, other: string): boolean =>
+  isComplete(one) || isWhole(other) || (isGroup(one) && hasLastWordOfGroup(one) && isGroup(other));
+
+/** Google Scholar turns the names of groups around: "Team, R Core", "Bank, World", "Canada, Statistics". "Center, Jane R." and "Bank, Jane" are people. */
 export function isGroupTurnedAround(last: string, first: string): boolean {
-  if (isSurnameToo(last)) return GROUP.test(first);
+  if (isSurnameToo(last) || PLACE_LAST.test(last)) return GROUP.test(first);
   return LAST_WORD.test(last) || (/^cent(?:er|re)$/i.test(last) && !/(?:^|\s)\p{Lu}{1,3}\.?$|\p{Lu}\.$/u.test(first));
 }

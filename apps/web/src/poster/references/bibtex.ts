@@ -2,14 +2,16 @@
 import type { Reference, ReferenceKind } from '@postr/shared';
 import { JOURNAL_COMMANDS } from './astronomy';
 import { dateFrom, readDate } from './dates';
-import { addressIn, addressOf, articleNumber, importedReference, numbered, thesisIn, versioned, type FoundWork } from './imported';
+import { addressIn, addressOf, articleNumber, importedReference, isShownAtMeeting, numbered, thesisIn, versioned, type FoundWork } from './imported';
 import { asWritten, textOfLatex } from './latexText';
-import { ET_AL, lastNameFirst } from './names';
+import { isGroup } from './groups';
+import { ET_AL, isOneGroup, lastNameFirst } from './names';
+import { preprintSiteIn } from './preprints';
 
 type Fields = Map<string, string>;
 
 /** Where each entry begins. An entry without its last brace ends where the next one begins. */
-const ENTRY = /(?:^|[\n})])[ \t]*@[ \t]*([a-z]+)\s*[{(]/gi;
+const ENTRY = /(?:^|[\n})])[ \t]*@[ \t]*([a-z][\w-]*)\s*[{(]/gi;
 const FIELD = /([a-z][\w:.+-]*)\s*=\s*/iy;
 const WORD = /[^\s,#{}"()]+/y;
 const GAP = /\s*/y;
@@ -75,6 +77,16 @@ function fieldsOf(entry: string, shortNames: Fields): Fields {
   return fields;
 }
 
+const isOthers = (name: string): boolean => /^others$/i.test(name);
+
+/** Many programs leave out the braces around a group. The "and" in "Centers for Nap Control and Prevention" goes on with its name. */
+const withWholeGroups = (names: readonly string[]): string[] =>
+  names.reduce<string[]>((whole, name) => {
+    const before = whole.at(-1) ?? '';
+    const isGoingOn = before && !/[{}]/.test(before + name) && !isOthers(name) && (isGroup(before) || isGroup(name)) && isOneGroup(`${before} and ${name}`.replace(/,$/, ''));
+    return isGoingOn ? [...whole.slice(0, -1), `${before} and ${name}`] : [...whole, name];
+  }, []);
+
 /** "Smith, John and {Centers for Naps and Yarn} and others": an "and" inside braces belongs to a name. */
 function namesOf(list: string): string[] {
   const names: string[] = [];
@@ -88,7 +100,7 @@ function namesOf(list: string): string[] {
       from = index + mark.length;
     }
   }
-  const all = [...names, list.slice(from)].map((name) => name.trim()).filter(Boolean);
+  const all = withWholeGroups([...names, list.slice(from)].map((name) => name.trim()).filter(Boolean));
   // J-STAGE writes "Taro YAMADA and Ken ITO"; no one has initials of four letters
   const surnamesAreInCapitals = all.some((name) => /^[^{,]+\s\p{Lu}{4,}$/u.test(name));
   return all.map((name) => (surnamesAreInCapitals ? name.replace(/^([^{,]+)\s(\p{Lu}{2,})$/u, '$2, $1') : name)).map(nameOf);
@@ -97,16 +109,21 @@ function namesOf(list: string): string[] {
 /** The parts of a name in BibLaTeX: "family=Berg, given=Jan, prefix=van den, useprefix=true". */
 function nameOfParts(name: string): string {
   const part = (key: string): string => new RegExp(`(?:^|,)\\s*${key}\\s*=\\s*(\\{[^{}]*\\}|[^,]*)`, 'i').exec(name)?.[1]?.trim() ?? '';
-  return [[part('prefix'), part('family')].filter(Boolean).join(' '), part('given'), part('suffix')].filter(Boolean).join(', ');
+  // "van den" is a word of its own, and "al-" is not
+  const family = [part('prefix'), part('family')].filter(Boolean).join(' ').replace(/([-'’])\s/, '$1');
+  return [family, part('given'), part('suffix')].filter(Boolean).join(', ');
 }
 
 /** A name in braces is the name of a group, and stands in full; EndNote ends such a name with a comma. */
 function nameOf(name: string): string {
-  if (/^others$/i.test(name)) return ET_AL;
+  if (isOthers(name)) return ET_AL;
   if (/(?:^|,)\s*family\s*=/i.test(name)) return textOfLatex(nameOfParts(name));
-  if (/^[^{,]+,$/.test(name)) return textOfLatex(name.slice(0, -1));
-  const isGroup = name.startsWith('{') && endOfValue(name, 0) === name.length - 1;
-  return isGroup ? textOfLatex(name) : lastNameFirst(textOfLatex(name));
+  if (/^[^{]+,$/.test(name)) return textOfLatex(name.slice(0, -1));
+  const isInBraces = name.startsWith('{') && endOfValue(name, 0) === name.length - 1;
+  if (isInBraces) return textOfLatex(name);
+  // ScienceDirect marks a surname of two words: "Alejandro {Muestra Arrieta}"
+  const [, first, last] = /^([^{},]+)\s\{([^{}]+\s[^{}]+)\}$/.exec(name) ?? [];
+  return lastNameFirst(textOfLatex(last && !isGroup(last) ? `${last}, ${first}` : name));
 }
 
 const CHAPTERS = new Set(['incollection', 'inbook', 'inproceedings', 'conference', 'inreference', 'suppbook', 'suppcollection']);
@@ -116,13 +133,15 @@ const REPORTS = new Set(['techreport', 'report']);
 const BOOKS = new Set(['book', 'mvbook', 'collection', 'mvcollection', 'proceedings', 'reference']);
 /** Kinds of works whose date has a month and a day in APA 7. */
 const DATED = new Set(['misc', 'online', 'electronic', 'www', 'webpage', 'unpublished']);
+/** Data and programs have their year alone, and these sites hold little else. */
+const REPOSITORY = /^(?:(?:zenodo|figshare|dryad|mendeley data|harvard dataverse|github)\b|osf$)/i;
 const SOFTWARE = '[Computer software]';
 const IN_BRACKETS = new Map([['dataset', '[Data set]'], ['data', '[Data set]'], ['software', SOFTWARE]]);
 
 /** An article without a journal stands alone. A book with a journal is how Scopus writes a chapter. */
 function kindOf(type: string, container: string): ReferenceKind {
   if (!container) return 'whole';
-  return type === 'article' ? 'article' : CHAPTERS.has(type) || type === 'book' ? 'chapter' : 'whole';
+  return type.endsWith('article') ? 'article' : CHAPTERS.has(type) || type === 'book' ? 'chapter' : 'whole';
 }
 
 /** "(Report No. 12)", "[Doctoral dissertation, Acme State University]", "(R package version 1.1-35) [Computer software]". */
@@ -131,7 +150,7 @@ function afterTitle(type: string, text: (name: string) => string): string {
   if (REPORTS.has(type)) return numbered(text('type'), text('number'));
   const isPackage = /^R package version [\d.-]+/.exec(text('note'));
   if (isPackage) return `(${isPackage[0]}) ${SOFTWARE}`;
-  const shownAt = /poster|presentation|talk|lecture|slides/i.test(text('type')) ? `[${text('type')}]` : '';
+  const shownAt = isShownAtMeeting(text('type')) ? `[${text('type')}]` : '';
   return [versioned(text('version')), IN_BRACKETS.get(type) ?? shownAt].filter(Boolean).join(' ');
 }
 
@@ -150,16 +169,20 @@ function workOf(type: string, fields: Fields): FoundWork {
   const titled = (title: string, subtitle: string): string => (title && subtitle ? `${title}${/[.:?!]$/.test(title) ? '' : ':'} ${subtitle}` : title);
 
   const isOnArxiv = /^arxiv$/i.test(first('eprinttype', 'archiveprefix')) || /^arxiv:/i.test(text('eprint'));
+  const preprintSite = isOnArxiv ? `arXiv:${text('eprint')}` : (preprintSiteIn(first('eprinttype', 'archiveprefix')) ?? '');
   const book = titled(text('booktitle'), text('booksubtitle'));
   const journalName = raw('journal') || raw('journaltitle');
   const journal = JOURNAL_COMMANDS.get(journalName.replace(/^\\/, '')) ?? (textOfLatex(journalName) || journalName.replace(/^\\/, ''));
   const container = (CHAPTERS.has(type) ? book || journal : journal || book)
-    || (isOnArxiv && !CHAPTERS.has(type) ? `arXiv:${text('eprint')}` : '')
+    || preprintSite
     || (DATED.has(type) ? text('titleaddon') : '');
   const kind = kindOf(type, container);
-  const isDated = DATED.has(type) || (kind === 'whole' && MEETINGS.has(type)) || /^(?:newspaper|magazine)$/i.test(text('entrysubtype'));
-  const date = raw('date') ? readDate(text('date')) : dateFrom(text('year'), text('month'), text('day'));
   const source = text('howpublished');
+  const meeting = kind === 'whole' ? [text('eventtitle'), text('venue')].filter(Boolean).join(', ') : '';
+  const publisher = first('publisher', 'organization', THESES.has(type) ? '' : 'institution') || (addressIn(source) ? '' : source) || meeting;
+  const isDated = (DATED.has(type) && !REPOSITORY.test(publisher)) || (kind === 'whole' && MEETINGS.has(type)) || /^(?:newspaper|magazine)$/i.test(text('entrysubtype'));
+  const isInPress = [text('pubstate'), text('note')].some((words) => /^in ?press$/i.test(words));
+  const date = raw('date') ? readDate(text('date')) : dateFrom(text('year') || (isInPress ? 'in press' : ''), text('month'), text('day'));
   return {
     kind,
     authors: namesOf(raw('author')),
@@ -172,7 +195,7 @@ function workOf(type: string, fields: Fields): FoundWork {
     issue: REPORTS.has(type) ? '' : first('number', 'issue'),
     pages: pagesOf(raw),
     edition: text('edition'),
-    publisher: first('publisher', 'organization', THESES.has(type) ? '' : 'institution') || (addressIn(source) ? '' : source),
+    publisher,
     doi: asWritten(raw('doi')),
     url: addressOf(asWritten(raw('url'))) || addressIn(asWritten(raw('howpublished'))) || addressIn(asWritten(raw('note'))),
   };
@@ -183,7 +206,8 @@ const SKIPPED = new Set(['comment', 'preamble']);
 /** The works of the file in its order; those without a title are left out. */
 export function parseBibtex(file: string): Reference[] {
   const text = file.replace(/\r\n?/g, '\n');
-  const begins = [...text.matchAll(ENTRY)].map((entry) => ({ type: entry[1]!.toLowerCase(), at: entry.index, from: entry.index + entry[0].length }));
+  // Mendeley writes "web_page"
+  const begins = [...text.matchAll(ENTRY)].map((entry) => ({ type: entry[1]!.toLowerCase().replace(/[_-]/g, ''), at: entry.index, from: entry.index + entry[0].length }));
   const shortNames: Fields = new Map();
   const references: Reference[] = [];
   begins.forEach(({ type, from }, i) => {

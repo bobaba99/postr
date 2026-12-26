@@ -208,7 +208,7 @@ describe('LaTeX', () => {
     [String.raw`Stra{\ss}e, {\o}re, S{\O}ren, {\l}\'od\'z, {\aa}, {\AA}, {\ae}, \oe uvre`, 'Straße, øre, SØren, łódź, å, Å, æ, œuvre'],
     [String.raw`Cats \& dogs: 50\% of \$5 \#1 \_x \{y\}`, 'Cats & dogs: 50% of $5 #1 _x {y}'],
     [String.raw`\textit{Felis} \emph{catus} {\bf bold} \textsc{Small}`, 'Felis catus bold Small'],
-    [String.raw`$\beta$-amyloid, $\Delta$FosB, CO$_2$, 10$^{3}$, $p \leq .05$`, 'β-amyloid, ΔFosB, CO2, 103, p ≤.05'],
+    [String.raw`$\beta$-amyloid, $\Delta$FosB, CO$_2$, 10$^{3}$, $p \leq .05$`, 'β-amyloid, ΔFosB, CO2, 103, p ≤ .05'],
     [String.raw`Naps---or not--by~J.\ Doe\,`, 'Naps—or not–by J. Doe'],
     [String.raw`Photo\-synthesis in \(n\) cats`, 'Photosynthesis in n cats'],
     ["``Naps'' and `boxes'", '“Naps” and ‘boxes\''],
@@ -218,6 +218,13 @@ describe('LaTeX', () => {
     [String.raw`\textbeta-blockers, 5 \textmu m, \textless{} 3 \textdegree`, 'β-blockers, 5 μm, < 3 °'],
     [String.raw`{\$}{\$}{\backslash}beta {\$}{\$}-amyloid`, 'β-amyloid'],
     [String.raw`\v{S}\'{\i}p, D\~{u}ng, \d{\^e}m`, 'Šíp, Dũng, ệm'],
+    [String.raw`Naps at z {\ensuremath{\sim}} 2, M {\ensuremath{\gtrsim}} 9 M$_{{\ensuremath{\odot}}}$`, 'Naps at z ∼ 2, M ≳ 9 M⊙'],
+    [String.raw`Naps at $\sqrt{s}=13$ TeV and 37\,{$^\circ$}{{C}}`, 'Naps at √s=13 TeV and 37 °C'],
+    [String.raw`$z \approx 2$, $B\rightarrow K$, $a \to \infty$, the $\ell_1$ norm`, 'z ≈ 2, B→K, a → ∞, the ℓ1 norm'],
+    [String.raw`$p\bar{p}$, $\bar{\nu}_e$, $\hat{x}$, $\vec r$`, 'pp̄, ν̄e, x̂, r⃗'],
+    [String.raw`{\DJ}ur{\dj}a, D{\uhorn}{\ohorn}ng, Po{\cb{s}}ta`, 'Đurđa, Dương, Poșta'],
+    [String.raw`z \raisebox{-0.5ex}\textasciitilde 6-10`, 'z ~6-10'],
+    [String.raw`Jens \O rsted, ''\textquoteright s \mathcal{N}`, 'Jens Ørsted, ”’s N'],
   ])('%s', (tex, text) => {
     expect(parseBibtex(`@misc{key, title = {${tex}}}`)[0]?.title).toBe(text);
   });
@@ -246,6 +253,26 @@ describe('the names in', () => {
     ['a surname with "and" in it', 'Sandberg, Jane and Anderson, Bob', ['Sandberg, Jane', 'Anderson, Bob']],
     ['surnames first, with three initials', 'Smith JRA and Roe AB', ['Smith, JRA', 'Roe, AB']],
     ['short surnames in capital letters', 'KIM J and LEE S', ['KIM, J', 'LEE, S']],
+    ['a surname of two words in braces, behind the first name', 'Alejandro {Muestra Arrieta} and John Smith', ['Muestra Arrieta, Alejandro', 'Smith, John']],
+    ['a group with some of its words in braces', 'The {Acme Nap} Consortium and Acme {Nap Institute}', ['The Acme Nap Consortium', 'Acme Nap Institute']],
+    ['a small word with a hyphen, in BibLaTeX', 'family=Masri, given=Omar, prefix=al-', ['al-Masri, Omar']],
+    ['a group with "and", without braces', 'National Institute for Naps and Rest Excellence', ['National Institute for Naps and Rest Excellence']],
+    ['such a group between people', 'Doe, Jane and Centers for Nap Control and Prevention and Roe, Bob', ['Doe, Jane', 'Centers for Nap Control and Prevention', 'Roe, Bob']],
+    ['such a group with two of them', 'National Institute of Naps and Boxes and Yarn Diseases', ['National Institute of Naps and Boxes and Yarn Diseases']],
+    ['such a group whose last half alone tells it', 'Food and Nap Administration', ['Food and Nap Administration']],
+    ['such a group with the comma of EndNote', 'Centers for Nap Control and Prevention,', ['Centers for Nap Control and Prevention']],
+    ['such a group whose last half alone tells it, with the comma of EndNote', 'Food and Nap Administration,', ['Food and Nap Administration']],
+    ['such a group with commas, and the comma of EndNote', 'National Academies of Naps, Boxes, and Yarn,', ['National Academies of Naps, Boxes, and Yarn']],
+    ['such a group with commas, and others, as Google Scholar writes it', 'National Academies of Naps, Boxes, and Yarn and others', ['National Academies of Naps, Boxes, and Yarn', 'et al.']],
+    ['two groups without braces', 'World Nap Organization and Acme Nap Institute', ['World Nap Organization', 'Acme Nap Institute']],
+    ['two such groups, the first with "of"', 'Institute of Naps and National Yarn Council', ['Institute of Naps', 'National Yarn Council']],
+    ['two groups in braces', '{Institute of Naps} and {Boxes}', ['Institute of Naps', 'Boxes']],
+    ['a group and others', 'Institute of Naps and others', ['Institute of Naps', 'et al.']],
+    ['a person and a group', 'Jane Doe and Acme Nap Institute', ['Doe, Jane', 'Acme Nap Institute']],
+    ['a person whose initials look like a country, and a group', 'U. S. Roe and Board of Naps of the Acme System', ['Roe, U. S.', 'Board of Naps of the Acme System']],
+    ['groups that Google Scholar turned around', 'Programme, United Nations Nap and Canada, Nap Statistics and Zealand, Health New', ['United Nations Nap Programme', 'Nap Statistics Canada', 'Health New Zealand']],
+    ['a person with the name of a country', 'Canada, Jane and America, J. R.', ['Canada, Jane', 'America, J. R.']],
+    ['surnames alone', 'Smith and Doe', ['Smith', 'Doe']],
   ])('%s', (_how, author, names) => {
     expect(parseBibtex(`@book{key, title = {Naps}, author = {${author}}}`)[0]?.authors).toEqual(names);
   });
@@ -259,6 +286,25 @@ describe('a work of the type', () => {
     ['inproceedings', 'booktitle = {Proceedings of the Acme Nap Conference}, pages = {1--10}, organization = {Acme}',
       'Doe, J. (2020). Napping in boxes. In *Proceedings of the Acme Nap Conference* (pp. 1–10). Acme.'],
     ['conference', 'howpublished = {Acme Nap Conference}', 'Doe, J. (2020, May 2). *Napping in boxes*. Acme Nap Conference.'],
+    ['unpublished', 'type = {Poster presentation}, eventtitle = {Acme Nap Meeting}, venue = {Acme City}', 'Doe, J. (2020, May 2). *Napping in boxes* [Poster presentation]. Acme Nap Meeting, Acme City.'],
+    ['thesis', 'institution = {Acme State University}', 'Doe, J. (2020). *Napping in boxes* [Thesis, Acme State University].'],
+    ['misc', 'publisher = {Zenodo}, doi = {10.5281/zenodo.1234567}', 'Doe, J. (2020). *Napping in boxes*. Zenodo. https://doi.org/10.5281/zenodo.1234567'],
+    ['online', 'eprint = {2020.01.01.123456}, eprinttype = {bioRxiv}, doi = {10.1101/2020.01.01.123456}', 'Doe, J. (2020). *Napping in boxes*. bioRxiv. https://doi.org/10.1101/2020.01.01.123456'],
+    ['online', 'eprint = {12345}, eprinttype = {bioRxiv}, url = {https://acme.example/naps}', 'Doe, J. (2020). *Napping in boxes*. bioRxiv. https://acme.example/naps'],
+    ['inproceedings', 'archiveprefix = {arXiv}, eprint = {2001.01234}', 'Doe, J. (2020). *Napping in boxes*. arXiv. https://doi.org/10.48550/arXiv.2001.01234'],
+    ['misc', 'publisher = {Center for Open Science}, doi = {10.31234/osf.io/abcde}', 'Doe, J. (2020). *Napping in boxes*. PsyArXiv. https://doi.org/10.31234/osf.io/abcde'],
+    ['misc', 'publisher = {Cold Spring Harbor Laboratory}, doi = {10.1101/2020.01.01.123456}', 'Doe, J. (2020). *Napping in boxes*. bioRxiv. https://doi.org/10.1101/2020.01.01.123456'],
+    ['misc', 'publisher = {Cold Spring Harbor Laboratory}, doi = {10.1101/2020.01.01.20123456}', 'Doe, J. (2020). *Napping in boxes*. medRxiv. https://doi.org/10.1101/2020.01.01.20123456'],
+    ['article', 'journal = {Feline Letters}, volume = 9, doi = {10.1101/gr.123456.119}', 'Doe, J. (2020). Napping in boxes. *Feline Letters*, *9*. https://doi.org/10.1101/gr.123456.119'],
+    ['article', 'journal = {Feline Letters}, volume = 9, doi = {10.1002/(SICI)1097-4679(199901)55:1$<$1::AID-FRL1$>$3.0.CO;2-U}',
+      'Doe, J. (2020). Napping in boxes. *Feline Letters*, *9*. https://doi.org/10.1002/(SICI)1097-4679(199901)55:1<1::AID-FRL1>3.0.CO;2-U'],
+    ['article', 'journal = {Feline Letters}, volume = 9, pages = {1--1}', 'Doe, J. (2020). Napping in boxes. *Feline Letters*, *9*, 1.'],
+    ['article', 'journal = {Feline Letters}, volume = 9, pages = {436--436}', 'Doe, J. (2020). Napping in boxes. *Feline Letters*, *9*, 436.'],
+    ['incollection', 'booktitle = {Handbook of rest}, pages = {45--45}', 'Doe, J. (2020). Napping in boxes. In *Handbook of rest* (p. 45).'],
+    ['article', 'journal = {Acme Transactions}, volume = {}, number = {}, pages = {1-1}', 'Doe, J. (2020). Napping in boxes. *Acme Transactions*. Advance online publication.'],
+    ['article', 'journal = {Acme Transactions}, volume = {PP}, number = {99}, pages = {1-1}', 'Doe, J. (2020). Napping in boxes. *Acme Transactions*. Advance online publication.'],
+    ['web_page', 'url = {https://acme.example/naps}', 'Doe, J. (2020, May 2). *Napping in boxes*. https://acme.example/naps'],
+    ['magazine_article', 'journal = {Acme Weekly}, volume = 9', 'Doe, J. (2020). Napping in boxes. *Acme Weekly*, *9*.'],
     ['book', 'edition = {3rd}, volume = {2}, publisher = {Acme Press}, isbn = {123}', 'Doe, J. (2020). *Napping in boxes* (3rd ed., Vol. 2). Acme Press.'],
     ['book', 'edition = {1}, editor = {Roe, Bob}', 'Doe, J. (2020). *Napping in boxes*.'],
     ['phdthesis', 'school = {Acme State University}', 'Doe, J. (2020). *Napping in boxes* [Doctoral dissertation, Acme State University].'],
@@ -295,6 +341,13 @@ describe('a work of the type', () => {
     expect(entries(`@${type}{key, ${BASE}, ${fields}}`)).toEqual([entry]);
   });
 
+  it('web_page behind an article, as Mendeley writes it, stands alone and leaves the article its own fields', () => {
+    expect(entries('@article{a, title = {Naps}, author = {Jane Doe}, journal = {Feline Letters}, year = {2020}}\n@web_page{b, title = {Boxes}, author = {Acme Institute}, year = {2021}, url = {https://acme.example/boxes}}'))
+      .toEqual(['Doe, J. (2020). Naps. *Feline Letters*.', 'Acme Institute. (2021). *Boxes*. https://acme.example/boxes']);
+  });
+  it.each(['note = {in press}', 'note = {In press}', 'pubstate = {inpress}', 'pubstate = {in press}'])('article without a year, with %s', (field) => {
+    expect(entries(`@article{a, title = {Naps}, author = {Doe, Jane}, journal = {Feline Letters}, ${field}}`)).toEqual(['Doe, J. (in press). Naps. *Feline Letters*.']);
+  });
   it('article with a subtitle, after a question mark', () => {
     expect(parseBibtex('@article{key, title = {Do cats nap?}, subtitle = {A study}}')[0]?.title).toBe('Do cats nap? A study');
   });

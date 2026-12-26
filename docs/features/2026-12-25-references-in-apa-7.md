@@ -47,7 +47,7 @@ Each situation has its own unit test, in `apps/web/src/poster/references/__tests
 | Groups whose name has "and", "&" or commas, a company with "Inc.", a place at the end, a French name | One name, in full | `names.test.ts`: "a group with commas"; "a group that is a company"; "a group with a place at its end"; "a group in French" |
 | Two groups, or a person and a group | Two names | `names.test.ts`: "two groups known by their letters"; "a person and a group with "and"" |
 | Groups known by their letters, with commas between them: `WHO, UNICEF` | Each is a name; `Doe, EPA` is a person | `names.test.ts`: "groups known by their letters, with commas"; "a person whose initials are the letters of a group" |
-| Two groups in full, joined by "and"; one group with "and" in its name | Two names; one name | `names.test.ts`: "two groups in full"; "a group of that country" |
+| Two or three groups in full, joined by "and"; one group with "and" in its name, also behind commas or in the middle of a list | Two or three names; one name | `names.test.ts`: "two groups in full"; "three groups with "and" twice"; "a group of that country"; "a group with commas, but none before its "and"" |
 | People called Bank, Service or Co | People | `names.test.ts`: "people whose names groups have, too"; "a person called Co" |
 | Such people with initials in front, such as `J. Bank` and `Jane R. School`; surnames such as `Di Sante` and `van der Bank` | People | `names.test.ts`: "people whose names groups have, with initials in front"; "a surname that is a word in French"; "a surname with a word that groups have" |
 | Surnames that begin with "and": `Andújar`, `Andò` | One name each | `names.test.ts`: "a surname that begins with "and" and goes on" |
@@ -55,6 +55,9 @@ Each situation has its own unit test, in `apps/web/src/poster/references/__tests
 | `Smith, J., & Roe, B. (Eds.)` typed into the authors' field | Both are the editors | `poster/__tests__/referencesTab.test.tsx`: "makes editors of the people before "(Eds.)"" |
 | Names in Chinese, Japanese or Korean letters | As they were written | "letters that have no initials" |
 | Names typed as `Smith J, Doe A`, `Jane Smith and John Doe`, `Smith, John; Doe, Alice`, `Smith, J., & Doe, A.` | The same two authors each time | "the same two people, however they are typed" |
+| Surnames that begin with a small word in capitals: `Maria Da Silva`, `Eva Van Damme`, `Eoin Ó Briain` | `Da Silva, M.`, `Van Damme, E.`, `Ó Briain, E.`; the middle names `Van` in Vietnam and `Das` in India stay with the first name | `names.test.ts`: "surnames that begin with "De", "Da" or "Van""; "such surnames of Ireland"; "a middle name of Vietnam"; "a middle name of India" |
+| Lists as MLA and Chicago write them: `Doe, Jane A., and John Smith`; `Doe, Jane, et al.` | `Doe, J. A., & Smith, J.`; `Doe, J., et al.` | `names.test.ts`: "two people as MLA writes them, only the first turned around"; "three people as Chicago writes them"; "one person and others, as MLA writes them" |
+| Every surname first, with full first names: `Doe, Jane, Smith, John A., & Roe, Bob`; four surnames alone | Three people; four people | `names.test.ts`: "three people, all turned around, with full first names"; "four surnames alone" |
 | Names that the form saved in pieces before this change: `Smith`, `J.`, `& Doe`, `A.` | `Smith, J., & Doe, A.` | "names that were saved in pieces before" |
 | `et al.` or BibTeX's `and others` | `et al.` at the end, since the other names are unknown | "others who are unknown"; "Google Scholar" |
 | **Missing or odd parts** | | `apa.test.ts` |
@@ -67,6 +70,10 @@ Each situation has its own unit test, in `apps/web/src/poster/references/__tests
 | An article that is online before its issue | `*Journal*. Advance online publication.` | "online before its issue" |
 | A date of several days or years | `(2021, August 8–11)`, `(2019–2021)` | "on days that a hyphen joins"; "in two years" |
 | `Vol. 14`, `No. 3`, `(3)` or `(2020)` typed into the fields | APA's own marks: `*14*(3)`, `(2020)` | "with words before its numbers"; "with whole words before its numbers"; "with its issue in parentheses"; "with its year in parentheses" |
+| A supplement: `Suppl 1`, `Supplement_1`, `3_suppl` | `*4*(Suppl. 1)`, `*9*(3 Suppl.)` | "in a supplement"; "in the supplement of an issue" |
+| `14(3)` or `31 Suppl 1` typed as the volume | Read as volume and issue | "with its issue in the field of the volume"; "with a supplement in the field of the volume" |
+| `June 9, 2021`, `9 Jun. 2021`, `June 2021`, `In press`, `N.D.` typed as the year | `(2021, June 9)`, `(2021, June)`, `(in press)`, `(n.d.)` | "on a day, with its year last"; "on a day, with the day first"; "in a month, with its year last"; "in press, with a capital letter"; "with "N.D." as its year" |
+| Pages written as `436--436`, as Google Scholar has a work of one page | `436` | "with the pages %s" |
 | A title that ends with a quoted word | The period inside the quotation marks | "with a quoted word at the end of its title" |
 | A journal that ends with a period, such as `J. Sample Res.` | One period | "in a journal that ends with a period" |
 | Volume and pages typed into the journal's field, the only place for them before this change | Read as volume, issue and pages | "volume and pages in the field of the journal" |
@@ -103,6 +110,15 @@ Each situation has its own unit test, in `apps/web/src/poster/references/__tests
 | **Files** | | `bibtex.test.ts`, `ris.test.ts` |
 | BibTeX with braces inside braces, LaTeX accents, a bare year, quotes in a title, BibLaTeX's `journaltitle` and `date` | Every field whole | "with braces inside braces"; "that begins with quotation marks"; "Zotero, in BibLaTeX"; "LaTeX"; "misc with the date %s" |
 | A group in braces, with commas and "and" in its name | Its name in full | "a group in braces"; "a group that only its braces give away" |
+| A group with "and" and without braces, also with EndNote's comma behind it or `and others` | Its name in full; two groups stay two | `bibtex.test.ts`: "the names in" |
+| Groups that Google Scholar turned around: `Canada, Nap Statistics` | `Nap Statistics Canada`; `Canada, Jane` stays a person | `bibtex.test.ts`: "groups that Google Scholar turned around"; "a person with the name of a country" |
+| ScienceDirect's braces around a surname of two words: `Alejandro {Muestra Arrieta}` | `Muestra Arrieta, A.` | `bibtex.test.ts`: "a surname of two words in braces, behind the first name" |
+| Mendeley's own types, such as `@web_page` | A web page; the work before it keeps its own fields | `bibtex.test.ts`: "web_page behind an article, as Mendeley writes it, stands alone and leaves the article its own fields" |
+| Signs of formulas: `$\sim$`, `$\odot$`, `$\bar{p}$`, `$p \leq .05$` | `∼`, `⊙`, `p̄`, `p ≤ .05` | `bibtex.test.ts`: "LaTeX" |
+| A poster or a talk at a meeting | Title in italics, `[Poster presentation]`, the meeting and its place, with the day | `ris.test.ts` and `bibtex.test.ts`: "a work of the type" |
+| A data set of a repository; a preprint whose file names only its publisher | Its year alone; its site, which the DOI tells | `bibtex.test.ts`: "a work of the type" |
+| A book by its editors from Zotero, beside the editor of its series | The editors of the book | `ris.test.ts`: "BOOK by its editors, as Zotero writes them, beside the editor of its series" |
+| EndNote's `June 9` beside the year; `in press` as a note | `(2020, June 9)` for a web page or a newspaper; `(in press)` | `ris.test.ts`: "a web page of EndNote with the day %s"; `bibtex.test.ts`: "article without a year, with %s" |
 | Google Scholar's entry for an arXiv or bioRxiv preprint | A preprint: title in italics, `arXiv` or `bioRxiv` as its source | "Google Scholar, for a preprint on arXiv"; "Google Scholar, for a preprint on bioRxiv" |
 | A book, a chapter, a thesis, a report, a data set, a package of R | What APA has for each | "a work of the type"; "R, for a package" |
 | Files of NASA's library, J-STAGE, EndNote, Better BibTeX, Scopus, Cambridge, Frontiers, SAGE, ACM, dblp, Web of Science, Zenodo, Semantic Scholar, SSRN, MDPI, ScienceDirect | Each has its own habits, and one row | `bibtex.test.ts` and `ris.test.ts`: "a file from" |
@@ -143,6 +159,7 @@ Each situation has its own unit test, in `apps/web/src/poster/references/__tests
 | The page of a publisher is printed as it was typed, a DOI as its link | The DOI inside such an address may have more behind it, as in `…/10.3389/fcat.2020.01234/full` | Claude |
 | A group is told by the words of its name | Files mark groups with braces or a comma, people who type do not | Claude |
 | Works by the same authors from one year get letters by themselves; mentions inside the poster's text are the author's to match | APA asks for the letters, and they follow from the order of the list. A pasted entry keeps its words, so the works beside it wait for the author | Claude |
+| The hidden Harvard style shares APA's authors, their order and the year letters | One code for both; the style returns with its menu | Claude |
 | Postr's own line stays last | An earlier decision, kept | the owner |
 
 Rules: American Psychological Association, [elements of reference list entries](https://apastyle.apa.org/style-grammar-guidelines/references/elements-list-entry),
@@ -156,10 +173,10 @@ on December 25, 2026; for the order, the [guide of the University of Queensland]
 
 December 25, 2026:
 
-- TESTED: the tests of this record, 668 in 9 files. 118 of the first 562 fail on the code from before the first independent
-  review, and each test since then failed once. Mistakes planted in the code on purpose: 258 before that review, 143 after it
-  and 83 after the second. 77 of them slipped through at first; each has a test now, or the type check notices it (1), and seven
-  rules that turned out to do nothing are gone.
+- TESTED: the tests of this record, 790 in 9 files. 118 of the first 562 fail on the code from before the first independent
+  review, and each test since then failed once. Mistakes planted in the code on purpose: 258 before that review, 143 after it,
+  83 after the second and 112 after the last. 102 of them slipped through at first; each has a test now, or the type check
+  notices it (1), and ten rules that turned out to do nothing are gone.
 - MEASURED: three independent reviewers went over the change, one in the app, one with APA's rules, one with files. Their
   samples before and after the 24 repairs that followed from the last two (`R` = right, `U` = left upright, the careful way out, `P` = one of two
   places, `W` = italics on wrong words):
@@ -176,15 +193,23 @@ December 25, 2026:
   | 107 entries in files after the habits of about 30 programs and sites | 59 as APA has them | 104 |
   | 20 groups in braces | 17 whole | 20 |
 
-  The three entries that differ are choices: a dash between two issues, `Article 88` where a file calls 88 the number of the
-  article, and `1234` where a file calls it a page. The files were written after the formats of these programs.
+  The entries that differ are choices: a dash between two issues, `Article 88` where a file calls 88 the number of the
+  article, `1234` where a file calls it a page, and since the last review the year alone for data on OSF. The files were
+  written after the formats of these programs.
 - MEASURED on a second list, which the rules were written with: 154 of 161 names of groups stay whole, and 51 of 54 people whose
   names look like groups are read as people.
 - MEASURED: a second reviewer compared the code before and after the first review on made-up entries of every form, against an
-  answer of their own, and found names, journals and pasted entries that the first repairs had made worse. After the second
-  repairs, on 104,152 entries: 8,396 are right that were wrong or left upright, 563 are worse, 224 of them only because the
-  italics stay away, 85,073 are right in both. What is left follows from the rules under "Still open".
-- MEASURED: the words of 195 PowerPoint files (39 posters, plain and in four looks, 41,465 words) stand where they stand on
+  answer of their own, and found names, journals and pasted entries that the first repairs had made worse. After the last
+  repairs, on 278,628 entries in 16 samples, beside the first version of this change: 27,129 are right that were wrong or
+  left upright, 1,332 are worse, all of the kinds under "Still open". Ten of the samples were new to the rules.
+- MEASURED: a last reviewer put 80 made-up works of ten fields through 11 forms of files, 788 entries, and found 52 with a
+  fault. Two kinds were a step back from the app of today: Mendeley's `@web_page` went missing, and Zotero's posters and talks
+  lost their meeting. After the repairs 57 of the 788 read otherwise: 21 are as APA has them, 9 more are but for capitals, 5
+  that were lost are there, and 22 are closer and still miss what their file leaves out.
+- MEASURED: the last repairs beside the code before them, on the same 278,628 entries: 5,303 are right that were not. 1,645
+  that matched the answer differ from it now: 983 write `Suppl. 2` with its period and 647 have the day of a web page or a
+  newspaper, both as APA has them, and 15 are three people whose middle name is Al.
+- MEASURED: the words of 200 PowerPoint files (40 posters, plain and in four looks, 41,780 words) stand where they stand on
   the sheet: 0 lost, 0 out of place, 0 on each other, 0 in another style (`apps/web/scripts/glow-up-pptx-words.mjs`).
 - INSPECTED: in Microsoft PowerPoint for Mac 16.115.3, lists in three widths of block have their italics and hanging
   indents.
@@ -198,9 +223,12 @@ December 25, 2026:
 - "Jane Bank" and "Quilla Canada", typed with the first name first, are read as groups. "Bank, J.", "Bank J", "J. Bank" and
   "Jane R. Bank" are people.
 - "Jane KIM", with the surname alone in capital letters, is read as Jane, K. I. M.
-- Three groups in full, joined by "and" twice, are read as one.
 - "Smith, John A., Doe, Alice", with full first names and commas alone, is read as four names. With ";" or "and" between
-  the people it is read as two.
+  the people it is read as two. "Doe, Jane, Sutopo, & Roe, Bob", with a single name among them, is read as five.
+- "Omar Al Masri" is read as Al Masri, O., and so is a person whose middle name is Al. Surnames of two words, such as
+  "Ana Muestra Lopez" typed with the first name first, are read by their last word. With a comma both stand as typed.
+- "U. S. Roe and Acme Nap Institute", without braces in a BibTeX file, is read as one group of that country.
+- A BibTeX file from Google Scholar calls every thesis a doctoral one, and leaves out DOIs. The list shows what the file has.
 - An author's initials can stand on the next line.
 - A pasted article whose volume is missing stays upright, and so does a newspaper or a site. In press or online first an
   article has its italics.

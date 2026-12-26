@@ -4,7 +4,7 @@
  */
 
 import type { Reference } from '@postr/shared';
-import { areTwoGroups, isGroup, isGroupTurnedAround, isLastWordOfGroup, isLegalForm, isOfCountry, withoutLegalForm } from './groups';
+import { areGroupsOfTheirOwn, areTwoGroups, canGoOn, isGroup, isGroupTurnedAround, isLegalForm, isOfCountry, withoutLegalForm } from './groups';
 
 export const ET_AL = 'et al.';
 /** "others" is how BibTeX files say it. */
@@ -122,6 +122,13 @@ export function apaEditors(editors: readonly string[]): string {
   return `${names.slice(0, -1).join(', ')}${names.length > 2 ? ',' : ''} & ${last} (Eds.)`;
 }
 
+/** Small words that begin a surname. Many families write them with a capital letter: "Maria Da Silva", "Eva Van Damme". */
+const SMALL = /^\p{Ll}/u;
+const SMALL_IN_CAPITALS = /^(?:D(?:a|e|el|ella|i|os|u)|El|Al|L[ae]|V[ao]n|Ó|Ní)$/;
+/** In Vietnam "Van" and "Le" are middle names: "Anh Van Nguyen". */
+const OF_VIETNAM = /^(?:nguyen|tran|pham|hoang|huynh|phan|vu|vo|dang|bui|ngo|duong|dinh|truong|trinh|le|ly|do|ho)$/;
+const plainLetters = (word: string): string => word.toLowerCase().replace(/đ/g, 'd').normalize('NFD').replace(/\p{M}/gu, '');
+
 /** "Jane van Dyke" → "van Dyke, Jane", "Smith JA" → "Smith, JA", "Team, R Core" → "R Core Team". A group, a single name, or "Smith, Jane" stays. */
 export function lastNameFirst(name: string): string {
   const parts = name.split(',').map((part) => wordsOf(part).join(' '));
@@ -135,7 +142,8 @@ export function lastNameFirst(name: string): string {
   const withInitials = surnameAndInitials(words.join(' '));
   if (withInitials) return [withInitials, ...suffix].join(', ');
   if (isGroup(words.join(' ')) || all.includes('&')) return parts.join(', ');
-  const small = words.findIndex((word, i) => i > 0 && /^\p{Ll}/u.test(word));
+  const isOfVietnam = OF_VIETNAM.test(plainLetters(words.at(-1)!));
+  const small = words.findIndex((word, i) => i > 0 && (SMALL.test(word) || (!isOfVietnam && SMALL_IN_CAPITALS.test(word))));
   const last = small > 0 ? small : words.length - 1;
   return [`${words.slice(last).join(' ')}, ${words.slice(0, last).join(' ')}`, ...suffix].join(', ');
 }
@@ -158,25 +166,61 @@ const AND = new RegExp(String.raw`\s*,\s*${AND_WORD}\s*|\s+${AND_WORD}\s*|\s*&\s
 const COMMA_AND = new RegExp(String.raw`,\s*${AND_WORD}`, 'iu');
 const AND_IN_FRONT = new RegExp(String.raw`^\s*${AND_WORD}`, 'iu');
 
+const partsOf = (list: string): string[] => list.split(',').map((part) => part.trim()).filter(Boolean);
+const isWord = (part: string): boolean => !part.includes(' ');
+
 /** One group, whose name has an "and" or commas: "Johnson & Johnson", "National Academies of Sciences, Engineering, and Medicine". */
-function isOneGroup(text: string): boolean {
+export function isOneGroup(text: string): boolean {
   const name = withoutLegalForm(text);
-  const parts = name.split(AND).flatMap((part) => part.split(',')).map((part) => part.trim()).filter(Boolean);
-  const isWord = (part: string) => !part.includes(' ');
+  const lists = name.split(AND);
+  const parts = lists.flatMap(partsOf);
+  const [first = '', last = ''] = [parts[0], parts.at(-1)];
   // "WHO and UNICEF" are two
   if (parts.some((part) => INITIALS.test(part) || /^\p{Lu}{3,}$/u.test(part) || surnameAndInitials(part))) return false;
   if (parts.length === 1) return name !== text || isGroup(name);
-  if (name.includes(',')) return isGroup(parts[0]!) && parts.slice(1).every(isWord) && COMMA_AND.test(name);
-  // "World Health Organization and World Bank" are two: the first name has an end of its own
-  if (parts.length === 2 && parts.every((part) => !isWord(part) && isGroup(part)) && isLastWordOfGroup(wordsOf(parts[0]!).at(-1)!)) return false;
+  if (areGroupsOfTheirOwn(first, last)) return false;
+  if (name.includes(',')) {
+    // in "Department of Health and Doe, Jane" the comma comes behind the "and"
+    const isList = lists.length === 2 && partsOf(lists[1]!).length === 1 && (canGoOn(first) || COMMA_AND.test(name));
+    return isList && isGroup(first) && parts.slice(1, -1).every(isWord) && (isWord(last) || isGroup(last));
+  }
   // "Ministry of Health and Long-Term Care" and "U.S. Food and Drug Administration" go on
-  if (isOfCountry(name) && isGroup(parts.at(-1)!)) return true;
-  return parts.every(isWord) || (isGroup(parts[0]!) && /\s(?:of|for)\s/i.test(parts[0]!)) || (parts.some(isGroup) && parts.every((part) => isWord(part) || isGroup(part)));
+  return (isOfCountry(name) && isGroup(last)) || parts.every(isWord) || canGoOn(first) || (parts.some(isGroup) && parts.every((part) => isWord(part) || isGroup(part)));
 }
 
 /** "Doe, A. (Ed.)", "Doe, A., & Roe, B. (Eds.)": the people in front are the editors. */
 const EDITORS = /[\s,]*\(eds?\.?\)[\s.,]*$/i;
 export const areEditors = (typed: string): boolean => EDITORS.test(typed);
+
+/** "Doe, Jane and WHO" */
+const standsAlone = (list: string): boolean => !list.includes(',') && (isGroup(list) || areTwoGroups(list, ''));
+
+/** "Doe, Jane, Smith, John, & Roe, Bob": every surname stands first, as the last person shows. Null for any other list. */
+function allTurnedAround(lists: readonly string[]): string[] | null {
+  const people = lists.map((list) => {
+    // "Smith, John and Sutopo and Doe, Jane": an "and" between each
+    if (isOnePerson(list) || standsAlone(list) || (lists.length > 2 && isWord(list))) return [list];
+    const parts = partsOf(list);
+    // initials show by themselves where a name ends, also beside "III" and single names
+    const areWords = parts.every((part) => !INITIALS.test(wordsOf(part)[0]!));
+    const pairs = parts.flatMap((part, i) => (i % 2 ? [`${parts[i - 1]}, ${part}`] : []));
+    return lists.length > 1 && parts.length % 2 === 0 && areWords && pairs.every(isOnePerson) ? pairs : [];
+  });
+  return people.every((list) => list.length > 0) ? people.flat() : null;
+}
+
+/** MLA and Chicago turn around the first person alone: "Doe, Jane A., John Smith, and Bob Roe". Null for any other list. */
+function firstTurnedAround(lists: readonly string[]): string[] | null {
+  const [last = '', given = '', ...others] = lists.flatMap(partsOf);
+  const [name = '', ...more] = wordsOf(given);
+  const isInUsualOrder = (other: string) => wordsOf(other).length > 1 && !surnameAndInitials(other);
+  // "Catlab, Jane Doe, and Bob Roe" begins with a company, and "Jane Doe, Catlab, and Bob Roe" has one behind a person
+  const isTurned = !INITIALS.test(name) && more.every((word) => INITIALS.test(word)) && (isWord(last) || SMALL.test(last) || more.length > 0);
+  const isFirst = lists[0]!.includes(',') && isTurned && isOnePerson(`${last}, ${given}`);
+  return isFirst && others.every(isInUsualOrder) ? [`${last}, ${given}`, ...others] : null;
+}
+
+const AND_OTHERS = /[\s,]+et\.? al\.?$/i;
 
 /**
  * The authors in a line that somebody typed: "Smith J, Doe A", "Smith, J., & Doe, A.", "Jane Smith and John Doe",
@@ -186,13 +230,11 @@ export function namesIn(typed: string): string[] {
   const text = typed.replace(/\s+/g, ' ').replace(EDITORS, '').trim();
   if (!text) return [];
   if (text.includes(';')) return text.split(';').map((name) => name.replace(AND_IN_FRONT, '').trim()).filter(Boolean).map(lastNameFirst);
+  if (AND_OTHERS.test(text)) return [...namesIn(text.replace(AND_OTHERS, '')), ET_AL];
   if (isOneGroup(text)) return [text];
   const lists = text.split(AND).filter(Boolean);
-  // "Doe, Jane and WHO"
-  const standsAlone = (list: string) => !list.includes(',') && (isGroup(list) || areTwoGroups(list, ''));
-  const areOnePersonEach = lists.every((list) => isOnePerson(list) || standsAlone(list));
-  const namesOf = (list: string) => (areOnePersonEach ? [list] : wholeNames(list.split(',').map((part) => part.trim()).filter(Boolean)));
-  return lists.flatMap(namesOf).map(lastNameFirst);
+  const names = allTurnedAround(lists) ?? firstTurnedAround(lists) ?? lists.flatMap((list) => wholeNames(partsOf(list)));
+  return names.map(lastNameFirst);
 }
 
 /**
@@ -201,7 +243,7 @@ export function namesIn(typed: string): string[] {
  */
 export function savedAuthors({ kind, authors }: Pick<Reference, 'kind' | 'authors'>): readonly string[] {
   // a poster file that somebody edited can have anything here
-  const saved = (Array.isArray(authors) ? authors : []).filter((name) => typeof name === 'string');
+  const saved = (Array.isArray(authors) ? authors : []).filter((name) => typeof name === 'string').map((name) => wordsOf(name).join(' '));
   if (kind) return saved;
   const names = saved.map((name) => name.replace(/[ ,]+$/, '')).filter(Boolean);
   return names.some((name) => name.includes(',')) ? names.map(lastNameFirst) : namesIn(names.join(', '));

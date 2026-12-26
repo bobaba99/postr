@@ -109,6 +109,10 @@ describe('a work of the type', () => {
     ['CPAPER', ['T2  - Acme Nap Conference', 'C3  - Proceedings of the Acme Nap Conference', 'SP  - 1', 'EP  - 10'],
       'Doe, J. (2020). Napping in boxes. In *Proceedings of the Acme Nap Conference* (pp. 1–10).'],
     ['CONF', ['PB  - Acme Nap Conference'], 'Doe, J. (2020, May 2). *Napping in boxes*. Acme Nap Conference.'],
+    ['CPAPER', ['T2  - Acme Nap Meeting', 'M3  - Poster presentation', 'CY  - Acme City'], 'Doe, J. (2020, May 2). *Napping in boxes* [Poster presentation]. Acme Nap Meeting, Acme City.'],
+    ['SLIDE', ['T2  - Acme Nap Meeting', 'M3  - Invited talk'], 'Doe, J. (2020, May 2). *Napping in boxes* [Invited talk]. Acme Nap Meeting.'],
+    ['SLIDE', ['T2  - Acme Nap Meeting', 'CY  - Acme City'], 'Doe, J. (2020, May 2). *Napping in boxes*. Acme Nap Meeting, Acme City.'],
+    ['CHAP', ['T2  - Handbook of rest', 'A2  - Smith, John', 'A3  - Poe, Ada'], 'Doe, J. (2020). Napping in boxes. In J. Smith (Ed.), *Handbook of rest*.'],
     ['BOOK', ['ET  - Third edition', 'PB  - Acme Press', 'SP  - 300', 'SN  - 123'], 'Doe, J. (2020). *Napping in boxes* (3rd ed.). Acme Press.'],
     ['EDBOOK', ['PB  - Acme Press'], 'Doe, J. (Ed.). (2020). *Napping in boxes*. Acme Press.'],
     ['THES', ['PB  - Acme State University', 'M3  - Ph.D. thesis'], 'Doe, J. (2020). *Napping in boxes* [Doctoral dissertation, Acme State University].'],
@@ -116,6 +120,7 @@ describe('a work of the type', () => {
     ['ELEC', ['PB  - Acme News', 'UR  - https://acme.example/naps'], 'Doe, J. (2020, May 2). *Napping in boxes*. Acme News. https://acme.example/naps'],
     ['NEWS', ['T2  - Acme Times', 'UR  - https://acme.example/naps'], 'Doe, J. (2020, May 2). Napping in boxes. *Acme Times*. https://acme.example/naps'],
     ['DATA', ['PB  - Acme Data'], 'Doe, J. (2020). *Napping in boxes* [Data set]. Acme Data.'],
+    ['DATA', ['ET  - 2', 'PB  - Acme Data'], 'Doe, J. (2020). *Napping in boxes* (Version 2) [Data set]. Acme Data.'],
     ['JOUR', [], 'Doe, J. (2020). *Napping in boxes*.'],
     ['EJOUR', ['T2  - Feline Letters', 'VL  - 9', 'SP  - 45'], 'Doe, J. (2020). Napping in boxes. *Feline Letters*, *9*, 45.'],
     ['JOUR', ['JA  - Fel. Lett.', 'C7  - e87445', 'VL  - 9'], 'Doe, J. (2020). Napping in boxes. *Fel. Lett.*, *9*, Article e87445.'],
@@ -139,6 +144,14 @@ describe('a work of the type', () => {
   it('BOOK by its editors, with its title in BT', () => {
     expect(entries('TY  - BOOK\nED  - Smith, John\nA2  - Roe, Bob\nBT  - Handbook of rest\nPY  - 2020\nER  - ')).toEqual(['Smith, J., & Roe, B. (Eds.). (2020). *Handbook of rest*.']);
   });
+});
+
+it('BOOK by its editors, as Zotero writes them, beside the editor of its series', () => {
+  expect(entries('TY  - BOOK\nTI  - Handbook of rest\nA2  - Poe, Ada\nA3  - Smith, John\nA3  - Roe, Bob\nPY  - 2020\nPB  - Acme Press\nER  - ')).toEqual(['Smith, J., & Roe, B. (Eds.). (2020). *Handbook of rest*. Acme Press.']);
+});
+
+it.each([['June 9', '2020, June 9'], ['9 June', '2020, June 9'], ['Jun 9, 2020', '2020, June 9'], ['June 9, 2019', '2020'], ['Spring', '2020']])('a web page of EndNote with the day %s', (day, date) => {
+  expect(entries(`TY  - ELEC\nAU  - Acme Institute,\nTI  - Naps\nPY  - 2020\nDA  - ${day}\nUR  - https://acme.example/naps\nER  - `)).toEqual([`Acme Institute. (${date}). *Naps*. https://acme.example/naps`]);
 });
 
 describe('a file with', () => {

@@ -1,4 +1,5 @@
 /** The numbers of an entry as APA 7 writes them: "88–91", "Article e87445", "2nd ed.". */
+import { yearFirst } from './dates';
 
 /** One end of a range: "88", "S12", "e1", "12:25", "1246.e12", "iv". */
 const END = /^(?:[A-Za-z]{0,3}\d+[A-Za-z]{0,2}(?:[.:][A-Za-z]{0,3}\d+)*|[ivxlc]+)$/;
@@ -25,17 +26,32 @@ const ARTICLE_NUMBER = /^(?:(?:[a-z]+\.)?[a-z]+\d+|[A-Z]*\d{5,}|[A-Z]{2,}[.-][\w
 
 /** "pp. 45--67" → "45–67"; a small "p" before a number is no part of it, a capital one is: "P542". */
 export function pagesOf(pages: string): string {
-  const numbers = withDashes(pages.replace(/^(?:[Pp]{1,2}\.\s*|pp?\s+|pp?(?=\d))/, ''));
+  const range = withDashes(pages.replace(/^(?:[Pp]{1,2}\.\s*|pp?\s+|pp?(?=\d))/, ''));
+  // Google Scholar writes a work of one page as "436--436"
+  const [from = '', to, ...more] = range.split('–');
+  const numbers = from === to && more.length === 0 ? from : range;
   return ARTICLE_NUMBER.test(numbers) ? `Article ${numbers}` : numbers;
 }
 export const isArticle = (pages: string): boolean => /^article\b/i.test(pages);
 
 /** "Vol. 14" → "14", "No. 3" and "(3)" → "3": APA puts its own marks around them. */
 export const volumeOf = (typed: string): string => withDashes(typed.replace(/^vol(?:ume|s?\.)?\s*(?=\d|[IVXLC]+$)/i, ''));
-export const issueOf = (typed: string): string => withDashes(typed.replace(/^\(([^()]*)\)$/, '$1').replace(/^(?:issue|no\.?|number)\s*(?=\d)/i, ''));
+/** "Supplement_1" and "Suppl 1" → "Suppl. 1", "3_suppl" → "3 Suppl." */
+const withShortSupplement = (issue: string): string =>
+  /supp/i.test(issue) ? issue.replace(/_/g, ' ').replace(/\bsupp(?:l(?:ement)?)?(?![a-z])\.?\s*/i, 'Suppl. ').trim() : issue;
+export const issueOf = (typed: string): string =>
+  withShortSupplement(withDashes(typed.replace(/^\(([^()]*)\)$/, '$1').replace(/^(?:issue|no\.?|number)\s*(?=\d)/i, '')));
 
-/** "2021, August 8-11" → "2021, August 8–11", "2019-2021" → "2019–2021" */
-export const datesOf = (date: string): string => date.replace(/^\(([^()]*)\)$/, '$1').replace(/^(\d{4}|.*\p{L} \d{1,2})\s*(?:-+|[‐-―−])\s*(\d{4}|(?:\p{L}+ )?\d{1,2})$/u, (all, from: string, to: string) =>
+/** "14(3)" and "31 Suppl 1" in the field of the volume hold the issue as well. */
+const WITH_ISSUE = /^([^\s()]+)\s*(?:\(([^()]+)\)|[\s_](supp.*))$/i;
+export function volumeAndIssue(volume: string, issue: string): [volume: string, issue: string] {
+  const [, number = '', inParentheses, supplement] = WITH_ISSUE.exec(volumeOf(volume)) ?? [];
+  const found = inParentheses ?? supplement ?? '';
+  return number && (!issue || issue === found) ? [number, found] : [volume, issue];
+}
+
+/** "2021, August 8-11" → "2021, August 8–11", "2019-2021" → "2019–2021", "June 9, 2021" → "2021, June 9", "In press" → "in press" */
+export const datesOf = (date: string): string => yearFirst(date.replace(/^\(([^()]*)\)$/, '$1')).replace(/^in press$/i, 'in press').replace(/^n\.?\s?d\.?$/i, 'n.d.').replace(/^(\d{4}|.*\p{L} \d{1,2})\s*(?:-+|[‐-―−])\s*(\d{4}|(?:\p{L}+ )?\d{1,2})$/u, (all, from: string, to: string) =>
   // "2021-08" is a month
   /^\d{4}$/.test(from) === /^\d{4}$/.test(to) ? `${from}–${to}` : all);
 
