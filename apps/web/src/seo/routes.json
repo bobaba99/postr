@@ -87,31 +87,31 @@
       ]
     },
     "/pricing": {
-      "title": "Postr Pricing: Free PDF Export, Paid PowerPoint Export",
-      "description": "Editing and PDF export are free. PowerPoint exports need the 4-month term, CA$18.99 + applicable taxes, or a pack of 3, CA$9.99 + applicable taxes.",
+      "title": "Postr Pricing: Free Plain PDF, Paid Glow up and PowerPoint",
+      "description": "Editing and a plain PDF are free. Glow up PDFs and PowerPoint need the 4-month term, CA$18.99 + applicable taxes, or 3 credits, CA$9.99 + applicable taxes.",
       "robots": "index,follow",
       "h1": "Free to build. Pay only to take it further.",
       "copy": [
-        "A finished, print-ready poster costs nothing on Postr. Editing and PDF export are free, and every PDF carries a \"made with postr.sh\" credit. No card or account is required to finish and print your work.",
-        "The CA$18.99 term, plus applicable taxes, gives unlimited PowerPoint exports with no watermark while it is active. It renews every four months and you can cancel anytime.",
-        "The CA$9.99 pack, plus applicable taxes, gives three PowerPoint exports. Each export uses one credit, even a second export of the same poster. It is a one-time purchase, and the credits never expire.",
-        "Refunds: a term is refundable in full within 14 days of a charge if you haven't taken a paid export. A pack is refundable in full until you use an export credit, and not after.",
-        "You only pay to export to PowerPoint. The editor, its tools and the PDF export have no paywall. A guest can keep up to 25 posters and an account up to 200, and some tools, such as parsing pasted authors and references, have daily limits. Prices are shown in Canadian dollars, before applicable taxes, and payments go through Stripe."
+        "A finished, print-ready poster costs nothing on Postr. Editing and the plain PDF are free, and that PDF carries small \"made with postr.sh\" marks. Glow up, which dresses your poster by its topic in one click, is free to try. No card or account is required to make a poster and print the plain PDF.",
+        "The CA$18.99 term, plus applicable taxes, gives unlimited PDFs with Glow up and unlimited PowerPoint files while it is active, with no visible Postr marks. It renews every four months and you can cancel anytime.",
+        "The CA$9.99 pack, plus applicable taxes, gives three credits. One credit unlocks one poster's PDF with Glow up for good, and you can save it again as often as you like. A PowerPoint file uses one credit each time, even for the same poster, and includes the poster's Glow up. It is a one-time purchase, and the credits never expire.",
+        "Refunds: a term is refundable in full within 14 days of a charge if you haven't taken a paid export: a PDF saved with Glow up or a PowerPoint file. A pack is refundable in full until you use an export credit, and not after.",
+        "You pay only to save a PDF with Glow up or a PowerPoint file. The editor, its tools and the plain PDF have no paywall. A guest can keep up to 25 posters and an account up to 200, and some tools, such as parsing pasted authors and references, have daily limits. Prices are shown in Canadian dollars, before applicable taxes, and payments go through Stripe."
       ]
     },
     "/pricing/fr": {
-      "title": "Tarifs Postr\u00a0: PDF gratuit, PowerPoint payant",
-      "description": "Modification et PDF gratuits. Exportations PowerPoint\u00a0: forfait à terme de 4\u00a0mois, 18,99\u00a0$\u00a0CA + taxes applicables, ou lot de 3, 9,99\u00a0$\u00a0CA + taxes applicables.",
+      "title": "Tarifs Postr\u00a0: PDF gratuit, Glow up et PowerPoint payants",
+      "description": "Modification et PDF simple gratuits. PDF Glow up et PowerPoint\u00a0: forfait de 4\u00a0mois, 18,99\u00a0$\u00a0CA + taxes applicables, ou 3\u00a0crédits, 9,99\u00a0$\u00a0CA + taxes applicables.",
       "robots": "index,follow",
       "language": "fr-CA",
       "locale": "fr_CA",
       "h1": "Gratuit pour créer. Payez seulement pour aller plus loin.",
       "copy": [
-        "Une affiche terminée et prête à imprimer ne coûte rien sur Postr. La modification et l’exportation PDF sont gratuites, et chaque PDF porte la mention «\u00a0made with postr.sh\u00a0». Aucune carte ni aucun compte n’est requis pour terminer et imprimer votre travail.",
-        "Le forfait à terme de 18,99\u00a0$\u00a0CA, plus les taxes applicables, donne des exportations PowerPoint illimitées sans filigrane tant qu’il est actif. Il se renouvelle tous les quatre mois et vous pouvez l’annuler en tout temps.",
-        "Le lot de 9,99\u00a0$\u00a0CA, plus les taxes applicables, donne trois exportations PowerPoint. Chaque exportation utilise un crédit, même une deuxième exportation de la même affiche. C’est un achat unique, et les crédits n’expirent jamais.",
-        "Remboursements\u00a0: un forfait à terme est remboursable intégralement dans les 14\u00a0jours suivant une facturation si vous n’avez fait aucune exportation payante. Un lot est remboursable intégralement jusqu’à ce que vous utilisiez un crédit d’exportation, et pas après.",
-        "Vous payez seulement pour exporter vers PowerPoint. L’éditeur, ses outils et l’exportation PDF n’ont aucun mur payant. Un invité peut conserver jusqu’à 25\u00a0affiches et un compte jusqu’à 200, et certains outils, comme l’analyse des auteurs et des références collés, ont des limites quotidiennes. Les prix sont affichés en dollars canadiens, avant les taxes applicables, et les paiements passent par Stripe."
+        "Une affiche terminée et prête à imprimer ne coûte rien sur Postr. La modification et le PDF simple sont gratuits, et ce PDF porte de petites mentions «\u00a0made with postr.sh\u00a0». «\u00a0Glow up\u00a0», qui habille votre affiche selon son sujet en un clic, s’essaie gratuitement. Aucune carte ni aucun compte n’est requis pour créer une affiche et imprimer le PDF simple.",
+        "Le forfait à terme de 18,99\u00a0$\u00a0CA, plus les taxes applicables, donne un nombre illimité de PDF avec «\u00a0Glow up\u00a0» et de fichiers PowerPoint tant qu’il est actif, sans mention visible de Postr. Il se renouvelle tous les quatre mois et vous pouvez l’annuler en tout temps.",
+        "Le lot de 9,99\u00a0$\u00a0CA, plus les taxes applicables, donne trois crédits. Un crédit débloque pour de bon le PDF d’une affiche avec «\u00a0Glow up\u00a0», et vous pouvez ensuite l’enregistrer aussi souvent que vous voulez. Un fichier PowerPoint utilise un crédit chaque fois, même pour la même affiche, et comprend le «\u00a0Glow up\u00a0» de l’affiche. C’est un achat unique, et les crédits n’expirent jamais.",
+        "Remboursements\u00a0: un forfait à terme est remboursable intégralement dans les 14\u00a0jours suivant une facturation si vous n’avez fait aucune exportation payante\u00a0: un PDF enregistré avec «\u00a0Glow up\u00a0» ou un fichier PowerPoint. Un lot est remboursable intégralement jusqu’à ce que vous utilisiez un crédit d’exportation, et pas après.",
+        "Vous payez seulement pour enregistrer un PDF avec «\u00a0Glow up\u00a0» ou un fichier PowerPoint. L’éditeur, ses outils et le PDF simple n’ont aucun mur payant. Un invité peut conserver jusqu’à 25\u00a0affiches et un compte jusqu’à 200, et certains outils, comme l’analyse des auteurs et des références collés, ont des limites quotidiennes. Les prix sont affichés en dollars canadiens, avant les taxes applicables, et les paiements passent par Stripe."
       ]
     },
     "/tools/figure-readability": {
@@ -174,7 +174,7 @@
       "robots": "index,follow",
       "h1": "Cookies Policy",
       "copy": [
-        "Postr sets no cookies. It keeps items in your browser's storage, such as your sign-in session, the presets, palettes, notes and profile details you save, a marker that warns you when the same poster is open in two tabs, and short-lived values for the current tab.",
+        "Postr sets no cookies. It keeps items in your browser's storage, such as your sign-in session, the presets, palettes, looks, notes and profile details you save, a marker that warns you when the same poster is open in two tabs, and short-lived values for the current tab.",
         "Page views are counted with Vercel Web Analytics only, which as Postr uses it sets no cookie and writes nothing to your browser, and which Postr does not load when your browser sends Global Privacy Control. Poster ids and query strings are removed from the page address Postr reports. Postr runs no advertising and no cross-site tracking.",
         "Some features load files from other services: the editor's fonts from Google Fonts, which receives your IP address and user agent each time, and preset university logos from Google and Wikimedia sites. Payments and billing open on Stripe's own pages.",
         "Deleting this storage signs you out, and a guest without an account can then no longer open their posters. If you block storage for postr.sh, Postr cannot keep you signed in from one page load to the next, and the editor may not work. The full policy lists each entry, where it is stored, what it does and how long it lasts, and how to clear it in your browser."
@@ -188,7 +188,7 @@
       "locale": "fr_CA",
       "h1": "Politique relative aux témoins",
       "copy": [
-        "Postr ne dépose aucun témoin. Il conserve des éléments dans le stockage de votre navigateur, comme votre session de connexion, les préréglages, palettes, notes et données de profil que vous enregistrez, un marqueur qui vous avertit lorsque la même affiche est ouverte dans deux onglets, ainsi que des valeurs temporaires qui ne durent que le temps de l’onglet en cours.",
+        "Postr ne dépose aucun témoin. Il conserve des éléments dans le stockage de votre navigateur, comme votre session de connexion, les préréglages, palettes, habillages, notes et données de profil que vous enregistrez, un marqueur qui vous avertit lorsque la même affiche est ouverte dans deux onglets, ainsi que des valeurs temporaires qui ne durent que le temps de l’onglet en cours.",
         "Les pages vues sont comptées uniquement au moyen de Vercel Web Analytics, qui, tel que Postr l’utilise, ne dépose aucun témoin et n’écrit rien dans votre navigateur, et que Postr ne charge pas lorsque votre navigateur envoie le signal Global Privacy Control. Les identifiants d’affiches et les chaînes de requête sont retirés de l’adresse de page que Postr transmet. Postr n’affiche aucune publicité et ne fait aucun suivi intersite.",
         "Certaines fonctionnalités chargent des fichiers depuis d’autres services : les polices de l’éditeur depuis Google Fonts, qui reçoit chaque fois votre adresse IP et votre agent utilisateur, et les logos d’universités prédéfinis depuis Google et des sites Wikimedia. Les paiements et la facturation s’ouvrent sur les pages de Stripe.",
         "La suppression de ce stockage vous déconnecte, et un invité sans compte ne peut alors plus ouvrir ses affiches. Si vous bloquez le stockage pour postr.sh, Postr ne peut pas garder votre session ouverte d’un chargement de page à l’autre, et l’éditeur pourrait ne pas fonctionner. La politique complète indique, pour chaque entrée, où elle est stockée, ce qu’elle fait et combien de temps elle dure, ainsi que la façon de l’effacer dans votre navigateur."
@@ -231,7 +231,7 @@
       "h1": "Sign in or create your account",
       "copy": [
         "Sign in, create an account, or continue as a guest to start building a conference poster.",
-        "Poster editing and print-ready PDF export are free. Paid plans only unlock editable PowerPoint exports."
+        "Poster editing and a plain print-ready PDF are free. Paid plans unlock PDFs with Glow up and editable PowerPoint files."
       ]
     },
     "/auth/fr": {
@@ -245,12 +245,12 @@
       "h1": "Connectez-vous ou créez votre compte",
       "copy": [
         "Connectez-vous, créez un compte ou continuez en tant qu’invité pour commencer à créer une affiche de congrès.",
-        "La modification des affiches et l’exportation en PDF prêt à imprimer sont gratuites. Les forfaits payants débloquent seulement les exportations PowerPoint modifiables."
+        "La modification des affiches et le PDF simple prêt à imprimer sont gratuits. Les forfaits payants débloquent les PDF avec «\u00a0Glow up\u00a0» et les fichiers PowerPoint modifiables."
       ]
     },
     "/dashboard": {
       "title": "Conference Poster Dashboard | Postr",
-      "description": "Create, manage, and reopen conference posters in Postr, then export print-ready PDFs for free or unlock editable PowerPoint files.",
+      "description": "Create, manage, and reopen conference posters in Postr, then save plain PDFs for free, unlock Glow up, or unlock editable PowerPoint files.",
       "robots": "noindex,nofollow"
     },
     "/profile": {
@@ -270,7 +270,7 @@
     },
     "/p": {
       "title": "Conference Poster Editor | Postr",
-      "description": "Build and edit a conference poster with print sizing, structured authors, citations, readable figures, and free print-ready PDF export.",
+      "description": "Build and edit a conference poster with print sizing, structured authors, citations, readable figures, and a free plain PDF ready to print.",
       "robots": "noindex,nofollow"
     },
     "/billing/success": {
@@ -287,12 +287,12 @@
     },
     "/billing/cancel": {
       "title": "Checkout Cancelled — Return to Postr",
-      "description": "No charge was made. Go back and keep editing your conference poster for free, including PDF export, or see the plans for editable PowerPoint export.",
+      "description": "No charge was made. Go back and keep editing your conference poster for free, plain PDF included, or see the plans for Glow up and PowerPoint files.",
       "robots": "noindex,nofollow"
     },
     "/billing/cancel/fr": {
       "title": "Paiement annulé — retour à Postr",
-      "description": "Rien ne vous a été facturé. Continuez à modifier votre affiche gratuitement, PDF compris, ou consultez les forfaits d’exportation PowerPoint modifiable.",
+      "description": "Rien ne vous a été facturé. Continuez à modifier votre affiche gratuitement, PDF simple compris, ou voyez les forfaits pour Glow up et PowerPoint.",
       "robots": "noindex,nofollow",
       "language": "fr-CA",
       "locale": "fr_CA"

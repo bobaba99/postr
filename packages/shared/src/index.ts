@@ -1,4 +1,5 @@
 export * from './types/poster';
+export * from './types/glowup';
 export * from './types/preset';
 export * from './types/library';
 export * from './types/import';

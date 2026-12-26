@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { formatAuthorsApa, CITATION_STYLES, sortReferences } from '../citations';
+import { CITATION_STYLES, sortReferences, type CitationStyleKey } from '../citations';
 import type { Reference } from '@postr/shared';
+
+/** Italics between asterisks. APA 7 has its own tests in references/__tests__/. */
+const entry = (style: CitationStyleKey, reference: Reference, index = 0) =>
+  CITATION_STYLES[style](reference, index).map(({ text, italic }) => (italic ? `*${text}*` : text)).join('');
 
 const ref = (overrides: Partial<Reference> = {}): Reference => ({
   id: 'r1',
@@ -12,58 +16,24 @@ const ref = (overrides: Partial<Reference> = {}): Reference => ({
   ...overrides,
 });
 
-describe('formatAuthorsApa', () => {
-  it('returns "Unknown" for empty author list', () => {
-    expect(formatAuthorsApa([])).toBe('Unknown');
-  });
-
-  it('formats a single author "Last, F."', () => {
-    expect(formatAuthorsApa(['Smith, John'])).toBe('Smith, J.');
-  });
-
-  it('joins two authors with "&"', () => {
-    expect(formatAuthorsApa(['Smith, John', 'Doe, Alice'])).toBe('Smith, J. & Doe, A.');
-  });
-
-  it('joins ≤20 authors with comma + "&" before the last', () => {
-    expect(formatAuthorsApa(['Smith, John', 'Doe, Alice', 'Brown, Bob'])).toBe(
-      'Smith, J., Doe, A., & Brown, B.',
-    );
-  });
-
-  it('truncates >20 authors with "et al."', () => {
-    const authors = Array.from({ length: 21 }, (_, i) => `Author${i}, X`);
-    expect(formatAuthorsApa(authors)).toBe('Author0, X. et al.');
-  });
-});
-
 describe('CITATION_STYLES', () => {
-  it('formats APA 7', () => {
-    const out = CITATION_STYLES['APA 7'](ref(), 0);
-    expect(out).toContain('Smith, J.');
-    expect(out).toContain('(2024)');
-    expect(out).toContain('A study');
-    expect(out).toContain('_Journal_');
+  const four = ref({ authors: ['Smith, John', 'Doe, Alice', 'Roe, Bob', 'Poe, Carl'] });
+
+  it.each<[string, CitationStyleKey, Reference, string]>([
+    ['APA 7', 'APA 7', ref(), 'Smith, J. (2024). A study. *Journal*.'],
+    ['Vancouver, with the place in the list', 'Vancouver', ref(), '5. Smith. A study. Journal. 2024.'],
+    ['Vancouver with four authors', 'Vancouver', four, '5. Smith, Doe, Roe, et al. A study. Journal. 2024.'],
+    ['IEEE', 'IEEE', ref(), '[5] J. Smith, "A study," *Journal*, 2024.'],
+    ['IEEE with four authors, one of them a group', 'IEEE', { ...four, authors: ['Acme Institute', ...four.authors.slice(1)] }, '[5] Acme Institute, A. Doe, B. Roe, et al., "A study," *Journal*, 2024.'],
+    ['Harvard', 'Harvard', ref(), "Smith, J. (2024) 'A study', *Journal*."],
+    ['Harvard without an author, a year or a journal', 'Harvard', ref({ authors: [], year: '', journal: '' }), "Unknown (n.d.) 'A study',"],
+  ])('writes %s', (_what, style, reference, expected) => {
+    expect(entry(style, reference, 4)).toBe(expected);
   });
 
-  it('formats Vancouver with numbered prefix', () => {
-    const out = CITATION_STYLES.Vancouver(ref(), 4);
-    expect(out.startsWith('5.')).toBe(true);
-  });
-
-  it('formats IEEE with bracketed number', () => {
-    const out = CITATION_STYLES.IEEE(ref(), 0);
-    expect(out.startsWith('[1]')).toBe(true);
-  });
-
-  it('formats Harvard with year in parens', () => {
-    const out = CITATION_STYLES.Harvard(ref(), 0);
-    expect(out).toContain('(2024)');
-  });
-
-  it('falls back to "n.d." when year is missing', () => {
-    const out = CITATION_STYLES['APA 7'](ref({ year: '' }), 0);
-    expect(out).toContain('n.d.');
+  it.each<[CitationStyleKey, string]>([['Vancouver', '3. '], ['IEEE', '[3] '], ['Harvard', '']])('%s keeps the words of a pasted entry', (style, number) => {
+    const rawText = 'Smith, J. (2024). A study. Journal, 3(1), 1–9.';
+    expect(entry(style, ref({ rawText }), 2)).toBe(`${number}${rawText}`);
   });
 });
 

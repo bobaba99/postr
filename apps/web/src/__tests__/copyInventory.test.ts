@@ -54,7 +54,7 @@
 import { readdirSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ADJUSTMENTS_ENABLED, EDITOR_EXTRAS_ENABLED, IMPORT_ENABLED, LATEX_EXPORT_ENABLED } from '@/config/features';
+import { ADJUSTMENTS_ENABLED, EDITOR_EXTRAS_ENABLED, GLOW_UP_ENABLED, IMPORT_ENABLED, LATEX_EXPORT_ENABLED } from '@/config/features';
 import routes from '@/seo/routes.json';
 import {
   LATEX_CLAIM,
@@ -292,6 +292,8 @@ const HIDDEN_CLAIMS: Readonly<Record<Exclude<HideFlag, 'LATEX_EXPORT_ENABLED'>, 
     /\bchecklist|liste de vérification|word targets|cibles de nombre de mots|Scratch Pad/i,
     /Duplicate this poster/i,
   ],
+  // Switched off, these are the prices and promises to write back (features.ts lists the files).
+  GLOW_UP_ENABLED: [/\bGlow up\b/],
 };
 
 /** The switch each component is rendered only behind; the file it is defined in. */
@@ -333,6 +335,8 @@ const HIDDEN_FILES: Readonly<Record<string, string>> = {
   'apps/web/src/import/': 'run only from the hidden import',
   // /paper-to-poster redirects to / (routes.tsx header).
   'apps/web/src/pages/PaperToPoster.tsx': 'a page whose route redirects',
+  // While it is on, its words are checked like all others.
+  ...(GLOW_UP_ENABLED ? {} : { 'apps/web/src/glowup/': 'drawn only with GLOW_UP_ENABLED on' }),
 };
 const inHiddenFile = (file: string) => Object.keys(HIDDEN_FILES).some((f) => (f.endsWith('/') ? file.startsWith(f) : file === f));
 
@@ -351,7 +355,7 @@ const HIDDEN_LABELS: Readonly<Record<string, readonly string[]>> = {
 
 const WEB_APP = /^apps\/web\//;
 const RECORD_29 = Object.keys(HIDDEN_CLAIMS) as Array<keyof typeof HIDDEN_CLAIMS>;
-const SWITCH_ON: Readonly<Record<string, boolean>> = { IMPORT_ENABLED, ADJUSTMENTS_ENABLED, EDITOR_EXTRAS_ENABLED };
+const SWITCH_ON: Readonly<Record<string, boolean>> = { IMPORT_ENABLED, ADJUSTMENTS_ENABLED, EDITOR_EXTRAS_ENABLED, GLOW_UP_ENABLED };
 
 /** Shown while every record-29 switch that is off stays off: no off switch guards it. */
 function shown(t: Found): boolean {

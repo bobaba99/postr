@@ -10,7 +10,7 @@
  * (docs/plans/2026-07-28-pricing-and-market-strategy.md):
  *   - Term CA$18.99 every 4 months — a RECURRING subscription (auto-
  *     renews, cancel anytime), ~CA$4.75/mo, under the ~$5 student ceiling.
- *   - Export pack CA$9.99 / 3 exports — a ONE-TIME purchase whose credits
+ *   - Export pack CA$9.99 / 3 credits — a ONE-TIME purchase whose credits
  *     never expire; priced to clear the payment-fee trap ($4.99 kept only
  *     82% after fees; $9.99 keeps 88%) while staying a cheap entry that
  *     recruits price-sensitive users rather than cannibalising the term.
@@ -22,8 +22,9 @@
  *
  * Copy names the workflow, never a capability, and makes no AI claim
  * (feedback_marketing_no_ai_framing). Every line is checked against what
- * the product actually does: editing + watermarked PDF are free today;
- * the PowerPoint export is the paid line (the LaTeX export is hidden,
+ * the product actually does: editing, trying Glow up and the plain PDF
+ * with Postr's marks are free; a PDF with Glow up and the PowerPoint
+ * export are the paid lines (the LaTeX export is hidden,
  * config/features.ts LATEX_EXPORT_ENABLED, fix 25).
  *
  * Stripe prices are before tax (owner, 2026-10-06): each paid card says
@@ -49,6 +50,8 @@
  * The term card swaps its CTA for a "You already have an active term"
  * notice once usePlan reports hasActiveTerm (never while loading — no
  * flash). The pack stays purchasable: credits stack on top of a term.
+ * While a purchase is on its way, both paid cards say so in place of their
+ * CTA, and nobody buys the same thing twice.
  *
  * <TalkWaitlistCallout /> (the paper-to-talk launch list) is no longer
  * rendered under the grid: deactivated — see routes.tsx header. The
@@ -132,6 +135,7 @@ export function PricingSection({ lang = 'en' }: { lang?: Lang }) {
             tier={tier}
             copy={c}
             alreadyOwned={tier.id === 'term' && termActive}
+            isOnItsWay={tier.id !== 'free' && plan.purchaseOnItsWay}
           />
         ))}
       </div>
@@ -154,15 +158,22 @@ export function PricingSection({ lang = 'en' }: { lang?: Lang }) {
   );
 }
 
+/** What stands in the place of a card's button. */
+const noticeClass =
+  'mt-5 rounded-lg border border-[#7c6aed]/40 bg-[#1a1a26] px-5 py-2.5 text-center text-sm text-[#c8cad0]';
+
 function PricingCard({
   tier,
   copy,
   alreadyOwned,
+  isOnItsWay,
 }: {
   tier: PricingTier;
   copy: PricingCopy;
   /** The signed-in user already holds this plan — show a notice, not a CTA. */
   alreadyOwned: boolean;
+  /** They have just paid, for this plan or the other one — the same. */
+  isOnItsWay: boolean;
 }) {
   const base = tier.featured
     ? 'relative rounded-2xl border-2 border-[#7c6aed] bg-[#14121e] p-6 shadow-[0_0_0_1px_rgba(124,106,237,0.15),0_18px_50px_-12px_rgba(124,106,237,0.35)] lg:-mt-3 lg:mb-3'
@@ -192,14 +203,15 @@ function PricingCard({
       </p>
 
       {alreadyOwned ? (
-        <div
-          role="status"
-          className="mt-5 rounded-lg border border-[#7c6aed]/40 bg-[#1a1a26] px-5 py-2.5 text-center text-sm text-[#c8cad0]"
-        >
+        <div role="status" className={noticeClass}>
           {copy.alreadyOwned}{' '}
           <Link to="/profile" className="font-semibold text-[#b4a9f5] underline-offset-4 hover:underline">
             {copy.manageIt}
           </Link>
+        </div>
+      ) : isOnItsWay ? (
+        <div role="status" className={noticeClass}>
+          {copy.onItsWay}
         </div>
       ) : (
         <Link

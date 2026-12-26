@@ -376,7 +376,7 @@
       "edits": [
         [
           "src/poster/PosterEditor.tsx",
-          "      usePosterStore.getState().restoreVersion(restored, { sizeFallback: currentDoc ?? undefined });",
+          "      usePosterStore.getState().restoreVersion(restored, { sizeFallback: replaced });",
           "      usePosterStore.getState().restoreVersion(restored);"
         ]
       ]
@@ -386,8 +386,8 @@
       "edits": [
         [
           "src/poster/PosterEditor.tsx",
-          "      usePosterStore.getState().restoreVersion(restored, { sizeFallback: currentDoc ?? undefined });",
-          "      usePosterStore.getState().restoreVersion(restored, { sizeFallback: currentDoc ? { widthIn: currentDoc.widthIn } : undefined });"
+          "      usePosterStore.getState().restoreVersion(restored, { sizeFallback: replaced });",
+          "      usePosterStore.getState().restoreVersion(restored, { sizeFallback: { widthIn: replaced.widthIn } });"
         ]
       ]
     }

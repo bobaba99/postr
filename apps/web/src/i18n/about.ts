@@ -107,15 +107,16 @@ const en = {
       // card no longer offers them (fix 23).
       //
       // Undo keeps UNDO_HISTORY_LIMIT (100) steps (stores/posterStore.ts;
-      // fix 12, docs/fixes/12-one-undo-history.md). PowerPoint needs a term
-      // or a pack credit (usePlan canExport). The PPTX writer draws a chart
+      // fix 12, docs/fixes/12-one-undo-history.md). A PDF with Glow up
+      // (glowup/save) and PowerPoint (usePlan canExport) need a term or a
+      // pack credit; the plain PDF is free. The PPTX writer draws a chart
       // block as a picture (record 31, pptx/chartShape.ts), not an editable
       // chart, so the card says so.
       // The LaTeX export is hidden (config/features.ts LATEX_EXPORT_ENABLED,
       // fix 25), so the card does not name it.
       id: 'ship',
       title: 'Iterate, export, print',
-      body: 'Undo and redo up to 100 steps. Save a PDF for free. PowerPoint exports are paid, and keep text, images and tables editable. Charts made in Postr are included as pictures.',
+      body: 'Undo and redo up to 100 steps. Save a plain PDF for free. PDFs with Glow up are paid. PowerPoint exports are paid, and keep text, images and tables editable. Charts made in Postr are included as pictures.',
     },
   ] as readonly Milestone[],
   feedbackEyebrow: 'Shape what ships next',
@@ -188,7 +189,7 @@ const fr: AboutCopy = {
     {
       id: 'ship',
       title: 'Itérer, exporter, imprimer',
-      body: 'Annulez et rétablissez jusqu’à 100\u00a0étapes. Enregistrez un PDF gratuitement. Les exportations PowerPoint sont payantes et gardent le texte, les images et les tableaux modifiables. Les graphiques créés dans Postr y sont inclus sous forme d’images.',
+      body: 'Annulez et rétablissez jusqu’à 100\u00a0étapes. Enregistrez un PDF simple gratuitement. Les PDF avec «\u00a0Glow up\u00a0» sont payants. Les exportations PowerPoint sont payantes et gardent le texte, les images et les tableaux modifiables. Les graphiques créés dans Postr y sont inclus sous forme d’images.',
     },
   ],
   feedbackEyebrow: 'Influencez la suite',

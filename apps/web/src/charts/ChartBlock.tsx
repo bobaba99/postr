@@ -118,7 +118,10 @@ export function ChartBlock({ block, palette, fontFamily, onMinHeight }: ChartBlo
   const onMinHeightRef = useRef(onMinHeight);
   onMinHeightRef.current = onMinHeight;
 
-  useEffect(() => {
+  // Before the page is painted, so that `drawing` is on the page as soon as
+  // the new colors are: an export that waited for the colors of a Glow up
+  // looks for it right after they come (glowup/loadParts.ts).
+  useLayoutEffect(() => {
     if (!spec) {
       setStatus('error');
       setDrawing(false);

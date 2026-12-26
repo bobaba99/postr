@@ -50,9 +50,9 @@ The competing flow: type `¹` after an author's name, type `¹` before the insti
 
 Multi-affiliation, equal-contribution markers (`*`), and corresponding-author markers (`†`) are first-class fields, not parenthetical notes you append by hand.
 
-### 4. Reference manager with BibTeX / RIS / EndNote import + 4 citation styles
+### 4. Reference manager with BibTeX and RIS import, in APA 7
 
-Drop a `.bib`, `.ris`, or `.enw` file. References parse into structured records (authors, year, title, journal, DOI). Pick a style — APA 7, Vancouver, IEEE, or Harvard — and the references block re-formats live.
+Choose a `.bib` or `.ris` file, which Zotero, EndNote, Mendeley and Google Scholar write. The list stands in APA 7 at once: italics, volume, issue, pages, DOI, and in APA's order. A list pasted from a paper keeps its words and its own style.
 
 Sort manually, alphabetically, or by year. Switch citation styles for a journal that wants Vancouver instead of APA in **one click**. No competitor in this space has anything resembling this. PowerPoint pastes references as raw text and destroys the formatting. Canva has no reference primitive at all.
 
@@ -136,7 +136,7 @@ If you're designing a marketing poster, an event flyer, or a movie premiere anno
 
 ## Status
 
-Pre-launch. Live in production at [postr.sh](https://www.postr.sh): the editor, anonymous-first auth, autosave, references, authors, copy-a-design, PDF / image / PPTX import to editable blocks, the plot-code readability check, free watermarked PDF export, and paid PowerPoint / LaTeX export (term or export pack). Editing and PDF are free, no waitlist, no credit card.
+Pre-launch. Live in production at [postr.sh](https://www.postr.sh): the editor, anonymous-first auth, autosave, references, authors, copy-a-design, PDF / image / PPTX import to editable blocks, the plot-code readability check, Glow up (one-click looks by topic, free to try), a free plain PDF with small Postr marks, and paid exports: PDFs with Glow up and PowerPoint (term or export pack). Editing and the plain PDF are free, no waitlist, no credit card.
 
 Built but **deactivated** (switched off, not deleted — see `apps/web/src/routes.tsx`): the public gallery, the paper-to-poster and paper-to-slides flows, the presentation checker. Do not lead with any of them.
 

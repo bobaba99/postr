@@ -68,7 +68,7 @@ export function newState({ anonymous = true, expiresIn = 3600, plan = 'free' } =
     deleted: new Set(),
     rows: [], // posters table
     versions: [], // poster_versions table
-    faults: { patch: 'ok', load: 'ok', post: 'ok', signup: 'ok', refresh: 'ok', postDelayMs: 0, patchDelays: [], uploadDelayMs: 0 },
+    faults: { patch: 'ok', load: 'ok', post: 'ok', signup: 'ok', refresh: 'ok', postDelayMs: 0, patchDelays: [], uploadDelayMs: 0, holdVersion: null },
     log: [], // every posters/auth request: {t, method, path, status, sub, keys}
     objects: new Map(), // poster-assets: path -> { bytes, type, t }
     uploads: [], // every upload to poster-assets: {t, path, sub, status, size, type, upsert, fromHarness}
@@ -196,9 +196,11 @@ export async function installGuestBackend(context, state, base, { tour = false }
   // owner reads, inserts (only onto a poster they own) and deletes; a
   // trigger refuses a 31st version of one poster.
   let versionClock = 0;
-  const versionsRoute = (route, req, url, method, sub, wantsObject) => {
+  const versionsRoute = async (route, req, url, method, sub, wantsObject) => {
     const p = url.pathname;
     if (method === 'GET') {
+      // One version held back (a Restore on a slow connection); the list is not.
+      if (state.faults.holdVersion && url.searchParams.has('id')) await state.faults.holdVersion();
       const rows = applyFilters(state.versions.filter((v) => v.user_id === sub), url);
       rec({ method, path: p, status: 200, sub, n: rows.length });
       if (wantsObject) return rows.length === 1 ? json(route, rows[0]) : json(route, PG.zeroRows.body, 406);
@@ -410,7 +412,7 @@ export async function installGuestBackend(context, state, base, { tour = false }
           }
           const now = new Date().toISOString();
           for (const t of targets) Object.assign(t, b, { updated_at: now });
-          rec({ method, path: p, status: 200, sub, keys, dataStr });
+          rec({ method, path: p, status: 200, sub, keys, dataStr, rows: targets.map((t) => t.id) });
           return json(route, wantsObject ? targets[0] : targets);
         }
         if (method === 'POST') {

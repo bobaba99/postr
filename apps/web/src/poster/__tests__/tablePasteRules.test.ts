@@ -265,4 +265,11 @@ describe('cleanPastedHtml: a paste into text takes the poster\'s style', () => {
   it('plain text is escaped, not read as markup', () => {
     expect(pastedHtml('', '<b>x</b> & y', true)).toBe('&lt;b&gt;x&lt;/b&gt; &amp; y');
   });
+
+  // In plain text, PowerPoint writes the line break of Shift and Enter as character 11. No file may hold it.
+  it('the soft line break of PowerPoint is a line end', () => {
+    expect(pastedHtml('', 'one\vtwo', true)).toBe('one\ntwo');
+    expect(pastedHtml('<p>one\vtwo</p>', 'one\vtwo', true)).toBe('one<br>two');
+    expect(readCellPaste('', 'one\vtwo\tthree')).toEqual({ kind: 'grid', rows: [['one\ntwo', 'three']] });
+  });
 });

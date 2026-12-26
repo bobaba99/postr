@@ -514,6 +514,14 @@ body {
   }
 }
 
+/* Glow up: another color of the look fades over on the poster (glowup/morph.ts keeps the shapes). */
+[data-postr-look] [fill],
+[data-postr-look] [stroke] {
+  transition:
+    fill 180ms ease,
+    stroke 180ms ease;
+}
+
 @keyframes postr-caret-blink {
   0%,
   45% {

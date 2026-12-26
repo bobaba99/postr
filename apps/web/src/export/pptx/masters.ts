@@ -23,14 +23,15 @@
  * Theme fonts ARE settable (`pptx.theme = { headFontFace,
  * bodyFontFace }` → `+mj-lt` / `+mn-lt` in `theme1.xml`). Theme
  * COLOURS are not: `makeXmlTheme` hardcodes the Office `<a:clrScheme>`
- * and only interpolates the two font faces. `themeColorPatch` below
- * closes that gap after the fact — see its own comment.
+ * and only interpolates the two font faces. `applyThemeColors` below
+ * closes that gap after the fact (finishFile.ts) — see its own comment.
  */
 import type PptxGenJS from 'pptxgenjs';
 import type { Palette, PosterDoc } from '@postr/shared';
 import { DEFAULT_FONT_FAMILY, FONT_NAMES } from '@/poster/constants';
 import { cssColorToHex6 } from '../richText';
 import { unitsToPoints } from '../units';
+import { lineSpacing } from './shapeKit';
 
 /** Poster-unit geometry constants mirrored from `poster/constants.ts`
  *  (PX = 10 units/in, M = 10u margin, GAP = 6u gutter). Duplicated as
@@ -40,6 +41,12 @@ const MARGIN_IN = 1;
 const GAP_IN = 0.6;
 /** Title + authors band height, matching templates.ts HEADER_HEIGHT. */
 const HEADER_IN = 7.1;
+
+/** About the smallest width and height among the sizes on Postr's list
+ *  (24 and 33.1). The fixed heights in the layouts (title band, headings)
+ *  leave room for text on a slide of this size. */
+const ROOMY_WIDTH_IN = 24;
+const ROOMY_HEIGHT_IN = 33;
 
 const hex = (css: string | null | undefined, fallback: string): string =>
   cssColorToHex6(css ?? null) ?? fallback;
@@ -124,6 +131,8 @@ interface Type {
   heading: number;
   body: number;
   caption: number;
+  /** How thick the line under a heading is: as thick as on the sheet (headingShape.ts). */
+  headingLine: number;
 }
 
 function typeScale(doc: PosterDoc, scale: number): Type {
@@ -136,6 +145,7 @@ function typeScale(doc: PosterDoc, scale: number): Type {
     heading: pt(s.heading.size),
     body: pt(s.body.size),
     caption: pt(Math.round(s.body.size * 0.85)),
+    headingLine: pt(doc.headingStyle?.border === 'thick' ? 3 : 1.5),
   };
 }
 
@@ -152,7 +162,8 @@ function placeholder(
     align?: 'left' | 'center';
     bold?: boolean;
     italic?: boolean;
-    lineSpacingMultiple?: number;
+    /** As the sheet counts it. */
+    lineHeight?: number;
   },
 ): MasterObject {
   return {
@@ -168,9 +179,7 @@ function placeholder(
         valign: 'top',
         ...(opts.bold ? { bold: true } : {}),
         ...(opts.italic ? { italic: true } : {}),
-        ...(opts.lineSpacingMultiple
-          ? { lineSpacingMultiple: opts.lineSpacingMultiple }
-          : {}),
+        ...(opts.lineHeight ? { lineSpacingMultiple: lineSpacing(opts.lineHeight) } : {}),
       },
       text: prompt,
     },
@@ -211,7 +220,7 @@ function headerObjects(
         color: p.primary,
         align: 'center',
         bold: (doc.styles?.title?.weight ?? 400) >= 600,
-        lineSpacingMultiple: doc.styles?.title?.lineHeight,
+        lineHeight: doc.styles?.title?.lineHeight,
       },
     ),
     placeholder(
@@ -264,7 +273,7 @@ function columnObjects(
         font,
         size: t.body,
         color: p.primary,
-        lineSpacingMultiple: doc.styles?.body?.lineHeight,
+        lineHeight: doc.styles?.body?.lineHeight,
       },
     ),
   ];
@@ -277,7 +286,8 @@ function columnObjects(
         h: 0,
         line: {
           color: p.accent,
-          width: doc.headingStyle?.border === 'thick' ? 2.4 : 1,
+          width: t.headingLine,
+          transparency: doc.headingStyle?.border === 'thick' ? 0 : 73,
         },
       },
     });
@@ -285,8 +295,8 @@ function columnObjects(
   return objects;
 }
 
-/** Builds every named layout for this poster's size and styling. */
-export function buildMasters(
+/** Every named layout for a slide that is at least as large as `ROOMY_WIDTH_IN` and `ROOMY_HEIGHT_IN`. */
+function buildRoomyMasters(
   doc: PosterDoc,
   slideW: number,
   slideH: number,
@@ -435,6 +445,45 @@ export function buildMasters(
   };
 
   return [posterLayout, threeCol, twoCol, billboard, sidebar, blank];
+}
+
+/** A part of a layout, moved and made smaller with the layout. Its letters keep their size. */
+function shrunk(object: MasterObject, across: number, down: number): MasterObject {
+  const smaller = <T extends PptxGenJS.PositionProps>(part: T): T => ({
+    ...part,
+    x: Number(part.x) * across,
+    y: Number(part.y) * down,
+    w: Number(part.w) * across,
+    h: Number(part.h) * down,
+  });
+  if ('placeholder' in object) {
+    const { options, text } = object.placeholder;
+    return { placeholder: { options: smaller(options), text } };
+  }
+  if ('rect' in object) return { rect: smaller(object.rect) };
+  if ('line' in object) return { line: smaller(object.line) };
+  return object;
+}
+
+/**
+ * Builds every named layout for this poster's size and styling. For a small
+ * slide they are drawn on a roomy one, then shrunk along the side that is
+ * short of room: with their fixed heights, a text box on a slide lower than
+ * 24.5 in would get a height below zero, which the file format forbids
+ * (docs/bugs/2026-12-25-empty-layouts-with-a-height-below-zero.md).
+ */
+export function buildMasters(
+  doc: PosterDoc,
+  slideW: number,
+  slideH: number,
+  scale: number,
+): PptxGenJS.SlideMasterProps[] {
+  const roomyW = Math.max(slideW, ROOMY_WIDTH_IN);
+  const roomyH = Math.max(slideH, ROOMY_HEIGHT_IN);
+  return buildRoomyMasters(doc, roomyW, roomyH, scale).map((master) => ({
+    ...master,
+    objects: master.objects?.map((object) => shrunk(object, slideW / roomyW, slideH / roomyH)),
+  }));
 }
 
 // ── theme colours ────────────────────────────────────────────────────

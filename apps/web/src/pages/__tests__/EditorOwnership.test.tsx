@@ -221,6 +221,56 @@ describe('the owner\'s images go only into the owner\'s storage folder', () => {
   });
 });
 
+// docs/bugs/2026-12-24-restored-version-lands-on-another-poster.md: the move
+// put back every block as it was when the poster opened.
+describe('embedded images move to storage while the user works', () => {
+  const store = usePosterStore.getState;
+  const image = () => store().doc!.blocks.find((b) => b.id === 'img')!;
+  /** The poster is open and its image is on the way to storage; `arrive` ends the upload. */
+  async function openWithSlowUpload() {
+    let arrive: (src: string | null) => void = () => {};
+    upload.mockImplementation(() => new Promise((resolve) => { arrive = resolve; }));
+    openAt('/p/p1');
+    await screen.findByTestId('poster-editor');
+    await waitFor(() => expect(upload).toHaveBeenCalled());
+    return (src: string | null) => act(async () => { arrive(src); await new Promise((r) => setTimeout(r, 0)); });
+  }
+
+  it('words typed meanwhile stay, also after Undo and Redo, and the image is the stored one', async () => {
+    const arrive = await openWithSlowUpload();
+    act(() => store().updateBlock('img', { caption: 'Typed meanwhile' }));
+    await arrive('storage://owner/p1/img.png');
+    const moved = { caption: 'Typed meanwhile', imageSrc: 'storage://owner/p1/img.png' };
+    expect(image()).toMatchObject(moved);
+    act(() => store().undo());
+    expect(image()).toMatchObject({ imageSrc: 'storage://owner/p1/img.png' });
+    expect(image().caption ?? '').toBe('');
+    act(() => store().redo());
+    expect(image()).toMatchObject(moved);
+  });
+
+  it('an image the user replaced meanwhile stays the new one', async () => {
+    const arrive = await openWithSlowUpload();
+    act(() => store().updateBlock('img', { imageSrc: 'storage://owner/p1/new.png' }));
+    await arrive('storage://owner/p1/img.png');
+    expect(image().imageSrc).toBe('storage://owner/p1/new.png');
+  });
+
+  it('a poster opened meanwhile, a copy with the same block ids, stays as it is', async () => {
+    const arrive = await openWithSlowUpload();
+    act(() => store().setPoster('a-copy', structuredClone(store().doc!), 'A copy'));
+    const copy = store().doc;
+    await arrive('storage://owner/p1/img.png');
+    expect(store().doc).toBe(copy);
+  });
+
+  it('control: an image that storage refuses stays in the poster', async () => {
+    const arrive = await openWithSlowUpload();
+    await arrive(null);
+    expect(image().imageSrc).toBe(db.imageSrc);
+  });
+});
+
 describe('G3 — the check runs again when the signed-in user changes', () => {
   it('a sign-in to another account while the poster is open closes it', async () => {
     openAt('/p/p1');

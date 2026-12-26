@@ -96,13 +96,16 @@ Not started, moved to Later with the MVP build list's remaining lines (`docs/lau
 
 - **#13, the block menu on every kind** (right-click: Cut · Copy · Paste · Duplicate · Bring to Front · Send to Back · Delete; today the menu skips title, text, heading, authors and table, and offers one-step Bring Forward / Send Back only). Record 36 found that Esc does not close it (below).
 - **#12, the window's 8 tabs** (Design merging Layout and Style, Format for "edit block", the Format-opening rule, the tour's targets renamed).
-- **#14, the blocks' rules**: Insert › Logo skips the locked credit mark (it can select the mark and add nothing, INSPECTED by record 35); Insert lists Title and Authors while the poster has none; Tab in a table's last cell adds a row; `.enw` dropped.
+- **#14, the blocks' rules**: Insert › Logo skips the locked credit mark (it can select the mark and add nothing, INSPECTED by record 35); Insert lists Title and Authors while the poster has none; Tab in a table's last cell adds a row; ~~`.enw` dropped~~ done on 2026-12-25 (`docs/features/2026-12-25-references-in-apa-7.md`).
 - **#15, a palette pick clears per-level colours.**
 - **The orphan-files clean-up** (948 of 961 poster files on production belong to users who no longer exist; since record 35 each Replace leaves one unused file). Files referenced by any poster's blocks or saved versions are never deleted (record 35, F35-FC-3). A purge script the owner runs.
 - **New posters start at the database default's 158.4 pt title** (record 37, R37-1; production's column default confirmed read-only): write a new poster with the editor's own defaults.
 
 ### Later
 
+- The sidebar's tabs: a screen reader does not hear which one is open, and
+  after a click on a tab the arrow keys and Backspace still act on the picked
+  block (INSPECTED, review of the Glow up tab, 2026-12-25; all eleven tabs).
 - Where keyboard focus goes after ⌘/ hides the sidebar: typing can edit a
   hidden field (MEASURED in fix 03, record 03 section 10).
 - Whether read-only viewers of a shared poster should see the rulers and the
@@ -776,16 +779,15 @@ Not started, moved to Later with the MVP build list's remaining lines (`docs/lau
   are pictures of the editor's drawing; an editable PowerPoint chart would
   write the chart's data as one (pptxgenjs `addChart` covers some forms,
   not heatmap, dumbbell or box: UNVERIFIED). On request (record 31 §10).
-- **Record 31, an image block's caption in the PowerPoint file** is placed
+- ~~**Record 31, an image block's caption in the PowerPoint file** is placed
   by the writer's own one-line layout, 0.2 to 1.25 in from where the
-  editor draws it (MEASURED, `pptx-export-check.mjs` INFO image-captions);
-  `chartPicture.ts`'s reading of a block's boxes could serve image blocks
-  (record 31 §10; also in record 31's queue below). With it, two older
-  details review round 2 noted (R2-I3, INSPECTED): an image block's
-  picture carries pptxgenjs's default alternative text `preencoded.png`
-  (a chart's carries its caption), and the "Figure N." label is bold
-  italic grey in the file where the editor draws it bold, upright, in the
-  primary colour.
+  editor draws it (MEASURED, `pptx-export-check.mjs` INFO image-captions)~~
+  **and** ~~the "Figure N." label is bold italic grey in the file where the
+  editor draws it bold, upright, in the primary colour~~ (R2-I3). **Fixed on
+  2026-12-25** (`docs/bugs/2026-12-24-powerpoint-text-looser-than-the-poster.md`:
+  every place comes from the sheet). Open from the same note (R2-I3,
+  INSPECTED): an image block's picture carries pptxgenjs's default
+  alternative text `preencoded.png` (a chart's carries its caption).
 - **Record 31 review round 2, a large chart's picture has fewer than 300
   px per printed inch** (R2-F2, LOW): a picture is at most 4096² px, so a
   chart over about 186 sq in gets fewer: a 45.8 × 30 in chart (one filling
@@ -839,11 +841,9 @@ it gave them; not re-measured for this list, so UNVERIFIED here).
   replace-import in the same editor mount leaves the flag set, which
   re-arranges that poster on its next open, over manual edits; a `.postr`
   backup is therefore not a restore.
-- **MEDIUM — billing: a term renewal stays refundable after a re-export,
-  and pack refunds are pooled.** `termRefundEligible` reads
-  `first_paid_export_at`, stamped once ever, so an export taken after a
-  renewal does not end that charge's refund (the code is more generous than
-  Terms §7.2); `packRefundEligible` refuses every pack once any credit of
+- **MEDIUM — billing: pack refunds are pooled.** (The half of this entry
+  about terms is closed: `termRefundEligible` reads the day of the latest
+  paid export, `last_paid_export_at`.) `packRefundEligible` refuses every pack once any credit of
   any pack is spent, so a second pack bought after the first was used is not
   refundable before its own first export, and a pack holder with an active
   term has no self-serve pack refund (INSPECTED by the audit; claims
@@ -867,7 +867,8 @@ it gave them; not re-measured for this list, so UNVERIFIED here).
   (§9); a clean-up job would let it state periods.
 - **MEDIUM — extend "Download my data".** `export_my_data` returns the
   account snapshot, posters, gallery entries and feedback only: not versions,
-  logos, uploaded images, billing records or email choices (INSPECTED by the
+  logos, uploaded images, billing records, email choices or which posters a
+  credit unlocked for Glow up (`glow_up_unlocks`, 2026-12-24) (INSPECTED by the
   audit; claims g5-…-134, g7-…-58). The Privacy Policy offers the rest by
   email within 30 days (Law 25 s. 27 portability).
 - **LOW — paid exports name Postr in their file properties.** The PPTX's
@@ -1118,8 +1119,9 @@ on needs is in its header comment in `config/features.ts`.
   (MEASURED in a scratch copy, record 29 §8; review round 1, R1-05): an artefact of the worktree.
 - **Not in record 29 (other items):** A−/A+, the slash menu, paste and keys
   (bounded-designs.md §5.2 items 7, 10, 11, 12), and `.enw` in the
-  references file picker (item 14). The top bar's Save PDF is record 30
-  (below).
+  references file picker (item 14; done on 2026-12-25,
+  `docs/features/2026-12-25-references-in-apa-7.md`). The top bar's Save
+  PDF is record 30 (below).
 ### Queued by record 30 (one print path, 2026-10-10)
 
 Record `docs/fixes/30-one-print-path.md` section 10 has the detail and the
@@ -1217,8 +1219,10 @@ evidence label of each.
   user can restyle in PowerPoint would need its data written as a
   PowerPoint chart (pptxgenjs has `addChart` for some forms, not every
   form Postr draws: heatmap, dumbbell, box UNVERIFIED). Later, on request.
-- **An image block's caption in the PowerPoint file is placed by the
-  writer's own one-line layout** (`captionSplit`), not where the editor
+- ~~**An image block's caption in the PowerPoint file is placed by the
+  writer's own one-line layout**~~ **Fixed on 2026-12-25**
+  (`docs/bugs/2026-12-24-powerpoint-text-looser-than-the-poster.md`).
+  Before, `captionSplit` placed it, not where the editor
   draws it: the welcome poster's two-line caption 1.3 in higher than in
   the editor, the figures poster's 0.2 to 0.44 in off (MEASURED,
   `pptx-export-check.mjs` INFO image-captions, Chromium, Firefox and
@@ -1242,7 +1246,7 @@ evidence label of each.
   editor shows it, waiting up to 10 s while Preview hides it (back within
   the wait, the file comes); past that, or with the editor left, nothing
   is written or spent, and the Export tab says "The poster was hidden in
-  Preview, so its charts could not be copied and nothing was exported. Try
+  Preview, so it could not be copied and nothing was exported. Try
   again." (`pptx-export-check.mjs` preview-export, preview-return-export,
   preview-slow-export, leave-export).
 - ~~**A chart still loading when the user exports** is left out of the file,
@@ -1292,7 +1296,10 @@ evidence label of each.
   instruments: LibreOffice's PDF (positions and captions), Quick Look's
   thumbnail (ink in each chart's box) and the app's own reader are
   (MEASURED). An owner check: open an exported file with charts in
-  PowerPoint (manual flow §36).
+  PowerPoint (manual flow §36). On 2026-12-25 ten files, three of them with
+  charts, were opened by hand in PowerPoint for Mac 16.115.3: no message
+  about repairs, and the charts and captions stand as on the poster
+  (INSPECTED).
 - **Production's font fetch is UNVERIFIED here**: the picture fetches the
   poster font's Google Fonts stylesheet and files again from the page
   (CORS); the harness serves a local stand-in. On failure the picture is
@@ -1565,9 +1572,10 @@ evidence label of each.
   text).
 - **⌘/Ctrl + Space**, PowerPoint's clear character formatting: not built;
   the bar's Clear does it.
-- **The PowerPoint file's subscript baseline is -40000** (pptxgenjs's
-  value; MEASURED, `TE3x`), deeper than PowerPoint's own subscript
-  (UNVERIFIED in PowerPoint: the manual flow §42 opens the file).
+- ~~**The subscript baseline of a plain PowerPoint file is -40000**~~ (pptxgenjs's
+  value; MEASURED, `TE3x`). **Fixed on 2026-12-25**: it stands where the
+  sheet has it, as in a dressed file
+  (`docs/bugs/2026-12-24-powerpoint-text-looser-than-the-poster.md`).
 
 ### Queued by record 36 (select and move like PowerPoint, 2026-10-16)
 

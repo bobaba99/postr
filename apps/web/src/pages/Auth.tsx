@@ -22,6 +22,10 @@
  * 409 already_subscribed (a stale client), the same friendly message is
  * shown rather than the generic checkout failure.
  *
+ * Somebody whose purchase is still on its way gets the page that says so
+ * (/billing/success) in place of a second checkout: the browser's Back
+ * button leads from there to this page, which opens one by itself.
+ *
  * In English at /auth and in French at /auth/fr, query kept (fix 26):
  * the copy is in i18n/auth.ts. A French visitor's checkout opens in French
  * (createCheckout's `lang`). Supabase sends a French e-mail sign-up's
@@ -51,6 +55,7 @@ import {
   type ConsentChoice,
 } from '@/data/consent';
 import { isAlreadySubscribedError } from '@/data/billing';
+import { paidPurchase } from '@/data/purchase';
 import { refundLineFor } from '@/data/refundCopy';
 import { usePlan } from '@/hooks/usePlan';
 import { AUTH_COPY } from '@/i18n/auth';
@@ -168,10 +173,16 @@ export default function Auth() {
     async (sku: CheckoutPlan): Promise<boolean> => {
       if (checkoutStartedRef.current) return true;
       checkoutStartedRef.current = true;
+      if (paidPurchase()) {
+        navigate(localizedPath('/billing/success', lang), { replace: true });
+        return true;
+      }
       setCheckingOut(true);
       setError(null);
       try {
-        await startCheckoutForPlan(sku, lang); // full-page redirect to Stripe
+        // Read now: right after a sign-in, `plan` still holds the visitor's.
+        const owned = await plan.refresh();
+        await startCheckoutForPlan(sku, owned, lang); // full-page redirect to Stripe
         return true;
       } catch (err) {
         // The server refused a second term (P0-2). Confirm against a fresh
@@ -205,7 +216,7 @@ export default function Auth() {
         return false;
       }
     },
-    [intentFromUrl, plan, lang, c],
+    [intentFromUrl, plan, lang, c, navigate],
   );
 
   // If ?guest=1, auto-trigger guest login — but NEVER when a paid checkout

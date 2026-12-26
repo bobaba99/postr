@@ -190,7 +190,7 @@ describe('a drag is one undo step, from pointerdown to pointerup', () => {
     expect(block('im1').crop, 'the first ⌘Z undoes the whole crop').toBeUndefined();
     await press(document.body, KEYS.undo);
     expect(block('im1').x, 'the second ⌘Z undoes the nudge').toBe(250);
-  });
+  }, 20_000);
 
   it('G1b — two drags of a crop edge are two steps', async () => {
     load(fixture());

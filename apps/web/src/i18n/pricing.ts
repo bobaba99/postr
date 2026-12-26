@@ -20,14 +20,15 @@ const en = {
   eyebrow: 'Pricing',
   titleLead: 'Free to build.',
   titleAccent: 'Pay only to take it further.',
-  lead: 'Build and print free. Pay only for editable PowerPoint exports.',
+  lead: 'Build and print free. Pay to save a PDF with Glow up, our one-click design by topic, or an editable PowerPoint file.',
   sectionTitle: 'Choose your export access',
   recommended: 'Recommended',
   alreadyOwned: 'You already have an active term.',
   manageIt: 'Manage it',
+  onItsWay: 'Your purchase is on its way. It appears in your account as soon as Stripe confirms the payment.',
   whatsIncluded: 'What’s included',
   refundLead:
-    'A term is refundable in full within 14 days of a charge if you haven’t taken a paid export. A pack is refundable in full until you use an export credit. Full details in the',
+    'A term is refundable in full within 14 days of a charge if you haven’t taken a paid export: a PDF saved with Glow up or a PowerPoint file. A pack is refundable in full until you use an export credit. Full details in the',
   refundLink: 'refund terms',
   refundTail: '.',
   free: {
@@ -36,8 +37,8 @@ const en = {
     cadence: 'always',
     cta: 'Start free',
     forWho: 'For posters you print or present.',
-    condition: 'Includes a “made with postr.sh” credit.',
-    features: ['Unlimited editing and every design tool.', 'Print-ready PDF, saved from your browser.'] as readonly [
+    condition: 'The plain PDF carries small “made with postr.sh” marks.',
+    features: ['Unlimited editing with every design tool, and Glow up free to try.', 'Plain print-ready PDF, saved from your browser.'] as readonly [
       string,
       string,
     ],
@@ -48,9 +49,9 @@ const en = {
     cadence: 'every 4 months',
     taxNote: '+ applicable taxes',
     cta: 'Get the term',
-    forWho: 'For unlimited editable exports while your term runs.',
+    forWho: 'For unlimited Glow up PDFs and PowerPoint files while your term runs.',
     condition: 'Renews every four months. Cancel anytime.',
-    features: ['PowerPoint exports with no watermark.', 'No export limit while your term is active.'] as readonly [
+    features: ['PDFs with Glow up for every poster, with no visible Postr marks.', 'Editable PowerPoint files, Glow up included, with no visible Postr marks.'] as readonly [
       string,
       string,
     ],
@@ -58,12 +59,12 @@ const en = {
   pack: {
     name: 'Export pack',
     price: 'CA$9.99',
-    cadence: 'one-time · 3 exports',
+    cadence: 'one-time · 3 credits',
     taxNote: '+ applicable taxes',
     cta: 'Get the pack',
-    forWho: 'For a few editable exports without a subscription.',
+    forWho: 'For a few posters with no visible Postr marks and no subscription.',
     condition: 'One-time purchase. Credits never expire.',
-    features: ['Three PowerPoint exports.', 'Purchased exports have no watermark.'] as readonly [string, string],
+    features: ['1 credit unlocks one poster’s PDF with Glow up for good.', 'Or 1 credit saves one PowerPoint file, Glow up included.'] as readonly [string, string],
   },
 };
 
@@ -73,14 +74,15 @@ const fr: PricingCopy = {
   eyebrow: 'Tarifs',
   titleLead: 'Gratuit pour créer.',
   titleAccent: 'Payez seulement pour aller plus loin.',
-  lead: 'Créez et imprimez gratuitement. Payez seulement les exportations PowerPoint modifiables.',
+  lead: 'Créez et imprimez gratuitement. Payez pour enregistrer un PDF avec «\u00a0Glow up\u00a0», notre habillage en un clic selon le sujet, ou un fichier PowerPoint modifiable.',
   sectionTitle: 'Choisissez votre accès à l’exportation',
   recommended: 'Recommandé',
   alreadyOwned: 'Vous avez déjà un forfait à terme actif.',
   manageIt: 'Le gérer',
+  onItsWay: 'Votre achat est en route. Il apparaîtra dans votre compte dès que Stripe aura confirmé le paiement.',
   whatsIncluded: 'Ce qui est inclus',
   refundLead:
-    'Un forfait à terme est remboursable intégralement dans les 14\u00a0jours suivant une facturation si vous n’avez fait aucune exportation payante. Un lot est remboursable intégralement jusqu’à ce que vous utilisiez un crédit d’exportation. Tous les détails se trouvent dans les',
+    'Un forfait à terme est remboursable intégralement dans les 14\u00a0jours suivant une facturation si vous n’avez fait aucune exportation payante\u00a0: un PDF enregistré avec «\u00a0Glow up\u00a0» ou un fichier PowerPoint. Un lot est remboursable intégralement jusqu’à ce que vous utilisiez un crédit d’exportation. Tous les détails se trouvent dans les',
   refundLink: 'conditions de remboursement',
   refundTail: '.',
   free: {
@@ -89,10 +91,10 @@ const fr: PricingCopy = {
     cadence: 'toujours',
     cta: 'Commencer gratuitement',
     forWho: 'Pour les affiches que vous imprimez ou présentez.',
-    condition: 'Comprend la mention «\u00a0made with postr.sh\u00a0».',
+    condition: 'Le PDF simple porte de petites mentions «\u00a0made with postr.sh\u00a0».',
     features: [
-      'Modification illimitée et tous les outils de conception.',
-      'PDF prêt à imprimer, enregistré depuis votre navigateur.',
+      'Modification illimitée avec tous les outils de conception, et «\u00a0Glow up\u00a0» à essayer gratuitement.',
+      'PDF simple prêt à imprimer, enregistré depuis votre navigateur.',
     ],
   },
   term: {
@@ -101,22 +103,22 @@ const fr: PricingCopy = {
     cadence: 'tous les 4\u00a0mois',
     taxNote: '+ taxes applicables',
     cta: 'Obtenir le forfait à terme',
-    forWho: 'Pour des exportations modifiables illimitées pendant votre forfait à terme.',
+    forWho: 'Pour des PDF avec «\u00a0Glow up\u00a0» et des fichiers PowerPoint illimités pendant votre forfait à terme.',
     condition: 'Se renouvelle tous les quatre mois. Annulable en tout temps.',
     features: [
-      'Exportations PowerPoint sans filigrane.',
-      'Aucune limite d’exportation tant que votre forfait à terme est actif.',
+      'PDF avec «\u00a0Glow up\u00a0» pour toutes vos affiches, sans mention visible de Postr.',
+      'Fichiers PowerPoint modifiables, «\u00a0Glow up\u00a0» compris, sans mention visible de Postr.',
     ],
   },
   pack: {
     name: 'Lot d’exportation',
     price: '9,99\u00a0$\u00a0CA',
-    cadence: 'achat unique · 3\u00a0exportations',
+    cadence: 'achat unique · 3\u00a0crédits',
     taxNote: '+ taxes applicables',
     cta: 'Obtenir le lot',
-    forWho: 'Pour quelques exportations modifiables sans abonnement.',
+    forWho: 'Pour quelques affiches sans mention visible de Postr et sans abonnement.',
     condition: 'Achat unique. Les crédits n’expirent jamais.',
-    features: ['Trois exportations PowerPoint.', 'Les exportations achetées n’ont pas de filigrane.'],
+    features: ['1\u00a0crédit débloque pour de bon le PDF d’une affiche avec «\u00a0Glow up\u00a0».', 'Ou 1\u00a0crédit donne un fichier PowerPoint, «\u00a0Glow up\u00a0» compris.'],
   },
 };
 

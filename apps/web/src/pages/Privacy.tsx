@@ -32,7 +32,7 @@ import { PublicHeader } from '@/components/PublicHeader';
 import { STATIC_ROUTE_META } from '@/seo/siteMeta';
 import { useDocumentMeta } from '@/seo/useDocumentMeta';
 
-const LAST_UPDATED = 'October 6, 2026';
+const LAST_UPDATED = 'December 24, 2026';
 const CONTACT_EMAIL = 'support@resila.ai';
 
 export default function Privacy() {
@@ -132,7 +132,7 @@ export default function Privacy() {
             ],
             [
               'When you buy a plan',
-              'Your plan, export credits, subscription status, the date of your first paid export, any refunds, and the Stripe customer and subscription identifiers linked to your account.',
+              'Your plan, export credits, the posters you unlock Glow up on and when, subscription status, the dates of your first and latest paid exports, any refunds, and the Stripe customer and subscription identifiers linked to your account.',
               'You pay on Stripe’s own pages, and Stripe tells our API what you bought. Stripe collects your payment details; we never see your card number. Only if you buy a plan.',
             ],
             [
@@ -210,7 +210,7 @@ export default function Privacy() {
             [
               'Stripe',
               'Takes payments and runs subscriptions through its merchant-of-record service, which also calculates and collects tax.',
-              'From our API when you start a checkout: your email address and account identifier. On Stripe’s own pages: your payment details. Only if you buy a plan.',
+              'From our API when you start a checkout: your email address and account identifier, and the poster’s identifier when you start from a poster with Glow up. On Stripe’s own pages: your payment details. Only if you buy a plan.',
             ],
             [
               'Google',
@@ -296,7 +296,7 @@ export default function Privacy() {
           cookies. It keeps a few items in your browser’s storage: your sign-in session,
           a marker that notices when the same poster is open in two tabs, short-lived
           values for the open tab, and settings and notes you create, such as saved
-          styles, palettes, scratch-pad notes, the plotting scripts you put into the
+          styles, palettes, Glow up looks, scratch-pad notes, the plotting scripts you put into the
           figure check and your profile details. We use them only to run features you
           use. The{' '}
           <Link to="/cookies" className="text-[#7c6aed] underline">
@@ -373,6 +373,10 @@ export default function Privacy() {
               'Until you delete your account. Deleting a poster does not delete these files.',
             ],
             ['Logos in your logo library', 'Until you delete the logo or your account.'],
+            [
+              'The record of the posters you unlock Glow up on',
+              'Until you delete your account. When you delete a poster, the record keeps the date and drops the poster.',
+            ],
             [
               'Images sent for import or design copying',
               'Put in temporary storage for the language model to read, and deleted by the app when that step ends. Any that fail to delete stay until you delete your account.',

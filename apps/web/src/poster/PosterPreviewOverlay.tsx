@@ -51,6 +51,8 @@ import type { Block, PosterDoc } from '@postr/shared';
 import { BlockFrame } from './blocks';
 import { posterSizeLabel } from './constants';
 import type { CitationStyleKey } from './citations';
+import { LookLayer } from '@/glowup/LookLayer';
+import { blockColorsNow, useGlowUpStore } from '@/glowup/glowUpStore';
 
 export interface PosterPreviewOverlayProps {
   doc: PosterDoc;
@@ -101,6 +103,9 @@ export function PosterPreviewOverlay({
   onExit,
   onPrint,
 }: PosterPreviewOverlayProps) {
+  // The poster's look, as the editor behind drew it last (Glow up).
+  const lookColors = useGlowUpStore(blockColorsNow);
+
   // Escape is what every full-screen overlay trains people to press,
   // and this one had no keyboard exit at all.
   useEffect(() => {
@@ -166,11 +171,13 @@ export function PosterPreviewOverlay({
             position: 'relative',
           }}
         >
+          <LookLayer width={cW} height={cH} sheetName="preview" />
           {doc.blocks.map((b: Block) => (
             <BlockFrame
               key={b.id}
               block={b}
               palette={doc.palette}
+              look={lookColors}
               fontFamily={fontFamily}
               styles={doc.styles}
               headingStyle={doc.headingStyle}

@@ -43,11 +43,11 @@ Built from these inputs in this folder:
 | 2 | Header | Type the title into the empty title block. Add authors and institutions in the Authors tab. Insert a logo. | The authors block on the canvas is drawn from the Authors tab (inv 2.11) | "Click to add title", Insert › Pictures |
 | 3 | Text | Type or paste each section into the empty text blocks, which show grey prompts that never print (§3.1). Insert › Heading or Text for more. | Pasted text takes the poster's font and size (inv 2.4). Headings number themselves in reading order (§3.5). | "Click to add text", Ctrl+V |
 | 4 | Figures and tables | Paste, drop or upload each figure. Paste each table from Excel or Word, or type over the sample table. Type a caption. | Figures keep their shape. "Figure N." and "Table N." number themselves in reading order (§3.5). | Ctrl+V a picture, Insert › Table, paste cells |
-| 5 | References | Import a `.bib` or `.ris` file, paste a list, or type them. | APA 7 for typed and imported references; pasted ones show as pasted; sorted A–Z (§3.2) | None: in PowerPoint they are typed by hand |
+| 5 | References | Import a `.bib` or `.ris` file, paste a list, or type them. | APA 7 for typed and imported references; pasted ones keep their words, with italics where they are in APA style; in APA's order (§3.2) | None: in PowerPoint they are typed by hand |
 | 6 | Arrange and check | Drag and resize where needed, or press Auto-Arrange. Fix what the Issues tab lists. | Every drag lands on a ½ in grid (§3.5). Issues lists overflow, overlap, empty blocks, empty figures, and template text or sample numbers still in place (§3.12). | Drag, handles, arrow keys |
 | 7 | Export | Save PDF (top bar or Export tab, or ⌘P), or PowerPoint (paid). | The PDF page is the poster's size (inv 7.1). | File › Export › Create PDF, Ctrl+P |
 
-Theme and text size can change at any step. Each is one control (§3.6, §3.7).
+Theme and text size can change at any step. Each is one control (§3.6, §3.7). Glow up dresses the finished poster in one click, before the export or at any time (§3.15); a poster goes from blank to PDF without it.
 
 ---
 
@@ -110,7 +110,7 @@ If D2 is answered "sidebar only", Text size sits at the top of Design and Save P
 | Image | Insert › Image, paste, or drop (§3.3) | Keeps its shape. "Replace image" on the handle row. Image files up to 10 MB (`INSPECTED poster/blocks.tsx:97, 107-125`). Each image block has its own stored file (§3.3 D). | Crop, stretch, rotate (hidden) |
 | Logo | Insert › Logo, or "+ Logo" in the Authors tab (`INSPECTED poster/Sidebar.tsx:730`). One user logo per poster: pressing it again selects that logo (inv 2.1). | Presets with search, My Logos, Upload (inv 2.7). The locked credit mark does not count as the logo (change, see below). | A second logo: use an image block |
 | Table | Insert › Table (3 × 3, APA 3-line borders), or paste on the canvas (§3.3) | Type in cells; Tab and arrows move; Tab in the last cell adds a row (change, `PPT`; today it does nothing, `INSPECTED poster/blocks.tsx:628-638`). A paste fills the table and grows it (inv 2.8). Format › Rows and Columns add or remove a row or column at the end (`INSPECTED poster/Sidebar.tsx:3475-3510`; D5). | Insert or delete at a position, merge, border styles, column widths (Later, owner 2026-10-07) |
-| References | Insert › References. Content comes from the References tab (inv 2.13, 2.14). | Import `.bib`/`.ris`, paste and Parse, or type 4 fields. Shown in APA 7; sorted A–Z by first author. The style menu is hidden (change; D9). | `.enw` files; in-text citation links; numbered styles (Vancouver, IEEE) |
+| References | Insert › References. Content comes from the References tab (inv 2.13, 2.14). | Import `.bib`/`.ris`, paste and Parse, or type the fields of an article, a chapter or another work. Shown in APA 7, in APA's order. The style menu is hidden (change; D9). | `.enw` files; in-text citation links; numbered styles (Vancouver, IEEE) |
 | Chart | Hidden (D1). Chart blocks already on a poster still draw and print. | — | Making charts in Postr |
 | Credit mark | Added automatically and locked (inv 2.17) | Delete refuses it with a toast. The paid PowerPoint export removes it. | — |
 
@@ -118,7 +118,7 @@ If D2 is answered "sidebar only", Text size sits at the top of Design and Save P
 
 **Title and authors come back through Insert.** Delete removes any block that is not locked (`INSPECTED export/blockLock.ts:66-82`), and Insert has no Title or Authors entry today (`INSPECTED poster/Sidebar.tsx:4164-4172`). After a reload, a deleted title can only return through a layout pick, which replaces every block. Rule (change): Insert lists Title and Authors only while the poster has none. They go where the layouts put them: top, full width (`INSPECTED poster/templates.ts:50-51`). Delete stays plain, as PowerPoint deletes placeholders.
 
-**References.** The parser stores each pasted reference's own text (`INSPECTED apps/api/src/import.ts:71, 1131`; `poster/Sidebar.tsx:1476-1494, 2034`), and every style shows that text verbatim, adding only a number for Vancouver and IEEE (`INSPECTED poster/citations.ts:49-62`). The sort is A–Z for every style (`INSPECTED poster/PosterEditor.tsx:710-712`), so a Vancouver or IEEE list comes out alphabetised and numbered. The style is component state that falls back to APA 7 on reload (`INSPECTED poster/PosterEditor.tsx:713`; reload UNVERIFIED). Rule (change): hide the menu; typed and imported references show in APA 7; pasted ones show as pasted. Nothing is stored, so `PosterDoc` gets no new field. Drop `.enw` from the file picker, since nothing parses it (inv finding 9).
+**References.** The parser stores each pasted reference's own text (`INSPECTED apps/api/src/import.ts:71, 1131`; `poster/Sidebar.tsx:1476-1494, 2034`), and every style shows that text verbatim, adding only a number for Vancouver and IEEE (`INSPECTED poster/citations.ts:49-62`). The sort is A–Z for every style (`INSPECTED poster/PosterEditor.tsx:710-712`), so a Vancouver or IEEE list comes out alphabetised and numbered. The style is component state that falls back to APA 7 on reload (`INSPECTED poster/PosterEditor.tsx:713`; reload UNVERIFIED). Rule (change): hide the menu; typed and imported references show in APA 7; pasted ones show as pasted. Nothing is stored, so `PosterDoc` gets no new field. Drop `.enw` from the file picker, since nothing parses it (inv finding 9). **Since 2026-12-25** (`docs/features/2026-12-25-references-in-apa-7.md`): entries follow APA 7 in full, with real italics; a reference can have a kind, volume, issue, pages, editors, publisher and link, all optional; a pasted entry keeps its words and gets APA's italics; the list stands in APA's order; the picker takes `.bib`, `.bibtex` and `.ris`.
 
 **Check before building** (UNVERIFIED): whether a pasted numbered list ("1. Smith…") keeps its number in the stored text. If it does, the A–Z sort puts the numbers out of order; strip a leading number on paste, as the fallback splitter already does (`INSPECTED poster/Sidebar.tsx:2001`).
 
@@ -399,11 +399,12 @@ At today's default ratios (title 2.8 × body, heading 1.6 × body), the bottom s
 | Save PDF (top bar or Export), Preview › Print / Save PDF, or ⌘P / Ctrl+P in the editor | All call one print function (change; OF-07, and ⌘P is new). |
 | Before printing | The selection is cleared (change; OF-08). The editor stays visible while Postr measures. |
 | The print page | Its page is the poster's size (inv 7.1). It sets `print-color-adjust: exact` (and the `-webkit-` form), so backgrounds print without the "Background graphics" box (change; knowledge, UNVERIFIED per browser). |
-| The print window | It holds the only list of print-dialog steps: Save as PDF, Margins None, and the paper size if the dialog asks. The sidebar says one line: "Your browser's print window opens. Choose Save as PDF." |
+| The print window | It holds the only list of print-dialog steps: Save as PDF, Margins None, and the paper size if the dialog asks. The sidebar says one line: "When your browser's print window opens, choose Save as PDF." |
 | The browser blocks the window | Today's alert (inv 7.1). Unchanged. |
-| The credit line | On every free PDF (inv 7.1). Unchanged; owner policy (OF-16). |
-| PowerPoint (.pptx) | Paid. Unchanged: posters over 56 in on a side export at half size; over 112 in the button is off (inv 7.2). |
-| A chart block in PowerPoint | A picture of the chart as the editor draws it, at its box, in the poster's font: 300 px per printed inch, fewer for a chart over about 186 sq in (the picture is at most 4096² px; a chart filling a 48 × 36 in poster gets about 110); its caption and note are text boxes; a chart that cannot be drawn is left out and the Export tab says so. The pictures are copied from the poster as the editor shows it, so the export waits, up to 10 s, while a chart is still drawing or Preview hides the poster (back in the editor within the wait, the file comes); past that nothing is exported and nothing spent, and the Export tab says "A chart is still drawing, so nothing was exported. Try again in a moment." or "The poster was hidden in Preview, so its charts could not be copied and nothing was exported. Try again." Leaving the editor during the wait exports nothing and spends nothing. (Record 31, `docs/fixes/31-exports-charts.md`, and its review rounds 1 and 2; built after the owner kept chart blocks, 2026-10-07; native editable charts are Later.) |
+| The credit line | On every plain PDF, which is free. A PDF saved with Glow up is paid and carries none (§3.15; owner, 2026-12-24; OF-16). |
+| The poster wears a look that nobody has paid for | "Save this poster" asks first: with Glow up, or plain and free (§3.15). |
+| PowerPoint (.pptx) | Paid. A poster that wears a look has it in the file too, as PowerPoint's own shapes behind the words (§3.15). Unchanged: posters over 56 in on a side export at half size; over 112 in the button is off (inv 7.2). |
+| A chart block in PowerPoint | A picture of the chart as the editor draws it, at its box, in the poster's font: 300 px per printed inch, fewer for a chart over about 186 sq in (the picture is at most 4096² px; a chart filling a 48 × 36 in poster gets about 110); its caption and note are text boxes; a chart that cannot be drawn is left out and the Export tab says so. The pictures are copied from the poster as the editor shows it, so the export waits, up to 10 s, while a chart is still drawing or Preview hides the poster (back in the editor within the wait, the file comes); past that nothing is exported and nothing spent, and the Export tab says "A chart is still drawing, so nothing was exported. Try again in a moment." or "The poster was hidden in Preview, so it could not be copied and nothing was exported. Try again." Leaving the editor during the wait exports nothing and spends nothing. (Record 31, `docs/fixes/31-exports-charts.md`, and its review rounds 1 and 2; built after the owner kept chart blocks, 2026-10-07; native editable charts are Later.) |
 | An empty block in any export | The editor's hints ("+ Upload figure", "Add references in Refs tab →", "Add authors in sidebar →", "+ Logo", a chart's loading or failure message) never reach the PDF, the thumbnail or the PowerPoint file: an empty figure, logo, authors, references or chart block prints as empty space (record 31; §3.1 rule 6's rule for prompts). Numbering is not a hint and still prints: an empty heading keeps its section number ("1.") in the PDF and the PowerPoint file, and an empty figure with a caption place keeps its "Figure N." label in the PDF (the PowerPoint file leaves that figure out, so its later numbers skip one). Whether these print is an owner question (record 31 §10). |
 
 **Check before building** (UNVERIFIED): which of Chrome, Edge, Safari and Firefox make a PDF page of the poster's size, and whether Chrome still offers a paper size once `@page` size is set. Write the result into the print window's steps; the docs record none.
@@ -440,6 +441,34 @@ Correction (lead, 2026-10-07): an earlier draft hid this on the reading that the
 | A table whose cells all still equal the template's sample (`INSPECTED poster/templates.ts:73`) | Warning: "This table still has the sample numbers." | Change |
 
 **Out of scope:** spelling; a readability score; checking text against the guideline sizes.
+
+---
+
+### 3.15 Glow up: one click dresses the poster
+
+**Copies** (`PPT`): Designer's finished looks on the Design tab; Design › Variants for the colors. In PowerPoint a design moves things; here the layout stays.
+
+Added 2026-12-24 (owner: "Build it"). Feature documents `docs/features/2026-12-24-glow-up.md`, `docs/features/2026-12-24-glow-up-in-powerpoint.md` (owner: "yes it needs to work with the export too") and `docs/features/2026-12-24-new-graphics-and-colors.md`; switch `GLOW_UP_ENABLED`.
+
+| When | Then |
+|---|---|
+| The Glow up tab on a plain poster | It opens with one button, "Glow up my poster", and changes nothing by itself. The button puts on Day in the topic the title names, as one undo step. A title about a grave illness, a death or violence gets Quiet. |
+| What a look may change | It adds shapes under the blocks and changes the colors of the title, names, headings, heading lines and charts. Fonts, sizes, places and line breaks stay. |
+| The title changes | The topic follows, until the person picks one. |
+| A look, a topic, a color, a piece | One click each, one undo step each. "Reset my changes" takes back the colors, the drawings and the pieces; the look and the topic stay. Original is the plain poster. |
+| New graphics, New colors | Other drawings of the same topic, or another set of colors that go together, as often as somebody clicks. Words, figures and layout stay. |
+| Main, Dark or Charts was picked by hand, or its lock is closed | "New colors" keeps that color and chooses the others to go with it. |
+| Somebody wants one certain drawing | An opened piece in the Pieces tab shows a small picture of each; a click puts it on the poster. |
+| A click on the poster while the panel is open | On a piece: picks it. On a word, a figure, a table or a logo: picks the block, as always. |
+| Save as mine | The look, to put on other posters, in this browser. At most 24. |
+| Save PDF, the look is paid for (the term runs, or a credit unlocked this poster) | Prints with the look, and without Postr's marks. |
+| Save PDF, nobody has paid yet | "Save this poster": buy or use a credit, or save the plain PDF for free. The look stays on the poster either way. |
+| PowerPoint (.pptx) of a dressed poster | The slide shows the poster as it is in the editor. Each piece of the look is a group of shapes with its name, to move, recolor or delete, and the words stay text. One credit saves one file, with or without a look; unlocking a poster's PDF is separate. |
+| A saved look is broken, or from a newer version | Each unreadable part falls back to its default; the poster always opens. |
+
+**Bulk control:** the whole look is one click; colors change for all pieces at once, and so do the drawings.
+
+**Out of scope (Later):** a lock for single drawings; drawings uploaded by the person; saved looks that follow the account to another computer.
 
 ---
 
@@ -518,7 +547,8 @@ KEEP = in the MVP as it is. SIMPLIFY = in the MVP, cut down or fixed as stated. 
 | 6.3 | Autosave and status pill | SIMPLIFY | Retry on failure (OF-05); ⌘S saves now (§3.9). |
 | 6.4 | Versions | SIMPLIFY | Made only from the Versions tab, not by ⌘S (§3.9; D8). |
 | 6.5 | Two-tab and leave warnings | KEEP | Automatic. |
-| 7.1 | Save PDF | SIMPLIFY | One print path for every entry, ⌘P included; backgrounds print by themselves; one set of steps; nothing selected (§3.10). |
+| 7.1 | Save PDF | SIMPLIFY | One print path for every entry, ⌘P included; backgrounds print by themselves; one set of steps; nothing selected (§3.10). A dressed poster asks first unless it is paid for (§3.15). |
+| new | Glow up | ADD | One click after the work is done; free to try, paid to save (§3.15; owner, 2026-12-24). |
 | 7.2 | PowerPoint (.pptx), paid | KEEP | The way back to PowerPoint. |
 | 7.3 | LaTeX | HIDE | Already off (`features.ts:84`). |
 | 7.4 | Save as `.postr` | HIDE | A backup with no import is a dead end (D3). |
@@ -639,7 +669,7 @@ Only product direction is here. Each has a recommended default; silence means th
 | D6 | Auto-Arrange: tidy within columns, or even out the columns? | **Tidy within columns** (§3.5 C). Blocks keep their column and order, so section numbers never change and the result is predictable. | Even out: blocks flow from column to column in reading order to balance heights. Numbers still hold, but blocks move between columns and the rule needs a page-break rule for headings. |
 | D7 | When Auto-Arrange cannot fit, may it shrink the text, and the title with it? | **Yes, through A−**: all four levels together, one step at a time, never below body 28 pt (title 78 pt at default ratios). | "Never": Auto-Arrange only arranges, and Issues lists the overflow. "Today's": body and heading only, down to 22 pt, below the code's own guideline. |
 | D8 | What does ⌘S / Ctrl+S do? | **Save now**, as in PowerPoint (§3.9). Versions are made only from the Versions tab. | Keep "save a version": ⌘S then needs a cap and a message at 20, or it fills the store and stops Restore. |
-| D9 | References: keep the 4-style menu? | **Hide it.** Typed and imported references show in APA 7; pasted ones show as pasted, which is what happens today in every style. No new stored field. | Keep it: store the style in the poster, and number Vancouver and IEEE in the order entered instead of A–Z. |
+| D9 | References: keep the 4-style menu? | **Hide it.** Typed and imported references show in APA 7; pasted ones show as pasted, which is what happens today in every style. No new stored field for the style. (2026-12-25: a pasted entry in APA style gets its italics; its words stay.) | Keep it: store the style in the poster, and number Vancouver and IEEE in the order entered instead of A–Z. |
 | D10 | Theme: one list that sets palette and font together, as PowerPoint's Themes gallery does? | **Later.** Keep today's two pickers (palette, font) for the MVP. | Now: design about 8 named themes (palette plus font) and replace both pickers with one. |
 
 Treated as decided, not asked:
@@ -647,6 +677,7 @@ Treated as decided, not asked:
 - Pasted text loses its colour and highlight, so the theme wins (principle 4).
 - Heading, figure and table numbers follow the reading order and change live (§3.5 A).
 - New blocks start empty and show grey prompts that never print, as PowerPoint's placeholders do (§3.1).
+- Glow up (owner, 2026-12-24): every look is free to try; a PDF with the look takes the term, or one pack credit per poster for good; Day comes first; Postr's marks leave a PDF saved with Glow up; the plain PDF stays free; a PowerPoint file has the look in it (§3.15).
 
 ---
 

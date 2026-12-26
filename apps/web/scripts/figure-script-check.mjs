@@ -189,7 +189,7 @@ const MARKER = 'ZQ7MARK';
 const SCRIPT = `# ${MARKER} response figure\n${fs.readFileSync(path.join(HERE, 'fixtures/checker-corpus/ctl-fontsize.py'), 'utf8')}`;
 const VIEWPORT = { width: 1440, height: 900 };
 const CODE_LABEL = 'Your R or Python plotting code';
-const RAIL_TABS = ['layout', 'style', 'authors', 'insert', 'edit block', 'references', 'issues', 'versions', 'export'];
+const RAIL_TABS = ['layout', 'style', 'authors', 'insert', 'edit block', 'references', 'issues', 'versions', 'glow up', 'export'];
 const BLOCK_TYPES = ['image', 'title', 'authors', 'heading', 'text', 'table', 'references', 'logo'];
 
 // ---------------------------------------------------------------- readings

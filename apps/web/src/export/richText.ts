@@ -16,6 +16,8 @@
  * Unknown `<` sequences are treated as literal text, so legacy
  * plain-text content like "x < y" survives unmangled.
  */
+import { mix } from '@/glowup/drawing/colors';
+import { listsAsShown, oneListAtATime, type ListPlace, type ListWalker, type OpenText, type ShownListPlace } from './listWalker';
 
 export interface RichRun {
   text: string;
@@ -31,12 +33,13 @@ export interface RichRun {
   highlight: string | null;
 }
 
-export interface RichParagraph {
+export interface RichParagraph extends ListPlace {
   runs: RichRun[];
-  /** Set when the paragraph is a list item. */
-  list: 'ordered' | 'unordered' | null;
-  /** 1-based number within its ordered list, null otherwise. */
-  listIndex: number | null;
+}
+
+/** A line of a text, with its place in the lists as the poster shows them. */
+export interface ShownLine extends ShownListPlace {
+  runs: RichRun[];
 }
 
 interface StyleState {
@@ -61,8 +64,8 @@ const INITIAL_STATE: StyleState = {
   highlight: null,
 };
 
-/** Browser default `<mark>` background. */
-const MARK_HIGHLIGHT = '#FFFF00';
+/** How a browser shows the words of a `<mark>`, whatever color the words around them have. */
+const MARKED = { highlight: '#FFFF00', color: '#000000' };
 
 /**
  * Tags the sanitizer can emit, plus `div` and `p` — anything else is
@@ -171,7 +174,7 @@ function applyTag(state: StyleState, tag: ParsedTag): StyleState {
     case 'del':
       return { ...state, strike: true };
     case 'mark':
-      return { ...state, highlight: MARK_HIGHLIGHT };
+      return { ...state, ...MARKED };
     case 'sub':
       return { ...state, sub: true };
     case 'sup':
@@ -180,8 +183,8 @@ function applyTag(state: StyleState, tag: ParsedTag): StyleState {
       const { color, highlight } = parseSpanStyle(tag.attrs);
       return {
         ...state,
-        color: color ?? state.color,
-        highlight: highlight ?? state.highlight,
+        color: readColor(color) ? color : state.color,
+        highlight: paintedOn(highlight, state.highlight),
       };
     }
     default:
@@ -200,13 +203,17 @@ const STYLE_TAGS = new Set([
  * table cell saved before fix 27). Trailing empty
  * paragraphs are dropped; empty input returns [].
  */
-export function parseRichText(html: string): RichParagraph[] {
-  const paragraphs: RichParagraph[] = [];
+export const parseRichText = (html: string): RichParagraph[] => readRichText(html, oneListAtATime);
+
+/** The lines of a text, with its lists as the poster shows them, for PowerPoint files. */
+export const linesAsShown = (html: string): ShownLine[] => readRichText(html, listsAsShown);
+
+function readRichText<Place extends ListPlace>(
+  html: string,
+  walkLists: (text: OpenText) => ListWalker<Place>,
+): (Place & { runs: RichRun[] })[] {
+  const paragraphs: (Place & { runs: RichRun[] })[] = [];
   let runs: RichRun[] = [];
-  let currentList: 'ordered' | 'unordered' | null = null;
-  let currentListIndex: number | null = null;
-  let inListItem = false;
-  let olCounter = 1;
 
   /** Style stack — index 0 is the base state. */
   const stack: Array<{ tag: string; state: StyleState }> = [
@@ -215,13 +222,10 @@ export function parseRichText(html: string): RichParagraph[] {
   const top = (): StyleState => stack[stack.length - 1]!.state;
 
   const flushParagraph = () => {
-    paragraphs.push({
-      runs,
-      list: inListItem ? currentList : null,
-      listIndex: inListItem && currentList === 'ordered' ? currentListIndex : null,
-    });
+    paragraphs.push({ runs, ...lists.placeOfLine() });
     runs = [];
   };
+  const lists = walkLists({ hasWords: () => runs.length > 0, endLine: flushParagraph });
 
   const pushText = (raw: string) => {
     if (!raw) return;
@@ -271,31 +275,15 @@ export function parseRichText(html: string): RichParagraph[] {
     }
 
     if (tag.name === 'ol' || tag.name === 'ul') {
-      if (!tag.closing) {
-        if (runs.length > 0) flushParagraph();
-        currentList = tag.name === 'ol' ? 'ordered' : 'unordered';
-        olCounter = tag.name === 'ol' ? parseOlStart(tag.attrs) : 1;
-      } else {
-        if (inListItem) {
-          flushParagraph();
-          inListItem = false;
-        }
-        currentList = null;
-        currentListIndex = null;
-      }
+      if (tag.closing) lists.closeList();
+      else if (tag.name === 'ol') lists.openList('ordered', parseOlStart(tag.attrs));
+      else lists.openList('unordered', 1);
       continue;
     }
 
     if (tag.name === 'li') {
-      if (!tag.closing) {
-        if (inListItem || runs.length > 0) flushParagraph();
-        inListItem = true;
-        currentListIndex = olCounter;
-        olCounter += 1;
-      } else {
-        flushParagraph();
-        inListItem = false;
-      }
+      if (tag.closing) lists.closeItem();
+      else lists.openItem();
       continue;
     }
 
@@ -314,7 +302,7 @@ export function parseRichText(html: string): RichParagraph[] {
     }
   }
 
-  if (runs.length > 0 || inListItem) flushParagraph();
+  lists.endText();
 
   // Drop trailing empty paragraphs (a dangling <br> shouldn't emit
   // an empty line in the export).
@@ -324,7 +312,7 @@ export function parseRichText(html: string): RichParagraph[] {
   return paragraphs;
 }
 
-function isEmptyParagraph(p: RichParagraph): boolean {
+function isEmptyParagraph(p: Pick<RichParagraph, 'list' | 'runs'>): boolean {
   return p.list === null && p.runs.every((r) => r.text.length === 0);
 }
 
@@ -348,50 +336,47 @@ export function richTextToPlain(paragraphs: RichParagraph[]): string {
     .join('\n');
 }
 
-/**
- * Split citation-formatter output (`_italic_` marker dialect from
- * citations.ts) into italic/regular segments. Not HTML — a separate
- * tiny dialect used only by reference strings.
- */
-export function splitItalicMarkers(text: string): Array<{ text: string; italic: boolean }> {
-  const out: Array<{ text: string; italic: boolean }> = [];
-  const re = /_([^_]+)_/g;
-  let last = 0;
-  for (let m = re.exec(text); m !== null; m = re.exec(text)) {
-    if (m.index > last) out.push({ text: text.slice(last, m.index), italic: false });
-    out.push({ text: m[1]!, italic: true });
-    last = m.index + m[0].length;
-  }
-  if (last < text.length) out.push({ text: text.slice(last), italic: false });
-  return out;
+/** A color in the six digits that the files take, and how much of it covers what lies below: 0.4 for "#FFEB3B66". */
+export interface SeeThrough {
+  digits: string;
+  strength: number;
 }
 
+const inDigits = (...channels: number[]): string =>
+  channels.map((channel) => Math.round(Math.max(0, Math.min(255, channel))).toString(16).padStart(2, '0')).join('').toUpperCase();
+
 /**
- * Normalize a CSS color to a 6-digit uppercase hex string (no `#`),
- * the form both LaTeX `[HTML]` and PPTX hex options accept.
- * Alpha channels are dropped. Returns null for unparseable values.
+ * A color as the poster can have it: "#fe4", "#FFEB3B66", "rgb(255, 235, 59)", "rgba(100%, 92%, 23%, 40%)". Null for one
+ * that nobody can see, and for words such as "inherit", which leave what is there.
  */
-export function cssColorToHex6(value: string | null | undefined): string | null {
-  if (!value) return null;
-  const v = value.trim().toLowerCase();
-  const hexMatch = /^#([0-9a-f]{3,8})$/.exec(v);
-  if (hexMatch) {
-    const h = hexMatch[1]!;
-    if (h.length === 3 || h.length === 4) {
-      return (h[0]! + h[0]! + h[1]! + h[1]! + h[2]! + h[2]!).toUpperCase();
-    }
-    if (h.length === 6 || h.length === 8) {
-      return h.slice(0, 6).toUpperCase();
-    }
-    return null;
-  }
-  const rgbMatch = /^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)/.exec(v);
-  if (rgbMatch) {
-    const toHex = (raw: string): string => {
-      const n = Math.max(0, Math.min(255, Math.round(Number.parseFloat(raw))));
-      return n.toString(16).padStart(2, '0');
-    };
-    return (toHex(rgbMatch[1]!) + toHex(rgbMatch[2]!) + toHex(rgbMatch[3]!)).toUpperCase();
-  }
-  return null;
+export function readColor(css: string | null | undefined): SeeThrough | null {
+  const [, hex, parts] = /^(?:#([\da-f]+)|rgba?\(([^()]*)\))$/i.exec(css?.trim() ?? '') ?? [];
+  // the short form has each digit once
+  const pairs = hex && hex.length < 5 ? [...hex].map((digit) => digit + digit) : hex?.match(/..?/g);
+  const shares = pairs ? pairs.map((pair) => (pair.length === 2 ? parseInt(pair, 16) / 255 : NaN))
+    : (parts ?? '').trim().split(/[\s,/]+/).map((part, i) => (part.endsWith('%') ? Number(part.slice(0, -1)) / 100 : Number(part) / (i < 3 ? 255 : 1)));
+  const [red, green, blue, strength = 1] = shares as [number, number, number, number?];
+  if (shares.length < 3 || shares.length > 4 || shares.some(Number.isNaN) || strength <= 0) return null;
+  return { digits: inDigits(red * 255, green * 255, blue * 255), strength: Math.min(1, strength) };
 }
+
+/** Two colors on each other as one, which lets as much through as both. */
+export function onTop(upper: SeeThrough, lower: SeeThrough): SeeThrough {
+  const strength = upper.strength + lower.strength * (1 - upper.strength);
+  return { digits: mix(`#${lower.digits}`, `#${upper.digits}`, upper.strength / strength).slice(1).toUpperCase(), strength };
+}
+
+/** A color inside a span that has one, as a browser paints them: on each other. */
+function paintedOn(inner: string | null, outer: string | null): string | null {
+  const [upper, lower] = [readColor(inner), readColor(outer)];
+  if (!upper || !lower) return upper ? inner : outer;
+  const { digits, strength } = onTop(upper, lower);
+  return `#${digits}${inDigits(strength * 255)}`;
+}
+
+/** The six digits of a CSS color, whatever it lets through: the form that LaTeX and PowerPoint take. */
+export const cssColorToHex6 = (css: string | null | undefined): string | null => readColor(css)?.digits ?? null;
+
+/** The six digits of what a color shows on paper of this CSS color. */
+export const colorOnPaper = (color: SeeThrough | null, paper: string): string | null =>
+  color && onTop(color, readColor(paper) ?? { digits: 'FFFFFF', strength: 1 }).digits;

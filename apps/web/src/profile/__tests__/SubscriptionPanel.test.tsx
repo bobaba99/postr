@@ -40,6 +40,8 @@ function plan(over: Partial<PlanState> = {}): PlanState {
     canExport: true,
     isGuest: false,
     subscriptionStatus: 'active',
+    hasFailed: false,
+    purchaseOnItsWay: false,
     refresh: vi.fn(async () => ({}) as never),
     applyCredits: vi.fn(),
     ...over,
@@ -88,6 +90,19 @@ describe('SubscriptionPanel — term refund', () => {
     expect(await screen.findByText(/isn’t refundable once you’ve taken a paid export/i)).toBeInTheDocument();
     expect(screen.queryByText(/already_used/)).toBeNull();
     expect(p.refresh).not.toHaveBeenCalled();
+  });
+});
+
+describe('SubscriptionPanel — what the term does next', () => {
+  it('says that a running subscription renews', () => {
+    renderPanel(plan());
+    expect(screen.getByText(/renews every 4 months until you cancel/i)).toBeInTheDocument();
+  });
+
+  it('says that a term given back after a won dispute ends without a renewal', () => {
+    renderPanel(plan({ subscriptionStatus: 'canceled' }));
+    expect(screen.getByText(/doesn’t renew/i)).toBeInTheDocument();
+    expect(screen.queryByText(/renews every/i)).toBeNull();
   });
 });
 

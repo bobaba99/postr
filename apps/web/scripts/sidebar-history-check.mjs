@@ -55,7 +55,7 @@
  * printed "skipped (switch off)" and counted on the summary line of that
  * name (since the merge of main, record 30, into record 29). Those with
  * ADJUSTMENTS_ENABLED: custom-palette-save, style-preset, heading-style,
- * typography (italic).
+ * typography (italic). With GLOW_UP_ENABLED: glow-up, glow-up-one-piece.
  *
  * A scenario marked `knownDefect` names a DIFFERENT open defect; it prints
  * KNOWN and does not affect the exit code. Remove the mark when that item ships.
@@ -69,6 +69,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { SWITCH_OFF, switchOffReason, switchesOff } from './lib/editorHarness.mjs';
+import { PANEL, glowUp } from './lib/glowUpTab.mjs';
 
 // ---------------------------------------------------------------- config
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -433,6 +434,7 @@ async function probe(page) {
         widthIn: d?.widthIn,
         heightIn: d?.heightIn,
         headingBorder: d?.headingStyle?.border,
+        look: d?.look ? `${d.look.id}/${d.look.topic}` : 'none',
         bodyItalic: d?.styles?.body?.italic ?? false,
         author0: d?.authors?.[0]?.name,
         inst0: d?.institutions?.[0]?.name,
@@ -460,6 +462,7 @@ const S = {
   size: (p) => ({ store: `${p.store.widthIn}x${p.store.heightIn}`, dom: p.dom.widthInput != null ? `${p.dom.widthInput}x${p.dom.heightInput}` : null }),
   heading: (p) => ({ store: p.store.headingBorder, dom: p.dom.headingBorder }),
   italic: (p) => ({ store: p.store.bodyItalic }),
+  look: (p) => ({ store: p.store.look }),
   preset: (p) => ({ store: `${p.store.fontFamily}|${p.store.palettePrimary}|${p.store.headingBorder}` }),
   author: (p) => ({ store: p.store.author0, dom: p.dom.authorsText }),
   inst: (p) => ({ store: p.store.inst0, dom: p.dom.authorsText }),
@@ -498,6 +501,21 @@ const SCENARIOS = [
   {
     id: 'palette', setting: S.palette, undoPushesExpected: 1, how: 'Style tab → click palette row "Nature / Biology"',
     act: async (page) => { await openTab(page, 'style'); await page.getByRole('button', { name: /Nature \/ Biology/ }).first().click(); },
+  },
+  // ---- Glow up (docs/features/2026-12-24-glow-up.md): its own tab, right above Export
+  {
+    id: 'glow-up', needs: 'GLOW_UP_ENABLED', setting: S.look, undoPushesExpected: 1, how: 'Glow up tab → "Glow up my poster" on a plain poster',
+    act: glowUp,
+  },
+  {
+    id: 'glow-up-one-piece', needs: 'GLOW_UP_ENABLED', setting: S.look, undoPushesExpected: 1, how: 'Glow up tab → Pieces, on a plain poster → the switch of "Heading lines"',
+    act: async (page) => {
+      await glowUp(page);
+      await page.click('[aria-label="Undo"]');
+      await page.locator(PANEL).getByRole('button', { name: 'Pieces' }).click();
+      await page.locator(PANEL).getByRole('switch', { name: /heading lines/i }).click();
+      await page.waitForFunction(() => document.querySelector('#poster-canvas [data-piece="headingLines"]'));
+    },
   },
   {
     id: 'custom-palette-save', needs: 'ADJUSTMENTS_ENABLED', setting: S.palette, undoPushesExpected: 1, how: 'Style tab → "Create custom palette" → Primary text hex filled "#AA0000" + name typed → "Save palette and apply"',

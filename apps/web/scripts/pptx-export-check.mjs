@@ -98,8 +98,8 @@
  *            so turned charts are LibreOffice's; absent: BLIND SPOT)
  *   INFO     shapes and pictures on each slide (the audit's "18 shapes, 0
  *            pictures"); image-captions: an image block's caption text box
- *            against where the editor draws it (a sibling the writer places
- *            by its own one-line layout; not gated, record 31 §10); the
+ *            against where the editor draws it (not gated here:
+ *            glow-up-pptx-words.mjs checks every word's place); the
  *            export's warnings shown in the Export tab; the
  *            fonts fetched; the worst box, DPI and PICTURE share; a chart
  *            that cannot be drawn and what the file and the PDF do with it
@@ -244,8 +244,8 @@ function readEditor({ posterW, hints, family, notes }) {
       markup: copy.outerHTML,
     };
   });
-  // INFO image-captions (a sibling, not gated): an image block's caption and
-  // picture as drawn, against where the writer's own layout puts them.
+  // INFO image-captions (not gated): an image block's caption and picture as
+  // drawn, against their places in the file.
   const boxOn = (el) => {
     const r = el.getBoundingClientRect();
     const cs = getComputedStyle(el);
@@ -744,7 +744,7 @@ log(`[INFO away] ${R.posters.filter((p) => p.away).map((p) => `${p.id}: ${p.away
 log(`[INFO timing] ${R.posters.filter((p) => p.scroll || p.loading).map((p) => `${p.id}: ${p.scroll ? `scrolled ${p.scroll.scrollTopBefore} → ${p.scroll.scrollTopAfter} px ${p.scroll.scrollAt - p.scroll.fontFetchAt} ms into the held font fetch` : `${p.loading.atClick.drawn} of ${p.loading.atClick.charts} drawn at the click, export ended after ${p.loading.ms} ms with ${p.loading.atEnd.drawn} drawn, file ${p.loading.file ? `after ${p.loading.fileMs} ms` : 'none'}, credits spent ${p.loading.billing.consumed}, paid exports recorded ${p.loading.billing.marked}, notes "${p.loading.notes.join(' | ').slice(0, 120)}"`}`).join(' · ') || 'none run'}`);
 log(`[INFO print-while-drawing] (a sibling, not gated) ${R.posters.filter((p) => p.printWhileDrawing).map((p) => `${p.id}: Save PDF with ${p.printWhileDrawing.drawnAtPrint} charts drawn: ${p.printWhileDrawing.chartBlocks} chart blocks in the print document, ${p.printWhileDrawing.svgs} chart drawings (drawn: ${p.printChartSvgs})`).join(' · ') || 'not run'}`);
 log(`[INFO empty-printed] (review round 2, R2-F3; not gated: numbering, not a hint) ${R.posters.filter((p) => p.emptyPrinted).map((p) => `${p.id}: PDF ${Object.entries(p.emptyPrinted.pdf).map(([id, t]) => `${id} "${t}"`).join(', ')}; PowerPoint paragraphs that are only a number: ${p.emptyPrinted.pptx.map((t) => `"${t}"`).join(', ') || 'none'}`).join(' · ') || 'not run'}`);
-log(`[INFO image-captions] (a sibling, not gated: the image blocks' captions, placed by the writer's own layout) ${R.posters.filter((p) => p.imageCaptions?.length).map((p) => `${p.id}: ${p.imageCaptions.map((x) => (x.missing ? `${x.id} missing` : `${x.id} ${x.lines} line(s) off ${x.d} in (top ${x.dTop}, height ${x.dHeight})`)).join(', ')}`).join(' · ') || 'none'}`);
+log(`[INFO image-captions] (not gated: the image blocks' captions) ${R.posters.filter((p) => p.imageCaptions?.length).map((p) => `${p.id}: ${p.imageCaptions.map((x) => (x.missing ? `${x.id} missing` : `${x.id} ${x.lines} line(s) off ${x.d} in (top ${x.dTop}, height ${x.dHeight})`)).join(', ')}`).join(' · ') || 'none'}`);
 for (const [c, list] of Object.entries(claims)) log(`[${list.length ? 'OBSERVED' : 'not observed'} ${c}] ${list.length}${list.length ? `: ${list.slice(0, 6).join(' | ')}` : ''}`);
 for (const x of R.skipped ?? []) log(`[SKIPPED] ${x}`);
 for (const e of R.errors) log(`[ERROR] ${e}`);

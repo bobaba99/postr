@@ -90,7 +90,7 @@ export function FeedbackModal() {
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 9999,
+        zIndex: 70000, // over Preview (50000), where the save window of Glow up can open this form
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',

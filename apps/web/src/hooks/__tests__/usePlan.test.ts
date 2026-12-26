@@ -10,26 +10,33 @@
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { AuthRetryableFetchError, AuthSessionMissingError } from '@supabase/supabase-js';
 
 let fakeUser: { id: string; is_anonymous?: boolean } | null = { id: 'user-1' };
 let nextRow: Record<string, unknown> | null = null;
+let authError: Error | null = null;
+let rowError: { message: string } | null = null;
+let authChanged = (_event: string) => {};
 
 vi.mock('@/lib/supabase', () => ({
   supabase: {
     auth: {
-      getUser: vi.fn(async () => ({ data: { user: fakeUser }, error: null })),
-      onAuthStateChange: vi.fn(() => ({
-        data: { subscription: { unsubscribe: vi.fn() } },
-      })),
+      getUser: vi.fn(async () => ({ data: { user: authError ? null : fakeUser }, error: authError })),
+      onAuthStateChange: vi.fn((listener: (event: string) => void) => {
+        authChanged = listener;
+        return { data: { subscription: { unsubscribe: vi.fn() } } };
+      }),
     },
     from: vi.fn(() => ({
       select: vi.fn().mockReturnThis(),
       eq: vi.fn().mockReturnThis(),
-      maybeSingle: vi.fn(async () => ({ data: nextRow, error: null })),
+      maybeSingle: vi.fn(async () => ({ data: rowError ? null : nextRow, error: rowError })),
     })),
   },
 }));
 
+import { noteCheckout, notePayment } from '@/data/purchase';
+import { supabase } from '@/lib/supabase';
 import { usePlan } from '../usePlan';
 
 function row(overrides: Record<string, unknown>): Record<string, unknown> {
@@ -45,8 +52,11 @@ function row(overrides: Record<string, unknown>): Record<string, unknown> {
 }
 
 beforeEach(() => {
+  localStorage.clear();
   fakeUser = { id: 'user-1' };
   nextRow = null;
+  authError = null;
+  rowError = null;
 });
 
 describe('usePlan — review entitlements', () => {
@@ -161,6 +171,18 @@ describe('usePlan — refresh and applyCredits (H-8)', () => {
     expect(result.current.canExport).toBe(true);
   });
 
+  it('a credit that is spent in one place on the page is gone in every other one', async () => {
+    nextRow = row({ export_credits: 3 });
+    const exportTab = renderHook(() => usePlan());
+    const saveWindow = renderHook(() => usePlan());
+    await waitFor(() => expect([exportTab, saveWindow].map(({ result }) => result.current.credits)).toEqual([3, 3]));
+
+    act(() => saveWindow.result.current.applyCredits(0));
+
+    expect(exportTab.result.current).toMatchObject({ credits: 0, canExport: false });
+    expect(saveWindow.result.current).toMatchObject({ credits: 0, canExport: false });
+  });
+
   it('refresh re-reads the billing row', async () => {
     nextRow = row({ export_credits: 3 });
     const { result } = renderHook(() => usePlan());
@@ -189,5 +211,128 @@ describe('usePlan — refresh and applyCredits (H-8)', () => {
 
     expect(result.current.refresh).toBe(refresh);
     expect(result.current.applyCredits).toBe(applyCredits);
+  });
+});
+
+/** The Glow up save window must not sell to somebody whose plan it could not read (docs/features/2026-12-24-glow-up.md). */
+describe('usePlan — a read that gets lost', () => {
+  const RUNNING_TERM = { plan: 'term', plan_expires_at: '2999-01-01T00:00:00Z', subscription_status: 'active' };
+  const noConnection = () => new AuthRetryableFetchError('Failed to fetch', 0);
+
+  it.each([
+    ['who is signed in', () => (authError = noConnection())],
+    ['the billing row', () => (rowError = { message: 'made-up lost connection' })],
+  ])('says so when it is about %s, and the next read says what the person has', async (_what, getsLost) => {
+    nextRow = row(RUNNING_TERM);
+    getsLost();
+    const { result } = renderHook(() => usePlan());
+    await waitFor(() => expect(result.current.hasFailed).toBe(true));
+    expect(result.current.hasActiveTerm).toBe(false);
+    authError = null;
+    rowError = null;
+    await act(async () => void (await result.current.refresh()));
+    expect(result.current).toMatchObject({ hasFailed: false, hasActiveTerm: true, loading: false });
+  });
+
+  it('leaves what an earlier read said', async () => {
+    nextRow = row({ ...RUNNING_TERM, export_credits: 2 });
+    const { result } = renderHook(() => usePlan());
+    await waitFor(() => expect(result.current.hasActiveTerm).toBe(true));
+    authError = noConnection();
+    await act(async () => authChanged('TOKEN_REFRESHED'));
+    await waitFor(() => expect(result.current.hasFailed).toBe(true));
+    expect(result.current).toMatchObject({ hasActiveTerm: true, credits: 2, isGuest: false });
+  });
+
+  it('says so when another tab holds the session, and throws only at somebody who asked', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const taken = new Error('made-up lock taken by another tab');
+    vi.mocked(supabase.auth.getUser).mockRejectedValueOnce(taken).mockRejectedValueOnce(taken);
+    const { result } = renderHook(() => usePlan());
+    await waitFor(() => expect(result.current.hasFailed).toBe(true));
+    expect(logged).toHaveBeenCalledWith('[plan] could not be read', taken);
+    await act(async () => expect(result.current.refresh()).rejects.toBe(taken));
+    logged.mockRestore();
+  });
+
+  it('takes somebody who signed out for a guest, which is no failure', async () => {
+    nextRow = row(RUNNING_TERM);
+    const { result } = renderHook(() => usePlan());
+    await waitFor(() => expect(result.current.hasActiveTerm).toBe(true));
+    authError = new AuthSessionMissingError();
+    await act(async () => authChanged('SIGNED_OUT'));
+    await waitFor(() => expect(result.current.isGuest).toBe(true));
+    expect(result.current).toMatchObject({ hasFailed: false, hasActiveTerm: false });
+  });
+});
+
+describe('usePlan — how often it asks', () => {
+  it('asks once at the start, and again when somebody signs in', async () => {
+    nextRow = row({});
+    vi.mocked(supabase.auth.getUser).mockClear();
+    const { result } = renderHook(() => usePlan());
+    await act(async () => authChanged('INITIAL_SESSION'));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(supabase.auth.getUser).toHaveBeenCalledTimes(1);
+    nextRow = row({ export_credits: 3 });
+    await act(async () => authChanged('SIGNED_IN'));
+    await waitFor(() => expect(result.current.credits).toBe(3));
+    expect(supabase.auth.getUser).toHaveBeenCalledTimes(2);
+  });
+});
+
+/** The whole way of a purchase, from the price to the place that shows it: src/__tests__/purchaseOnItsWay.test.tsx. */
+describe('usePlan — a purchase on its way', () => {
+  const NOTHING = { hasActiveTerm: false, credits: 0 };
+  const paid = () => {
+    noteCheckout(NOTHING);
+    notePayment();
+  };
+  /** A plan on the page, with everything it ever said once it was read. */
+  const planOnPage = () => {
+    const said: { credits: number; purchaseOnItsWay: boolean }[] = [];
+    const { result } = renderHook(() => {
+      const plan = usePlan();
+      if (!plan.loading) said.push({ credits: plan.credits, purchaseOnItsWay: plan.purchaseOnItsWay });
+      return plan;
+    });
+    return { result, said };
+  };
+
+  it('at every moment, every place on the page has either the purchase or the word that it is on its way', async () => {
+    paid();
+    nextRow = row({});
+    const pages = [planOnPage(), planOnPage(), planOnPage()];
+    // Before the first read is back, nobody knows whether it is there already.
+    expect(pages[0]!.result.current).toMatchObject({ loading: true, purchaseOnItsWay: false });
+    await waitFor(() => expect(pages.map(({ result }) => result.current.purchaseOnItsWay)).toEqual([true, true, true]));
+
+    nextRow = row({ export_credits: 3 });
+    await act(async () => void (await pages[1]!.result.current.refresh()));
+
+    expect(pages.map(({ result }) => result.current.credits)).toEqual([3, 3, 3]);
+    const everySaying = pages.flatMap(({ said }) => said);
+    expect(everySaying.filter(({ credits, purchaseOnItsWay }) => credits > 0 === purchaseOnItsWay)).toEqual([]);
+  });
+
+  it('leaves the note of a checkout that was opened since then', async () => {
+    paid();
+    nextRow = row({});
+    const { result } = renderHook(() => usePlan());
+    await waitFor(() => expect(result.current.purchaseOnItsWay).toBe(true));
+    // Another tab found the first pack, and its buyer is at the checkout for a second one.
+    nextRow = row({ export_credits: 3 });
+    noteCheckout({ hasActiveTerm: false, credits: 3 });
+    await waitFor(() => expect(result.current.credits).toBe(3));
+    notePayment();
+    await waitFor(() => expect(result.current).toMatchObject({ credits: 3, purchaseOnItsWay: true }));
+  });
+
+  it('is nothing to somebody who signed out', async () => {
+    paid();
+    fakeUser = null;
+    const { result } = renderHook(() => usePlan());
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.purchaseOnItsWay).toBe(false);
   });
 });

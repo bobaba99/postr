@@ -18,6 +18,7 @@ import {
   ADJUSTMENTS_ENABLED,
   EDITOR_EXTRAS_ENABLED,
   GALLERY_PUBLIC_ENABLED,
+  GLOW_UP_ENABLED,
   IMPORT_ENABLED,
 } from '@/config/features';
 import { useFeedbackStore } from '@/stores/feedbackStore';
@@ -53,7 +54,9 @@ const EXPORT_PARTS = [
   ...(EDITOR_EXTRAS_ENABLED ? ['email the PDF to Staples for kiosk printing'] : []),
   ...(GALLERY_PUBLIC_ENABLED ? ['publish to the gallery'] : []),
   ...(IMPORT_ENABLED ? ['download a .postr backup file to import again later'] : []),
-  ...(!IMPORT_ENABLED && !EDITOR_EXTRAS_ENABLED && !GALLERY_PUBLIC_ENABLED ? ['export an editable PowerPoint file (paid)'] : []),
+  ...(!IMPORT_ENABLED && !EDITOR_EXTRAS_ENABLED && !GALLERY_PUBLIC_ENABLED
+    ? [...(GLOW_UP_ENABLED ? ['save it with Glow up (paid)'] : []), 'export an editable PowerPoint file (paid)']
+    : []),
 ];
 const EXPORT_BODY = `${
   EXPORT_PARTS.length > 2

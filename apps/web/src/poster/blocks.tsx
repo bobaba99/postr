@@ -8,7 +8,7 @@
  * coupling. Re-split if any one of them grows past ~150 lines.
  */
 import ReactDOM from 'react-dom';
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { blockSelection } from '@/motion/timelines/blockSelection';
 import { LogoPicker } from '@/components/LogoPicker';
 import { stripHtmlToPlainText } from './academicMarkdown';
@@ -24,8 +24,11 @@ import type {
   TableData,
 } from '@postr/shared';
 import { TABLE_BORDER_PRESETS } from './constants';
-import { CITATION_STYLES, type CitationStyleKey } from './citations';
+import { entriesOf, type CitationStyleKey } from './citations';
+import { HANGING_INDENT } from './references/apa';
+import { Citation } from './references/Citation';
 import { ACK_REFERENCE_ID, withAcknowledgementReference } from '@/export/attribution';
+import { ACK_REFERENCE_ATTR } from '@/export/stripPostrMarks';
 import { RichTextEditor, type SelectionInfo } from './RichTextEditor';
 import { CropOverlay } from './CropOverlay';
 import { FloatingFormatToolbar } from './FloatingFormatToolbar';
@@ -51,6 +54,8 @@ import { useStorageUrl } from '@/hooks/useStorageUrl';
 import { isStoragePath } from '@/data/posterImages';
 import { IMAGE_FILE_EVENT, fittedHeight, imageFileProblem, readImageSize, storeImageFile } from './imageFile';
 import { ChartBlock } from '@/charts/ChartBlock';
+import { paletteUnder } from '@/glowup/blockColors';
+import type { BlockColors } from '@/glowup/drawing/lookLayer';
 
 /** 1×1 transparent GIF. Used while a `storage://` path is still
  *  being signed — preserves layout without firing a network error
@@ -1568,7 +1573,6 @@ export function RefsBlock({ references, palette, fontFamily, styles, citationSty
       </div>
     );
   }
-  const fmt = CITATION_STYLES[citationStyle] ?? CITATION_STYLES['APA 7'];
   // The Postr credit renders as the LAST entry, in the poster's own
   // citation style — the same list the exporters build via
   // `formatReferencesForExport`, so what the user sees on canvas is
@@ -1582,6 +1586,7 @@ export function RefsBlock({ references, palette, fontFamily, styles, citationSty
   // "References" heading whose only entry is the tool reads as
   // self-serving — the logo block carries the acknowledgement instead.
   const entries = withAcknowledgementReference(references);
+  const printed = entriesOf(entries as Reference[], citationStyle);
   return (
     <div style={{ fontFamily, fontSize: styles.body.size * 0.88, color: palette.primary, lineHeight: 1.15 }}>
       <div style={{ fontWeight: 700, fontSize: styles.body.size, marginBottom: 3, color: palette.accent }}>
@@ -1590,16 +1595,21 @@ export function RefsBlock({ references, palette, fontFamily, styles, citationSty
       {entries.map((r, i) => (
         <div
           key={r.id ?? i}
+          // A paid Glow up print takes Postr's own line out (export/stripPostrMarks.ts).
+          {...{ [ACK_REFERENCE_ATTR]: r.id === ACK_REFERENCE_ID ? '' : undefined }}
           style={{
             marginBottom: 2,
             opacity: 0.85,
+            paddingLeft: `${HANGING_INDENT}em`,
+            textIndent: `${-HANGING_INDENT}em`,
+            overflowWrap: 'anywhere', // a link is one long word
             // The credit is bold at the owner's request. Only that row:
             // bolding the whole list would flatten the distinction
             // between the user's citations and ours.
             ...(r.id === ACK_REFERENCE_ID ? { fontWeight: 600 } : null),
           }}
         >
-          {fmt(r as Reference, i)}
+          <Citation pieces={printed[i]!} />
         </div>
       ))}
     </div>
@@ -1798,6 +1808,11 @@ function CaptionWrapper({
 interface BlockFrameProps {
   block: Block;
   palette: Palette;
+  /**
+   * The colors this poster's look gives its blocks (Glow up,
+   * docs/features/2026-12-24-glow-up.md); undefined on a plain poster.
+   */
+  look?: BlockColors;
   fontFamily: string;
   styles: Styles;
   headingStyle: HeadingStyle;
@@ -1875,6 +1890,7 @@ export function BlockFrame(props: BlockFrameProps) {
   const {
     block: b,
     palette: p,
+    look,
     fontFamily: ff,
     styles: st,
     headingStyle: hs,
@@ -2071,19 +2087,25 @@ export function BlockFrame(props: BlockFrameProps) {
     }
   }, [selected]);
 
+  // A look recolors what is drawn inside the block; the selection marks keep
+  // the poster's own colors. Widths and padding stay: nothing moves.
+  const lookPalette = useMemo(() => paletteUnder(look, b.type, p), [look, b.type, p]);
+  const lineColor = look?.headingLine ?? p.accent;
+  // A look draws its line in the place of the one under a heading, which keeps its room. Under a turned heading it draws none.
+  const underColor = look?.headingLine && !b.rotation ? 'transparent' : look?.headingLine;
   const headingBorderStyle = (): CSSProperties => {
-    if (hs.border === 'bottom') return { borderBottom: `1.5px solid ${p.accent}44`, paddingBottom: 2 };
-    if (hs.border === 'left') return { borderLeft: `3px solid ${p.accent}`, paddingLeft: 6 };
-    if (hs.border === 'box') return { border: `1px solid ${p.accent}33`, padding: '3px 6px', borderRadius: 3 };
-    if (hs.border === 'thick') return { borderBottom: `3px solid ${p.accent}`, paddingBottom: 1 };
+    if (hs.border === 'bottom') return { borderBottom: `1.5px solid ${underColor ?? `${p.accent}44`}`, paddingBottom: 2 };
+    if (hs.border === 'left') return { borderLeft: `3px solid ${lineColor}`, paddingLeft: 6 };
+    if (hs.border === 'box') return { border: `1px solid ${lineColor}33`, padding: '3px 6px', borderRadius: 3 };
+    if (hs.border === 'thick') return { borderBottom: `3px solid ${underColor ?? p.accent}`, paddingBottom: 1 };
     return {};
   };
 
   const bg = isHeading
     ? hs.fill
-      ? p.accent + '15'
+      ? lineColor + '15'
       : hs.border === 'box'
-        ? p.accent + '08'
+        ? lineColor + '08'
         : 'transparent'
     : 'transparent';
 
@@ -2303,7 +2325,7 @@ export function BlockFrame(props: BlockFrameProps) {
               fontWeight: st.title.weight,
               color: isOutOfBounds
                 ? '#ffffff'
-                : st.title.color || p.primary,
+                : look?.title || st.title.color || p.primary,
               lineHeight: st.title.lineHeight,
               textAlign: 'center',
             }}
@@ -2311,7 +2333,7 @@ export function BlockFrame(props: BlockFrameProps) {
         )}
 
         {b.type === 'authors' && (
-          <AuthorLine authors={authors} institutions={institutions} palette={p} fontFamily={ff} styles={st} />
+          <AuthorLine authors={authors} institutions={institutions} palette={lookPalette} fontFamily={ff} styles={st} />
         )}
 
         {isHeading && (
@@ -2322,7 +2344,7 @@ export function BlockFrame(props: BlockFrameProps) {
               fontWeight: st.heading.weight,
               color: isOutOfBounds
                 ? '#ffffff'
-                : st.heading.color || p.accent,
+                : look?.headingWords || st.heading.color || p.accent,
               lineHeight: st.heading.lineHeight,
               textAlign: hs.align,
               ...headingBorderStyle(),
@@ -2346,7 +2368,7 @@ export function BlockFrame(props: BlockFrameProps) {
                 fontWeight: st.heading.weight,
                 color: isOutOfBounds
                   ? '#ffffff'
-                  : st.heading.color || p.accent,
+                  : look?.headingWords || st.heading.color || p.accent,
                 flex: 1,
               }}
             />
@@ -2370,7 +2392,7 @@ export function BlockFrame(props: BlockFrameProps) {
         {b.type === 'references' && (
           <RefsBlock
             references={references}
-            palette={p}
+            palette={lookPalette}
             fontFamily={ff}
             styles={st}
             citationStyle={citationStyle}
@@ -2425,7 +2447,7 @@ export function BlockFrame(props: BlockFrameProps) {
             captionNumber={captionNumber}
             label="Table"
           >
-            <TableBlock block={b} palette={p} fontFamily={ff} styles={st} onUpdate={update} selected={selected} />
+            <TableBlock block={b} palette={lookPalette} fontFamily={ff} styles={st} onUpdate={update} selected={selected} />
           </CaptionWrapper>
         )}
 
@@ -2439,7 +2461,7 @@ export function BlockFrame(props: BlockFrameProps) {
             label="Figure"
             bodyMinH={chartMinH}
           >
-            <ChartBlock block={b} palette={p} fontFamily={ff} onMinHeight={onChartMinHeight} />
+            <ChartBlock block={b} palette={lookPalette} fontFamily={ff} onMinHeight={onChartMinHeight} />
           </CaptionWrapper>
         )}
       </div>

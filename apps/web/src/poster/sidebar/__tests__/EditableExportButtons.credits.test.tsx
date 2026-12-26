@@ -4,28 +4,26 @@
  * H-8: after a credit-based export the balance the server returns is
  * applied to plan state, so the "N exports left" hint decrements and a
  * 1-credit holder cannot export twice on one tab visit. A 409 no_credit
- * zeroes the balance and raises the paywall — the file was already
- * produced, so the export is NOT shown as failed.
+ * zeroes the balance and raises the paywall.
+ *
+ * A built file is handed over once the server has settled it: a clear no
+ * keeps it here, and says why; a server that fails or stays silent does not.
  *
  * P0-2 (client): the paywall's "Get the term" maps a 409
  * already_subscribed to "You already have an active term" instead of the
  * generic failure.
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { useState, type ReactElement } from 'react';
 import { EditableExportButtons } from '../EditableExportButtons';
 import { usePosterStore } from '@/stores/posterStore';
-import { AlreadySubscribedError, NoExportCreditError } from '@/data/billing';
+import { AlreadySubscribedError, NoExportCreditError, RefundRunningError } from '@/data/billing';
+import { EXPORT_ANSWER_WAIT_MS } from '../payForExport';
 
-vi.mock('@/export/pptx/writer', () => ({
-  exportPosterPptx: async () => ({
-    bytes: new Uint8Array([1, 2, 3]),
-    note: null,
-    warnings: [] as string[],
-  }),
-}));
+const writer = vi.hoisted(() => ({ exportPosterPptx: vi.fn() }));
+vi.mock('@/export/pptx/writer', () => writer);
 vi.mock('@/export/posterContent', () => ({ safeFileBaseName: () => 'poster' }));
 
 const billing = vi.hoisted(() => ({
@@ -91,15 +89,20 @@ function seedPoster() {
   } as never);
 }
 
+/** What happened to the file, in order: the server was asked, the file went to the person. */
+let steps: string[] = [];
+
 beforeEach(() => {
   vi.clearAllMocks();
+  steps = [];
+  writer.exportPosterPptx.mockResolvedValue({ bytes: new Uint8Array([1, 2, 3]), note: null, warnings: [] });
   seedPoster();
   planSeed.hasActiveTerm = false;
   planSeed.credits = 0;
   planSeed.isGuest = false;
   planSeed.refreshedHasActiveTerm = false;
   Object.defineProperty(URL, 'createObjectURL', {
-    configurable: true, writable: true, value: () => 'blob:test',
+    configurable: true, writable: true, value: () => { steps.push('file'); return 'blob:test'; },
   });
   Object.defineProperty(URL, 'revokeObjectURL', {
     configurable: true, writable: true, value: () => {},
@@ -107,16 +110,16 @@ beforeEach(() => {
 });
 
 describe('EditableExportButtons — credit balance (H-8)', () => {
-  it('applies the returned balance so the "exports left" hint decrements', async () => {
+  it('applies the returned balance so the "export credits left" hint decrements', async () => {
     planSeed.credits = 2;
     billing.consumeExportCredit.mockResolvedValue(1);
     renderInRouter(<EditableExportButtons citationStyle="APA 7" />);
-    expect(screen.getByText(/2 exports left in your pack/i)).toBeInTheDocument();
+    expect(screen.getByText(/2 export credits left in your pack/i)).toBeInTheDocument();
 
     fireEvent.click(screen.getByText('▤ PowerPoint (.pptx)'));
 
     await waitFor(() => expect(applyCreditsSpy).toHaveBeenCalledWith(1));
-    expect(await screen.findByText(/1 export left in your pack/i)).toBeInTheDocument();
+    expect(await screen.findByText(/1 export credit left in your pack/i)).toBeInTheDocument();
     expect(screen.queryByText(/Keep editing in PowerPoint/i)).toBeNull();
   });
 
@@ -130,12 +133,12 @@ describe('EditableExportButtons — credit balance (H-8)', () => {
     expect(
       await screen.findByText(/Keep editing in PowerPoint/i),
     ).toBeInTheDocument();
-    expect(screen.queryByText(/export left in your pack/i)).toBeNull();
+    expect(screen.queryByText(/export credits? left in your pack/i)).toBeNull();
     const pptx = document.querySelector('[data-postr-export-pptx]') as HTMLButtonElement;
     expect(pptx.disabled).toBe(true);
   });
 
-  it('409 no_credit zeroes the balance and shows the paywall without failing the export', async () => {
+  it('409 no_credit zeroes the balance and shows the paywall, which is no failure', async () => {
     planSeed.credits = 1;
     billing.consumeExportCredit.mockRejectedValue(new NoExportCreditError());
     renderInRouter(<EditableExportButtons citationStyle="APA 7" />);
@@ -160,6 +163,78 @@ describe('EditableExportButtons — credit balance (H-8)', () => {
     expect(billing.consumeExportCredit).not.toHaveBeenCalled();
     expect(applyCreditsSpy).not.toHaveBeenCalled();
   });
+});
+
+describe.each([
+  { who: 'a pack', ask: billing.consumeExportCredit, plan: { credits: 2 }, answer: 1 },
+  { who: 'a term', ask: billing.markPaidExport, plan: { hasActiveTerm: true }, answer: undefined },
+])('EditableExportButtons — the file of $who is handed over once it is settled', ({ ask, plan, answer }) => {
+  const asked = (reply: () => Promise<unknown>) => ask.mockImplementation(() => { steps.push('server'); return reply(); });
+  const exportNow = () => {
+    Object.assign(planSeed, plan);
+    renderInRouter(<EditableExportButtons citationStyle="APA 7" />);
+    fireEvent.click(screen.getByText('▤ PowerPoint (.pptx)'));
+  };
+
+  it('asks the server first', async () => {
+    asked(async () => answer);
+    exportNow();
+    expect(await screen.findByText('✓ Saved')).toBeInTheDocument();
+    expect(steps).toEqual(['server', 'file']);
+  });
+
+  it.each([
+    { no: new RefundRunningError(), says: /Your refund is being processed, so this file was not saved/ },
+    { no: new NoExportCreditError(), says: /You have no export credit left, so this file was not saved/ },
+  ])('keeps the file when the server says $no.message, and says why', async ({ no, says }) => {
+    asked(async () => { throw no; });
+    exportNow();
+    expect(await screen.findByText(says)).toBeInTheDocument();
+    expect(steps).toEqual(['server']);
+    expect(screen.queryByText('✓ Saved')).toBeNull();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('hands the file over when the server fails', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    asked(async () => { throw new Error('no connection'); });
+    exportNow();
+    expect(await screen.findByText('✓ Saved')).toBeInTheDocument();
+    expect(steps).toEqual(['server', 'file']);
+    said.mockRestore();
+  });
+
+  it('hands the file over when the server stays silent for five seconds', async () => {
+    vi.useFakeTimers();
+    try {
+      asked(() => new Promise(() => {}));
+      exportNow();
+      await act(() => vi.advanceTimersByTimeAsync(EXPORT_ANSWER_WAIT_MS - 1));
+      expect(steps).toEqual(['server']);
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(steps).toEqual(['server', 'file']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('asks for nothing when the file cannot be built', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    writer.exportPosterPptx.mockRejectedValue(new Error('made up'));
+    exportNow();
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(steps).toEqual([]);
+    said.mockRestore();
+  });
+});
+
+it('a refund that is running leaves the balance as it is', async () => {
+  planSeed.credits = 2;
+  billing.consumeExportCredit.mockRejectedValue(new RefundRunningError());
+  renderInRouter(<EditableExportButtons citationStyle="APA 7" />);
+  fireEvent.click(screen.getByText('▤ PowerPoint (.pptx)'));
+  expect(await screen.findByText(/Your refund is being processed/)).toBeInTheDocument();
+  expect(screen.getByText(/2 export credits left in your pack/i)).toBeInTheDocument();
 });
 
 describe('EditableExportButtons — duplicate-term guard (P0-2)', () => {

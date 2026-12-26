@@ -23,7 +23,7 @@ Constraint as feature.
 **3/6**
 What's in the box:
 - Templates tuned for APA, SfN, and generic 3-column layouts
-- Live reference manager with APA / MLA / Vancouver styles
+- Reference list in APA 7 from a .bib or .ris file
 - Palette designer — paste hex codes or drop an image to extract
 - Greek + math shortcuts (\\alpha, \\sum) as you type
 
@@ -40,7 +40,7 @@ Print-ready out of the box. Built-in readability audit flags body text that won'
 ---
 
 **6/6**
-Free for students. No ads, no watermark.
+Free to build and print, with a small "made with postr.sh" line on the plain PDF. No ads.
 
 Would love feedback from anyone presenting at a conference this spring.
 

@@ -6,8 +6,10 @@
  * so the exported table shows the same rules the canvas draws.
  */
 import type { Palette, TableData } from '@postr/shared';
+import { mix } from '@/glowup/drawing/colors';
 import { TABLE_BORDER_PRESETS } from '@/poster/constants';
 import { cssColorToHex6 } from '../richText';
+import { unitsToPoints } from '../units';
 
 export interface PptxBorder {
   type: 'none' | 'solid';
@@ -19,11 +21,10 @@ export type CellBorders = [PptxBorder, PptxBorder, PptxBorder, PptxBorder];
 
 const NONE: PptxBorder = { type: 'none' };
 
-/** Canvas px → points at poster scale (the canvas draws hairlines in
- *  CSS px on a 1-unit-per-px canvas; these are thin rules either way). */
-const THIN_PT = 0.75; // canvas 0.8px hairline
-const HEAVY_PT = 1.5; // canvas 1.5px preset rule
-const MID_PT = 1; // canvas 1px header rule
+/** How thick the sheet's styles make its lines, in poster units; a unit is a tenth of an inch. Chrome and Firefox round each to 1. */
+const THICKNESS = { thin: 0.8, mid: 1, heavy: 1.5 };
+/** How much of its color a thin line has there; the rest is paper. */
+const THIN_STRENGTH = 1 / 3;
 
 interface ResolvedFlags {
   isCustom: boolean;
@@ -92,9 +93,12 @@ export function tableCellBorders(
   const f = resolveFlags(data);
   const mutedHex = cssColorToHex6(palette.muted) ?? '888888';
   const primaryHex = cssColorToHex6(palette.primary) ?? '111111';
-  const thin: PptxBorder = { type: 'solid', color: mutedHex, pt: THIN_PT * scale };
-  const heavy: PptxBorder = { type: 'solid', color: primaryHex, pt: HEAVY_PT * scale };
-  const mid: PptxBorder = { type: 'solid', color: primaryHex, pt: MID_PT * scale };
+  const paperHex = cssColorToHex6(palette.bg) ?? 'FFFFFF';
+  const thinHex = cssColorToHex6(mix(`#${paperHex}`, `#${mutedHex}`, THIN_STRENGTH))!;
+  const line = (color: string, units: number): PptxBorder => ({ type: 'solid', color, pt: unitsToPoints(units) * scale });
+  const thin = line(thinHex, THICKNESS.thin);
+  const heavy = line(primaryHex, THICKNESS.heavy);
+  const mid = line(primaryHex, THICKNESS.mid);
 
   let top: PptxBorder = NONE;
   let right: PptxBorder = NONE;

@@ -13,9 +13,9 @@
  * is drawn, in poster units, so a turned chart is placed and turned as
  * PowerPoint turns a shape (about its centre).
  *
- * The one place the export reads the editor's page, as rasterizeSvg.ts is
- * the one place it draws: injected into the writer (`drawChart`), so the
- * writer stays `PosterDoc → bytes` for tests. Null when the chart is not on
+ * The export reads the editor's page here and in glowup/dress.ts
+ * (lookOnPaper), and draws in rasterizeSvg.ts: injected into the writer
+ * (`drawChart`), so the writer stays `PosterDoc → bytes` for tests. Null when the chart is not on
  * the sheet or not drawn (it could not be drawn): the writer leaves it out
  * and says so. (A chart still drawing, or the sheet hidden by Preview, is
  * waited for before the export starts: charts/chartDrawing.ts.) A sheet
@@ -113,18 +113,19 @@ export const editorChartPicture: ChartDrawer = (block, doc) => {
   const text = svg.textContent ?? '';
 
   const px = picturePixels(box.w / PX, box.h / PX);
+  // the sheet shows it in the colors of the poster's look, and the slide has the look too
   const copy = svg.cloneNode(true) as SVGSVGElement;
-  copy.setAttribute('xmlns', SVG_NS);
-  // The image's size: its width and height attributes (the copy's own
-  // style still says width: 100%, which an svg image does not size by:
-  // the same pictures without a style change in Chromium, Firefox and
-  // WebKit, record 31 §8).
-  copy.setAttribute('width', String(px.w));
-  copy.setAttribute('height', String(px.h));
   const webFont = documentHasWebFont(doc.fontFamily);
 
   // Nothing above awaits: the page is read. Below, nothing reads it.
   return async (rasterize) => {
+    copy.setAttribute('xmlns', SVG_NS);
+    // The image's size: its width and height attributes (the copy's own
+    // style still says width: 100%, which an svg image does not size by:
+    // the same pictures without a style change in Chromium, Firefox and
+    // WebKit, record 31 §8).
+    copy.setAttribute('width', String(px.w));
+    copy.setAttribute('height', String(px.h));
     let fontMissing = false;
     if (webFont) {
       const css = await embeddedFontCss(doc.fontFamily, text);

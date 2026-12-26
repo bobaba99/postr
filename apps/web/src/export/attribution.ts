@@ -13,7 +13,7 @@
  * resentment — and campus word-of-mouth is the distribution plan, so
  * resentment is expensive. An acknowledgement in the house style of a
  * funding line invites none, because the reader writes those lines
- * themselves. Postr is free; a credit is the ordinary reciprocal.
+ * themselves. The plain PDF is free; a credit is the ordinary reciprocal.
  *
  * Practical consequences, all deliberate:
  *   - The copy is a credit, never a product claim: no verb of making
@@ -40,11 +40,11 @@
  * what hangs on a conference wall.
  *
  * ── The paid seam ────────────────────────────────────────────────
- * There is NO paid tier today: no entitlement column, no billing,
- * no plan field on the user. `shouldAttribute` exists so that when
- * one ships, turning the line off is a one-line change at the call
- * sites (pass the real entitlement) rather than a hunt through four
- * exporters. Until then every caller passes nothing and gets `true`.
+ * A paid export carries no credit: a PowerPoint file, and a PDF saved
+ * with Glow up. Their callers pass `paidPlan: true`, and everything
+ * else, the plain PDF of a paying person included, passes nothing and
+ * gets the line. `shouldAttribute` is the one place that decides, so
+ * no exporter has a rule of its own.
  *
  * Per-format helpers live here too, so no caller re-derives the
  * string or invents its own wording.
@@ -78,10 +78,8 @@ export const ATTRIBUTION_URL = 'https://postr.sh';
 
 export interface AttributionOptions {
   /**
-   * True once the poster's owner is on a paid plan, which removes the
-   * visible mark. Undefined today — the paid tier does not exist yet,
-   * so the seam defaults to attributing. Callers will thread the real
-   * entitlement through this field when billing ships.
+   * True for an export that was paid for, which removes the visible
+   * mark. Left out, the export carries it.
    */
   paidPlan?: boolean;
 }
@@ -396,7 +394,7 @@ export const ACK_REFERENCE_AUTHOR = 'Postr';
  * to append to `doc.references` before formatting.
  *
  * `rawText` is set, which makes every formatter render it verbatim
- * (see citations.ts `raw()`) apart from the numeric prefix that
+ * (see poster/references/pasted.ts) apart from the numeric prefix that
  * Vancouver and IEEE add. That is deliberate: a software citation has
  * no journal or volume, and letting the field-based composer at it
  * would emit "Postr (n.d.). ." with empty slots.

@@ -42,6 +42,12 @@ function usersFake(
   const matches = (f: Row) => !!state && Object.entries(f).every(([c, v]) => state[c] === v);
   const updates: Array<{ payload: Row; filters: Row; matched: boolean }> = [];
   const deletionReads: string[] = [];
+  const write = (payload: Row) => async (filters: Row) => {
+    const matched = matches(filters);
+    if (matched && state) Object.assign(state, payload);
+    updates.push({ payload, filters, matched });
+    return { data: null, error: null };
+  };
   const client = {
     from(table: string) {
       if (table === 'account_deletions') {
@@ -67,17 +73,18 @@ function usersFake(
             },
           }),
         }),
-        update: (payload: Row) => {
-          const apply = async (filters: Row) => {
-            const matched = matches(filters);
-            if (matched && state) Object.assign(state, payload);
-            updates.push({ payload, filters, matched });
-            return { data: null, error: null };
-          };
-          return { eq: (c: string, v: unknown) => apply({ [c]: v }), match: apply };
-        },
+        update: (payload: Row) => ({
+          eq: (c: string, v: unknown) => write(payload)({ [c]: v }),
+          match: write(payload),
+        }),
       };
     },
+    // end_subscription(), of somebody without a dispute.
+    rpc: (_name: string, args: Row) =>
+      write({ plan: 'free', plan_expires_at: new Date().toISOString(), subscription_status: args.p_status })({
+        id: args.p_user_id,
+        stripe_subscription_id: args.p_subscription_id,
+      }),
     auth: {
       getUser: async () => ({
         data: { user: { id: 'user-1', email: 'jane.doe@example.com', is_anonymous: false } },

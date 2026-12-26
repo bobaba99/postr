@@ -11,8 +11,9 @@ import {
   acknowledgementReference,
   withAcknowledgementReference,
 } from '../attribution';
-import { formatReferencesForExport } from '../posterContent';
+import { formatReferencesForExport as piecesForExport } from '../posterContent';
 import { CITATION_STYLES } from '@/poster/citations';
+import { textOf } from '@/poster/references/apa';
 
 /** The approved copy, regex-escaped — so a copy change does not
  *  silently turn these prefix assertions into no-ops. */
@@ -76,6 +77,8 @@ describe('withAcknowledgementReference', () => {
     expect(out.filter((r) => r.id === ACK_REFERENCE_ID)).toHaveLength(1);
   });
 });
+
+const formatReferencesForExport = (...args: Parameters<typeof piecesForExport>) => piecesForExport(...args).map(textOf);
 
 describe('rendered in every citation style', () => {
   // The whole reason the credit is a Reference and not a hardcoded

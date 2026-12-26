@@ -104,6 +104,16 @@ describe('the writer — a chart block is a picture at the box it is drawn in', 
     expect(note.rot).toBe(270);
   });
 
+  it('has the dots of a list in a turned caption beside its words: up along the page, where the caption begins', async () => {
+    const { draw } = drawer(PIC);
+    const captionOf = async (caption: string) => texts((await slideOf(docWith([chart({ rotation: 90, caption })]), draw)).xml).find((t) => t.text.startsWith('Figure 1.'))!.box;
+    const [plain, dots] = [await captionOf('Naps'), await captionOf('<ul><li>Naps</li></ul>')];
+    const further = dots[2]! - plain[2]!;
+    expect(further).toBeGreaterThan(0.1);
+    // a box turned by a quarter reaches as far up as it is wide: half of what it grows by goes up, and its middle with it
+    expect([dots[0]! - plain[0]!, dots[1]! - plain[1]!]).toEqual([expect.closeTo(-further / 2, 4), expect.closeTo(-further / 2, 4)]);
+  });
+
   it('leaves a chart it cannot draw out, says so, and keeps its caption', async () => {
     const { draw } = drawer(null);
     const { xml, result } = await slideOf(docWith([chart()]), draw);

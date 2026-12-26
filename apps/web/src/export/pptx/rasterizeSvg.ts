@@ -1,5 +1,7 @@
 /**
- * SVG → PNG rasterization for the PPTX writer.
+ * SVG → PNG rasterization for the PPTX writer, and the same for every other
+ * kind of picture that PowerPoint does not show (WebP before 2021, AVIF,
+ * HEIC): the browser draws it as the sheet shows it.
  *
  * ── Why this exists ──────────────────────────────────────────────
  * pptxgenjs embeds images by feeding a `data:` URI to an in-browser
@@ -28,19 +30,35 @@
  * calls it).
  */
 
+const SVG = 'image/svg+xml';
+
 /**
  * Rasterize SVG bytes to PNG bytes. Returns null on any failure so the
  * caller can fall back rather than abort the export.
  *
- * `widthPx`/`heightPx` are a FALLBACK size, used only when the SVG
- * declares no intrinsic dimensions. An SVG with a `width`/`height` (the
- * ack mark is 64×64) rasters at its own resolution and ignores these.
+ * `widthPx`/`heightPx` are the dots its room on the poster takes: an SVG has
+ * no dots of its own, and the size it names is meant for a screen (a figure
+ * of matplotlib says 6.4 × 4.8 inches, 614 dots wide). `mime` names another
+ * kind of picture, which is drawn with the dots it has.
  */
 export type SvgRasterizer = (
   svgBytes: Uint8Array,
   widthPx: number,
   heightPx: number,
+  mime?: string,
 ) => Promise<Uint8Array | null>;
+
+interface Size {
+  w: number;
+  h: number;
+}
+
+/** The dots of a drawing in its room, in the drawing's own proportions. One that says no size fills the room. */
+export function pixelsFor(own: Size, room: Size): Size {
+  if (!own.w || !own.h) return room;
+  const scale = Math.min(room.w / own.w, room.h / own.h);
+  return { w: Math.round(own.w * scale), h: Math.round(own.h * scale) };
+}
 
 /**
  * Browser rasterizer: SVG bytes → PNG bytes via an `<img>` + canvas.
@@ -65,6 +83,7 @@ export const browserRasterizeSvg: SvgRasterizer = async (
   svgBytes,
   widthPx,
   heightPx,
+  mime = SVG,
 ) => {
   if (
     typeof document === 'undefined' ||
@@ -75,16 +94,17 @@ export const browserRasterizeSvg: SvgRasterizer = async (
   }
 
   // A poster block can be sized in fractional or absurd values; clamp to
-  // a sane raster so a stray dimension can't allocate a giant canvas.
-  const w = Math.max(1, Math.min(4096, Math.round(widthPx) || 0));
-  const h = Math.max(1, Math.min(4096, Math.round(heightPx) || 0));
+  // a sane raster so a stray dimension can't allocate a giant canvas. The
+  // callers keep the whole picture under 4096² dots (picturePixels).
+  const [w, h] = [widthPx, heightPx].map((side) => Math.max(1, Math.min(16_384, Math.round(side) || 0))) as [number, number];
 
   // `svgBytes.buffer` is typed `ArrayBufferLike` (could be a
   // SharedArrayBuffer), which the DOM lib's `BlobPart` rejects. Copying
   // into a fresh view yields a plain ArrayBuffer the type accepts; the
   // payload is tiny (~450 B for the ack mark) so the copy is free.
   const buf = svgBytes.slice().buffer as ArrayBuffer;
-  const blob = new Blob([buf], { type: 'image/svg+xml' });
+  // Only an SVG has to be named: a browser knows the others by their bytes.
+  const blob = new Blob([buf], mime === SVG ? { type: SVG } : {});
   const url = URL.createObjectURL(blob);
   try {
     const image = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -95,8 +115,10 @@ export const browserRasterizeSvg: SvgRasterizer = async (
     });
 
     const canvas = document.createElement('canvas');
-    canvas.width = image.naturalWidth || w;
-    canvas.height = image.naturalHeight || h;
+    const own = { w: image.naturalWidth, h: image.naturalHeight };
+    const dots = mime === SVG ? pixelsFor(own, { w, h }) : own;
+    canvas.width = dots.w;
+    canvas.height = dots.h;
     const ctx = canvas.getContext('2d');
     if (!ctx) return null;
     ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
