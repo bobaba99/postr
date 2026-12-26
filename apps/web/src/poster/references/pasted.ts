@@ -19,13 +19,20 @@ const FROM_VOLUME =
   /(?<!\d), (?!(?:19|20)\d\d\.?(?: |$))(\d+[A-Za-z]?|\d+[–-]\d+(?=[ ,(]))(?: ?\([^()]+\))?(?:, (?:Article |pp?\. ?)?[A-Za-z]{0,4}\d[\w.‐-―−-]*(?:, ?\d[\w‐-―−-]*)*)?\.?(?: (?:https?:|doi|10\.\d|Retrieved |[[(]).*)?$/i;
 
 const SENTENCE_END = /[.?!]["'”’)\]]? /g;
-/** Up to three words, each with a capital letter, as "Front.", "Lancet Infect." or "of the Natl." in the short name of a journal. */
-const isPartOfShortName = (words: string): boolean => /^(?:(?:\p{Lu}\S*|of|the|and|&|in|for|on|de) ){0,2}\p{Lu}[^\s?!"”’)\]]*\. $/u.test(words);
+/**
+ * Up to three words, each with a capital letter, as "Front.", "Lancet Infect." or "of the Natl." in the short name of a journal,
+ * which leaves out an "A" at its beginning: "A Meta-Analysis." is the end of a title.
+ */
+const isPartOfShortName = (words: string): boolean => /^(?!(?:A|An|The) )(?:(?:\p{Lu}\S*|of|the|and|&|in|for|on|de) ){0,2}\p{Lu}[^\s?!"”’)\]]*\. $/u.test(words);
 /** "Psychol." ends with a period, and "B" or "of Sleep" are no name in themselves. */
 const isUnfinished = (words: string): boolean => /\.$|^\p{Ll}|^\p{Lu}$/u.test(words);
+/** "Front." and "Indian J.": one word, or a letter at the end, is no sentence of a title. */
+const isShortened = (words: string): boolean => /^\S+ $|(?:^| )\p{Lu}\. $/u.test(words);
 
-/** Small letters, without the marks at its end. */
-const bare = (text: string): string => text.toLowerCase().replace(/[.?!\s]+$/, '');
+/** Each letter in small, and as many as before: "İ" has two in small, which would move every place behind it. */
+const small = (text: string): string => text.replace(/\p{Lu}/gu, (letter) => (letter.toLowerCase().length === letter.length ? letter.toLowerCase() : letter));
+/** Without the marks at its end. */
+const bare = (text: string): string => small(text).replace(/[.?!\s]+$/, '');
 
 /** Where the journal's name begins in "Cats at rest. Front. Psychol.": behind the title, which the reader of the paste may know. */
 function beginOfJournal(source: string, ref: Reference): number {
@@ -33,42 +40,47 @@ function beginOfJournal(source: string, ref: Reference): number {
   if (journal && text.endsWith(journal)) return text.length - journal.length;
   const begins = [0, ...[...source.matchAll(SENTENCE_END)].map((end) => end.index + end[0].length)];
   const behindTitle = title && text.startsWith(title) ? begins.find((begin) => begin > title.length) : undefined;
-  let last = begins.length - 1;
+  const sentences = begins.map((begin, i) => source.slice(begin, begins[i + 1]));
+  const last = begins.length - 1;
   // a short name goes on to the left, sentence by sentence
-  const goesOn = () => last > 0 && isPartOfShortName(source.slice(begins[last - 1], begins[last]));
-  const isShort = isUnfinished(source.slice(begins[last])) || (goesOn() && !source.slice(begins[last - 1], begins[last]).trim().includes(' '));
-  while (isShort && goesOn() && begins[last] !== behindTitle) last -= 1;
+  let from = last;
+  while (from > 0 && begins[from] !== behindTitle && isPartOfShortName(sentences[from - 1]!)) from -= 1;
+  const isShort = isUnfinished(sentences[last]!) || begins[from] === behindTitle || sentences.slice(from, last).some(isShortened);
+  const first = isShort ? from : last;
   // the title looks like a part of the name: nobody can tell where it ends
-  return last > 0 ? begins[last]! : -1;
+  return first > 0 ? begins[first]! : -1;
 }
 
-/** "In A. Doe & B. Roe (Eds.), Handbook of rest (2nd ed., pp. 101–120)." */
-const IN_BOOK = /[.?!]["'”’)\]]? In (?:.+? (\(Eds?\.)[^()]*\), )?/;
-const WITH_PAGES = / \([^()]*\bpp?\. ?[A-Za-z]?\d/;
+/** "In A. Doe & B. Roe (Eds.), Handbook of rest (2nd ed., pp. 101–120)." A title can go on with "In defense of naps". */
+const IN_BOOK = /[.?!]["'”’)\]]? In (?!\p{Ll})(?:.+? (\(Eds?\.)[^()]*\), )?/u;
+const WITH_PAGES = / \([^()]*\b(?:pp?\. ?[A-Za-z]?|Article [a-z]*)\d/;
 const WITH_EDITION = / \([^()]*\b(?:ed|Vols?)\./;
 
-function bookOfChapter(rest: string, known: string): Span | null {
-  const chapter = IN_BOOK.exec(rest);
+function bookOfChapter(rest: string, behindTitle: number, known: string): Span | null {
+  const chapter = IN_BOOK.exec(rest.slice(behindTitle));
   if (!chapter) return null;
-  const from = chapter.index + chapter[0].length;
+  const from = behindTitle + chapter.index + chapter[0].length;
   const words = rest.slice(from);
-  const isKnown = known !== '' && words.toLowerCase().startsWith(known.toLowerCase());
+  const isKnown = known !== '' && small(words).startsWith(small(known));
   // "Naps. In search of sleep. Acme Press." has a title of two sentences
   const end = WITH_PAGES.exec(words) ?? (chapter[1] ? (WITH_EDITION.exec(words) ?? /(?<!\b(?:Vol|No))\.(?: |$)/.exec(words)) : null);
   return end ? [from, from + end.index] : isKnown ? [from, from + known.length] : null;
 }
 
-/** "Naps in cats. bioRxiv.", "Naps in cats [Doctoral dissertation, Acme State University].", "Naps in cats (2nd ed.).": the title. */
+/** "Naps in cats. bioRxiv.", "Naps in cats [Doctoral dissertation, Acme State University].", "Naps in cats (2nd ed.).": the title, and its numbers. */
 const STANDS_ALONE = [
-  new RegExp(String.raw`^(.+?)(?: (?:\([^()]*\)|\[[^[\]]*\]))*(?:\.|(?<=[?!])) (?:${PREPRINT_SITES.map((site) => site.replace('.', '\\.')).join('|')})\b`),
-  /^(.+?)(?: \([^()]*\))* \[[^[\]]*\b(?:dissertation|thesis|data ?set|software|app|poster|presentation|paper|film|video|podcast)\b[^[\]]*\]/i,
+  new RegExp(String.raw`^(.+?)(?:\.|(?<=[?!])) (?:${PREPRINT_SITES.map((site) => site.replace('.', '\\.')).join('|')})\b`),
+  /^(.+?) \[[^[\]]*\b(?:dissertation|thesis|data ?set|software|app|poster|presentation|paper|film|video|podcast)\b[^[\]]*\]/i,
   /^(.+?) \([^()]*(?:\b(?:ed|No|Vols?)\.|\bVersion \d)[^()]*\)\. /,
 ];
 
 /** Which letters of the words after the date are italic. */
 function italicsIn(rest: string, date: string, ref: Reference): Span[] {
-  const [title, journal] = [ref.title?.trim() ?? '', ref.journal?.trim() ?? ''];
-  const book = bookOfChapter(rest, journal);
+  const [name, journal] = [titleAndRest(ref.title?.trim() ?? '')[0], ref.journal?.trim() ?? ''];
+  const isTitleKnown = name !== '' && small(rest).startsWith(small(name));
+  // the mark at the end of the title belongs to what comes: ". In Handbook of rest"
+  const behindTitle = isTitleKnown ? name.length - (/[.?!]$/.test(name) ? 1 : 0) : 0;
+  const book = bookOfChapter(rest, behindTitle, journal);
   if (book) return [book];
 
   const volume = FROM_VOLUME.exec(rest);
@@ -79,18 +91,17 @@ function italicsIn(rest: string, date: string, ref: Reference): Span[] {
   }
 
   const online = rest.indexOf(`. ${ONLINE_FIRST}`);
-  const end = online < 0 && /in press/.test(date) && journal ? rest.toLowerCase().lastIndexOf(`${journal.toLowerCase()}.`) + journal.length : online;
+  const end = online < 0 && /in press/.test(date) && journal ? small(rest).lastIndexOf(`${small(journal)}.`) + journal.length : online;
   if (end > journal.length) {
     const from = beginOfJournal(rest.slice(0, end), ref);
     return from < 0 ? [] : [[from, end]];
   }
 
-  if (IN_BOOK.test(rest)) return [];
+  if (IN_BOOK.test(rest.slice(behindTitle))) return [];
   const alone = STANDS_ALONE.map((pattern) => pattern.exec(rest)?.[1]).find(Boolean);
-  if (alone) return [[0, alone.length]];
+  if (alone) return [[0, titleAndRest(alone)[0].length]];
   // the reader of the paste found a title and no journal
-  const [name] = titleAndRest(title);
-  return name && !journal && rest.toLowerCase().startsWith(name.toLowerCase()) ? [[0, name.length]] : [];
+  return isTitleKnown && !journal ? [[0, name.length]] : [];
 }
 
 /** Null for an entry that nobody pasted. */

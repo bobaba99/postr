@@ -24,7 +24,7 @@ import type {
   TableData,
 } from '@postr/shared';
 import { TABLE_BORDER_PRESETS } from './constants';
-import { CITATION_STYLES, type CitationStyleKey } from './citations';
+import { entriesOf, type CitationStyleKey } from './citations';
 import { HANGING_INDENT } from './references/apa';
 import { Citation } from './references/Citation';
 import { ACK_REFERENCE_ID, withAcknowledgementReference } from '@/export/attribution';
@@ -1573,7 +1573,6 @@ export function RefsBlock({ references, palette, fontFamily, styles, citationSty
       </div>
     );
   }
-  const fmt = CITATION_STYLES[citationStyle] ?? CITATION_STYLES['APA 7'];
   // The Postr credit renders as the LAST entry, in the poster's own
   // citation style — the same list the exporters build via
   // `formatReferencesForExport`, so what the user sees on canvas is
@@ -1587,6 +1586,7 @@ export function RefsBlock({ references, palette, fontFamily, styles, citationSty
   // "References" heading whose only entry is the tool reads as
   // self-serving — the logo block carries the acknowledgement instead.
   const entries = withAcknowledgementReference(references);
+  const printed = entriesOf(entries as Reference[], citationStyle);
   return (
     <div style={{ fontFamily, fontSize: styles.body.size * 0.88, color: palette.primary, lineHeight: 1.15 }}>
       <div style={{ fontWeight: 700, fontSize: styles.body.size, marginBottom: 3, color: palette.accent }}>
@@ -1609,7 +1609,7 @@ export function RefsBlock({ references, palette, fontFamily, styles, citationSty
             ...(r.id === ACK_REFERENCE_ID ? { fontWeight: 600 } : null),
           }}
         >
-          <Citation pieces={fmt(r as Reference, i)} />
+          <Citation pieces={printed[i]!} />
         </div>
       ))}
     </div>

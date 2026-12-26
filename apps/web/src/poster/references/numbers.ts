@@ -3,7 +3,8 @@
 /** One end of a range: "88", "S12", "e1", "12:25", "1246.e12", "iv". */
 const END = /^(?:[A-Za-z]{0,3}\d+[A-Za-z]{0,2}(?:[.:][A-Za-z]{0,3}\d+)*|[ivxlc]+)$/;
 const HYPHEN = String.raw`\s*(?:-+|[‐-―−])\s*`;
-const JOINED = new RegExp(String.raw`[^\s,()‐-―−-]+(?:${HYPHEN}[^\s,()‐-―−-]+)+`, 'g');
+/** From the first letter of a number on: a try from every letter would take minutes for a very long one. */
+const JOINED = new RegExp(String.raw`(?<![^\s,()‐-―−-])[^\s,()‐-―−-]+(?:${HYPHEN}[^\s,()‐-―−-]+)+`, 'g');
 
 /** The second number of "783-92" is 792. */
 function inFull(from: string, to: string): string {
@@ -29,8 +30,12 @@ export function pagesOf(pages: string): string {
 }
 export const isArticle = (pages: string): boolean => /^article\b/i.test(pages);
 
+/** "Vol. 14" → "14", "No. 3" and "(3)" → "3": APA puts its own marks around them. */
+export const volumeOf = (typed: string): string => withDashes(typed.replace(/^vol(?:ume|s?\.)?\s*(?=\d|[IVXLC]+$)/i, ''));
+export const issueOf = (typed: string): string => withDashes(typed.replace(/^\(([^()]*)\)$/, '$1').replace(/^(?:issue|no\.?|number)\s*(?=\d)/i, ''));
+
 /** "2021, August 8-11" → "2021, August 8–11", "2019-2021" → "2019–2021" */
-export const datesOf = (date: string): string => date.replace(/^(\d{4}|.*\p{L} \d{1,2})\s*(?:-+|[‐-―−])\s*(\d{4}|(?:\p{L}+ )?\d{1,2})$/u, (all, from: string, to: string) =>
+export const datesOf = (date: string): string => date.replace(/^\(([^()]*)\)$/, '$1').replace(/^(\d{4}|.*\p{L} \d{1,2})\s*(?:-+|[‐-―−])\s*(\d{4}|(?:\p{L}+ )?\d{1,2})$/u, (all, from: string, to: string) =>
   // "2021-08" is a month
   /^\d{4}$/.test(from) === /^\d{4}$/.test(to) ? `${from}–${to}` : all);
 

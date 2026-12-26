@@ -14,6 +14,7 @@ import { apaReference, italic, joined, textOf, upright, type CitationPiece } fro
 import { apaAuthors, savedAuthors } from './references/names';
 import { inApaOrder } from './references/order';
 import { pastedReference } from './references/pasted';
+import { withYearLetters } from './references/yearLetters';
 
 export type { CitationPiece };
 
@@ -55,6 +56,12 @@ export const CITATION_STYLES: Record<CitationStyleKey, CitationFormatter> = {
 };
 
 export const DEFAULT_CITATION_STYLE: CitationStyleKey = 'APA 7';
+
+/** The entries of a list in its order, as the poster, the References tab and the files print them. */
+export function entriesOf(references: readonly Reference[], style: CitationStyleKey): CitationPiece[][] {
+  const isNumbered = style === 'Vancouver' || style === 'IEEE';
+  return (isNumbered ? references : withYearLetters(references)).map(CITATION_STYLES[style] ?? CITATION_STYLES[DEFAULT_CITATION_STYLE]);
+}
 
 // =========================================================================
 // Reference sort modes

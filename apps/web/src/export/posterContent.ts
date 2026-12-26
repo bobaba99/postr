@@ -18,7 +18,7 @@ import {
   type AttributionOptions,
 } from './attribution';
 import {
-  CITATION_STYLES,
+  entriesOf,
   DEFAULT_CITATION_STYLE,
   sortReferences,
   type CitationPiece,
@@ -140,10 +140,9 @@ export function formatReferencesForExport(
 ): CitationPiece[][] {
   const style = options.citationStyle ?? DEFAULT_CITATION_STYLE;
   const sortMode = options.sortMode ?? 'alpha';
-  const fmt = CITATION_STYLES[style] ?? CITATION_STYLES[DEFAULT_CITATION_STYLE];
   const sorted = sortReferences([...references], sortMode);
   const withAck = withAcknowledgementReference(sorted, options.attribution);
-  return withAck.map((r, i) => fmt(r, i));
+  return entriesOf(withAck, style);
 }
 
 // =========================================================================

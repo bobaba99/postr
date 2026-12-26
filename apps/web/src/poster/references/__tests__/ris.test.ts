@@ -70,12 +70,14 @@ VL  - 14
 SP  - 118001
 PY  - 2021
 T2  - A century of feline letters
-ER  -`, 'Clawsworth, M. (2021). Keyboard proximity in sibling cats. *Feline Letters*, *14*, Article 118001.'],
+DO  - https://doi.org/10.1037/abc0000123
+UR  - https://www.sciencedirect.com/science/article/pii/S0000000021000001
+ER  -`, 'Clawsworth, M. (2021). Keyboard proximity in sibling cats. *Feline Letters*, *14*, Article 118001. https://doi.org/10.1037/abc0000123'],
   ])('%s', (_program, file, entry) => {
     expect(entries(file)).toEqual([entry]);
   });
-  it.each(['Fel. Lett.', 'Fln. Lttrs.', 'Fel Lett', 'FL', 'Feline Letters'])('a program that has the short name %s beside the full one', (short) => {
-    expect(entries(`TY  - JOUR\nTI  - Naps\nJO  - ${short}\nT2  - Feline Letters\nER  -`)).toEqual(['Naps. (n.d.). *Feline Letters*.']);
+  it.each(['Fel. Lett.', 'Fln. Lttrs.', 'Fel Lett', 'FL', 'Feline Letters', 'Fel Lett (Acme City)', 'J Fel Lett', 'Lett Fel U S A'])('a program that has the short name %s beside the full one', (short) => {
+    for (const tag of ['JO', 'J2', 'JA']) expect(entries(`TY  - JOUR\nTI  - Naps\n${tag}  - ${short}\nT2  - Feline Letters\nUR  - https://acme.example/naps\nER  -`)).toEqual(['Naps. (n.d.). *Feline Letters*. https://acme.example/naps']);
   });
 });
 
@@ -85,9 +87,17 @@ describe('the names in', () => {
     ['a file whose people have none', ['Jane Doe', 'Bob A. Roe'], ['Doe, Jane', 'Roe, Bob A.']],
     ['a file with both, and initials first', ['Doe, Jane', 'B. A. Roe'], ['Doe, Jane', 'Roe, B. A.']],
     ['a file of EndNote', ['Doe, Jane', 'Acme Catlab,'], ['Doe, Jane', 'Acme Catlab']],
+    ['a file with short surnames in capital letters', ['KIM J', 'LEE S'], ['KIM, J', 'LEE, S']],
+    ['a file whose only comma belongs to a company', ['Jane Doe', 'Bob Roe', 'Yarn & Co., Inc.'], ['Doe, Jane', 'Roe, Bob', 'Yarn & Co., Inc.']],
   ])('%s', (_file, authors, names) => {
     expect(parseRis(['TY  - BOOK', 'TI  - Naps', ...authors.map((author) => `AU  - ${author}`), 'ER  - '].join('\n'))[0]?.authors).toEqual(names);
   });
+});
+
+it('people in their usual order keep their surnames beside another program’s works in one file', () => {
+  const work = (...authors: string[]) => ['TY  - BOOK', 'TI  - Naps', ...authors.map((author) => `AU  - ${author}`), 'ER  - '].join('\n');
+  expect(parseRis([work('Doe, Jane'), work('Ada Roe', 'Bob A. Poe'), work('Acme Catlab'), work('Acme Catlab', 'Nap Institute')].join('\n')).map(({ authors }) => authors))
+    .toEqual([['Doe, Jane'], ['Roe, Ada', 'Poe, Bob A.'], ['Acme Catlab'], ['Acme Catlab', 'Nap Institute']]);
 });
 
 describe('a work of the type', () => {
@@ -107,6 +117,7 @@ describe('a work of the type', () => {
     ['NEWS', ['T2  - Acme Times', 'UR  - https://acme.example/naps'], 'Doe, J. (2020, May 2). Napping in boxes. *Acme Times*. https://acme.example/naps'],
     ['DATA', ['PB  - Acme Data'], 'Doe, J. (2020). *Napping in boxes* [Data set]. Acme Data.'],
     ['JOUR', [], 'Doe, J. (2020). *Napping in boxes*.'],
+    ['EJOUR', ['T2  - Feline Letters', 'VL  - 9', 'SP  - 45'], 'Doe, J. (2020). Napping in boxes. *Feline Letters*, *9*, 45.'],
     ['JOUR', ['JA  - Fel. Lett.', 'C7  - e87445', 'VL  - 9'], 'Doe, J. (2020). Napping in boxes. *Fel. Lett.*, *9*, Article e87445.'],
     ['JOUR', ['T2  - Feline Letters', 'SP  - 45', 'EP  - 45', 'VL  - 9', 'UR  - https://www.jstor.org/stable/1'], 'Doe, J. (2020). Napping in boxes. *Feline Letters*, *9*, 45.'],
     ['JOUR', ['T2  - Feline Letters', 'M3  - doi: 10.1037/abc0000123'], 'Doe, J. (2020). Napping in boxes. *Feline Letters*. https://doi.org/10.1037/abc0000123'],
@@ -145,6 +156,13 @@ describe('a file with', () => {
   });
   it.each(['', '  \n', 'Smith, J. (2020). Naps.', '%0 Journal Article\n%T Naps\n%A Doe, Jane', '@article{a, title = {Naps}}', 'TI  - Naps'])('nothing to read gives no entry: %j', (file) => {
     expect(parseRis(file)).toEqual([]);
+  });
+  it('HTML signs in its links, numbers and names', () => {
+    const file = (...lines: string[]) => ['TY  - JOUR', 'AU  - Doe, Jane', 'TI  - Naps', 'T2  - Feline Letters', 'PY  - 2020', ...lines, 'ER  - '].join('\n');
+    expect(entries(file('VL  - 5&ndash;6', 'SP  - 5&ndash;9', 'DO  - 10.1002/(SICI)1097-4679(199901)55:1&lt;1::AID-FRL1&gt;3.0.CO;2-U')))
+      .toEqual(['Doe, J. (2020). Naps. *Feline Letters*, *5–6*, 5–9. https://doi.org/10.1002/(SICI)1097-4679(199901)55:1<1::AID-FRL1>3.0.CO;2-U']);
+    expect(entries('TY  - BOOK\nAU  - Yarn &amp; Co., Inc.\nTI  - Naps\nPY  - 2020\nER  - ')).toEqual(['Yarn & Co., Inc. (2020). *Naps*.']);
+    expect(entries(file('UR  - https://acme.example/naps?id=1&amp;page=2'))).toEqual(['Doe, J. (2020). Naps. *Feline Letters*. https://acme.example/naps?id=1&page=2']);
   });
   it('5,000 works is read at once', () => {
     const many = Array.from({ length: 5000 }, (_, i) => `TY  - JOUR\nAU  - Doe, Jane\nTI  - Naps ${i}\nAB  - ${'Cats sleep a lot. '.repeat(40)}\nPY  - 2020\nER  - `).join('\n');

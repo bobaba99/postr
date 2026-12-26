@@ -116,7 +116,8 @@ const REPORTS = new Set(['techreport', 'report']);
 const BOOKS = new Set(['book', 'mvbook', 'collection', 'mvcollection', 'proceedings', 'reference']);
 /** Kinds of works whose date has a month and a day in APA 7. */
 const DATED = new Set(['misc', 'online', 'electronic', 'www', 'webpage', 'unpublished']);
-const IN_BRACKETS: Record<string, string> = { dataset: '[Data set]', data: '[Data set]', software: '[Computer software]' };
+const SOFTWARE = '[Computer software]';
+const IN_BRACKETS = new Map([['dataset', '[Data set]'], ['data', '[Data set]'], ['software', SOFTWARE]]);
 
 /** An article without a journal stands alone. A book with a journal is how Scopus writes a chapter. */
 function kindOf(type: string, container: string): ReferenceKind {
@@ -129,9 +130,9 @@ function afterTitle(type: string, text: (name: string) => string): string {
   if (THESES.has(type)) return thesisIn(text('school') || text('institution') || text('university'), text('type') || type);
   if (REPORTS.has(type)) return numbered(text('type'), text('number'));
   const isPackage = /^R package version [\d.-]+/.exec(text('note'));
-  if (isPackage) return `(${isPackage[0]}) ${IN_BRACKETS.software}`;
+  if (isPackage) return `(${isPackage[0]}) ${SOFTWARE}`;
   const shownAt = /poster|presentation|talk|lecture|slides/i.test(text('type')) ? `[${text('type')}]` : '';
-  return [versioned(text('version')), IN_BRACKETS[type] ?? shownAt].filter(Boolean).join(' ');
+  return [versioned(text('version')), IN_BRACKETS.get(type) ?? shownAt].filter(Boolean).join(' ');
 }
 
 /** Pages, or the number that publishers give to an article without pages, each under its own name. */
@@ -151,7 +152,7 @@ function workOf(type: string, fields: Fields): FoundWork {
   const isOnArxiv = /^arxiv$/i.test(first('eprinttype', 'archiveprefix')) || /^arxiv:/i.test(text('eprint'));
   const book = titled(text('booktitle'), text('booksubtitle'));
   const journalName = raw('journal') || raw('journaltitle');
-  const journal = JOURNAL_COMMANDS[journalName.replace(/^\\/, '')] ?? (textOfLatex(journalName) || journalName.replace(/^\\/, ''));
+  const journal = JOURNAL_COMMANDS.get(journalName.replace(/^\\/, '')) ?? (textOfLatex(journalName) || journalName.replace(/^\\/, ''));
   const container = (CHAPTERS.has(type) ? book || journal : journal || book)
     || (isOnArxiv && !CHAPTERS.has(type) ? `arXiv:${text('eprint')}` : '')
     || (DATED.has(type) ? text('titleaddon') : '');

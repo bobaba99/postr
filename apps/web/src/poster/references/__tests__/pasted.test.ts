@@ -26,6 +26,9 @@ describe('an entry in APA style', () => {
     ['a journal with only its first word short', 'Clawsworth, M. (2021). Cats at rest. *Acme J. of Naps*, *14*(3), 88–91.'],
     ['a journal with small words in its middle', 'Clawsworth, M. (2021). Cats at rest. *Proc. of the Natl. Acad. of Naps*, *14*(3), 88–91.'],
     ['a journal with a small word', 'Clawsworth, M. (2021). Cats at rest. *J. of Nap Res.*, *14*(3), 88–91.'],
+    ['a journal with a letter in its short name', 'Doe, A. (2021). Do cats nap at noon. *J. Child Psychol. Psychiatry*, *14*(3), 88–91.'],
+    ['a journal that begins with a whole word', 'Doe, A. (2021). Do cats nap at noon. *Indian J. Psychiatry*, *14*(3), 88–91.'],
+    ['a second sentence in capital letters', 'Doe, A. (2021). Do Cats Nap? A Meta-Analysis. *Psychol. Bull.*, *14*(3), 88–91.'],
     ['a title of two sentences', 'Clawsworth, M. (2021). Is it safe? A review of vitamin D. *Naps*, *14*(3), 88–91.'],
     ['a title with a short word in its middle', 'Clawsworth, M. (2021). Growth of E. coli. *Journal of Naps*, *14*(3), 88–91.'],
     ['a title in capital letters', 'Clawsworth, M. (2021). The Power of Long Naps. *Front. Nap.*, *14*(3), 88–91.'],
@@ -38,10 +41,18 @@ describe('an entry in APA style', () => {
     ['a chapter without pages', 'Doe, J. (2020). Napping in boxes. In A. Smith (Ed.), *Handbook of rest*. Acme Press. https://acme.example/rest'],
     ['a chapter with an edition and no pages', 'Doe, J. (2020). Napping in boxes. In A. Smith (Ed.), *Handbook of rest* (2nd ed.). Acme Press.'],
     ['a chapter in a book with parentheses in its title', 'Doe, J. (2020). Napping (and dreaming) in boxes. In A. Smith (Ed.), *Handbook of rest (and dreams)* (pp. 1–10). Acme Press.'],
+    ['a chapter with an article number', 'Doe, J. (2020). Napping in boxes. In *Handbook of rest* (Article 123). Acme Press.'],
+    ['a chapter whose title has a sentence with "In"', 'Doe, J. (2020). Memory in cats. In defense of forgetting. In *Proceedings of the Acme Nap Conference* (pp. 1–10). Acme Press.'],
+    ['a preprint about a species', 'Doe, J. (2021). *Naps of the zebrafish (Danio rerio)*. bioRxiv.'],
+    ['a thesis with a short name in its title', 'Doe, J. (2021). *Validation of the Cat Nap Index (CNI)* [Doctoral dissertation, Acme State University].'],
+    ['a data set about a species', 'Doe, J. (2021). *Naps of the zebrafish (Danio rerio)* [Data set]. Acme Data.'],
+    ['a program with a short name and a version', 'Doe, J. (2021). *Cat Nap Index (CNI)* (Version 2.1) [Computer software]. Acme Press.'],
+    ['a later edition whose title has a sentence with "In"', 'Doe, J. (2020). *Memory in cats. In defense of forgetting* (2nd ed.). Acme Press.'],
     ['a preprint', 'Doe, J. (2021). *Napping in boxes*. bioRxiv. https://doi.org/10.1101/2021.01.01.425001'],
     ['a preprint with its number', 'Doe, J. (2021). *Napping in boxes* (arXiv:2101.12345). arXiv. https://doi.org/10.48550/arXiv.2101.12345'],
     ['a preprint with a question as its title', 'Doe, J. (2021). *Do cats nap in boxes?* PsyArXiv.'],
     ['a thesis', 'Doe, J. (2018). *Napping in boxes* [Doctoral dissertation, Acme State University]. Acme Dissertations.'],
+    ['a data set', 'Doe, J. (2021). *Cat naps* [Data set]. Acme Data.'],
     ['a poster', 'Doe, J. (2024, May 3–5). *Napping in boxes* [Poster presentation]. Acme Nap Meeting, Acme City.'],
     ['a report with its number', 'Acme Institute. (2020). *World nap report* (Report No. 12). Acme Press.'],
     ['a program', 'Doe, J. (2020). *Cat statistics* (Version 2.1). Acme Press.'],
@@ -60,6 +71,12 @@ describe('an entry in APA style', () => {
   });
 
   it.each([
+    ["İstanbul'da kedi uykusu", 'Kedi Dergisi'], ["İstanbul'da kedi ve İzmir'de köpek uykusu", 'Kedi Dergisi'], ['Cats at rest', 'İstanbul Kedi Dergisi'],
+  ])('has the whole journal in italics after letters that are longer in small: %s', (title, journal) => {
+    expect(shown({ rawText: `Clawsworth, M. (2020). ${title}. ${journal}, 35(2), 1–10.`, title, journal })).toBe(`Clawsworth, M. (2020). ${title}. *${journal}*, *35*(2), 1–10.`);
+  });
+
+  it.each([
     ['in press', 'Clawsworth, M. (in press). Cats at rest. *Feline Letters*.'],
     ['online first', 'Clawsworth, M. (2021). Cats at rest. *Feline Letters*. Advance online publication. https://doi.org/10.1037/x1'],
   ])('has the journal in italics without a volume when the reader of the paste found it: %s', (_situation, entry) => {
@@ -70,9 +87,15 @@ describe('an entry in APA style', () => {
     ['a book', { title: 'The sleeping cat (2nd ed.)' }, 'Doe, J. (2020). *The sleeping cat* (2nd ed.). Acme Press.'],
     ['a web page', { title: 'The sleeping cat' }, 'Acme Institute. (2020, May 1). *The sleeping cat*. https://acme.example/naps'],
     ['a web page whose title ends with a year', { title: 'Naps in the U.S. by state. Estimates for cats, 2019' }, 'Acme Institute. (2020). *Naps in the U.S. by state. Estimates for cats, 2019*. https://acme.example/naps'],
+    ['a book whose title has a sentence with "In"', { title: 'Memory in Cats. In Defense of Forgetting' }, 'Doe, J. (2020). *Memory in Cats. In Defense of Forgetting*. Acme Press.'],
   ])('has the title in italics when the reader of the paste found no journal: %s', (_situation, read, entry) => {
     expect(shown({ rawText: WORDS(entry), journal: '', ...read })).toBe(entry);
   });
+});
+
+it('has a journal in italics from the end of the title on, when the reader of the paste wrote its name in full', () => {
+  const rawText = 'Clawsworth, M. (2021). Naps. Acta Catiatr. Scandinavica, 14(3), 88–91.';
+  expect(shown({ rawText, title: 'Naps', journal: 'Acta Catiatrica Scandinavica' })).toBe('Clawsworth, M. (2021). Naps. *Acta Catiatr. Scandinavica*, *14*(3), 88–91.');
 });
 
 it.each([

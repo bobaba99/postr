@@ -92,6 +92,7 @@ describe('a file from', () => {
   note = {R package version 1.1-35, https://acme.example/napr},
   url = {https://acme.example/package=napr},
 }`, 'Doe, J., & Roe, B. (2024). *napr: Linear Models of Naps* (R package version 1.1-35) [Computer software]. https://acme.example/package=napr'],
+    ['a program', '@software{a, author = {Doe, Jane}, title = {Napper}, version = {2.1}, year = 2024}', 'Doe, J. (2024). *Napper* (Version 2.1) [Computer software].'],
     ['Mendeley', String.raw`@article{Clawsworth2021,
 author = {Clawsworth, Mittens and Roe, Bob},
 doi = {10.1162/jocn{\_}a{\_}01234},
@@ -164,6 +165,7 @@ describe('a journal that stands as a command', () => {
 describe('HTML in a title', () => {
   it.each([
     ['Naps of <i>Felis catus</i> in CO<sub>2</sub>', 'Naps of Felis catus in CO2'], ['Cats &amp; boxes', 'Cats & boxes'], ['Cats &nap; boxes', 'Cats &nap; boxes'], ['Cats &amp;amp; boxes', 'Cats & boxes'],
+    ['Cats &#0;and&#xD800; boxes&#7;', 'Cats and boxes'], ['Cats &constructor; boxes', 'Cats &constructor; boxes'],
     ['<jats:italic>Felis</jats:italic> at&nbsp;rest', 'Felis at rest'], ['The cat&#8217;s nap, &#x3b2; and &beta;', 'The cat’s nap, β and β'],
     [String.raw`Naps of $\less$i$\greater$Felis catus$\less$/i$\greater$`, 'Naps of Felis catus'],
     ['Naps with p < .05 and n > 12', 'Naps with p < .05 and n > 12'], ['R&D of cat boxes; a study', 'R&D of cat boxes; a study'],
@@ -243,6 +245,7 @@ describe('the names in', () => {
     ['two lines', 'Smith, John and\n   Doe, Alice', ['Smith, John', 'Doe, Alice']],
     ['a surname with "and" in it', 'Sandberg, Jane and Anderson, Bob', ['Sandberg, Jane', 'Anderson, Bob']],
     ['surnames first, with three initials', 'Smith JRA and Roe AB', ['Smith, JRA', 'Roe, AB']],
+    ['short surnames in capital letters', 'KIM J and LEE S', ['KIM, J', 'LEE, S']],
   ])('%s', (_how, author, names) => {
     expect(parseBibtex(`@book{key, title = {Naps}, author = {${author}}}`)[0]?.authors).toEqual(names);
   });
@@ -313,6 +316,10 @@ describe('a file with', () => {
   it('an entry that never ends keeps the others', () => {
     expect(entries('@article{a, title = {Boxes}, author = {Doe, J.}, year = {2020}\n\n@article{b, title = {Naps}, author = {Roe, B.}, year = {2021}}')).toHaveLength(2);
     expect(parseBibtex('@article{a, title = {Boxes, year = {2020}\n\n@article{b, title = {Naps}, year = {2021}}').at(-1)).toMatchObject({ title: 'Naps', year: '2021' });
+  });
+  it.each(['constructor', 'toString', '__proto__'])('names that programs have, too: %s', (name) => {
+    const file = `@article{a, author = {Doe, J.}, title = {Boxes}, journal = {${name}}, year = 2020}\n@${name.replace(/_/g, '')}{b, author = {Roe, B.}, title = {Naps}, year = 2020}`;
+    expect(entries(file)).toEqual([`Doe, J. (2020). Boxes. *${name}*.`, 'Roe, B. (2020). *Naps*.']);
   });
   it('comments, a preamble and entries in parentheses', () => {
     const file = 'From my library.\n@comment{jabref-meta: title = {None};}\n@comment{@article{x, title = {None}}}\n@preamble{"\\newcommand{x}"}\n@article(a, title = {Boxes}, year = 2020)\n@book{b, title = {Naps}, year = 2021}';

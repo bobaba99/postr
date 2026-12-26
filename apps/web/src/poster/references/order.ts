@@ -1,5 +1,6 @@
 /** The order of an APA 7 list: by author, letter by letter, then by year, then by title. */
 import type { Reference } from '@postr/shared';
+import { dateOf } from './apa';
 import { MONTHS } from './dates';
 import { initialsOf, namesIn, personsName, savedAuthors } from './names';
 import { partsOfPasted } from './pasted';
@@ -32,12 +33,14 @@ const beginKeys = (names: readonly string[], title: string): string[] => (names.
 function placeOf(ref: Reference): Place {
   const text = ref.rawText?.trim() ?? '';
   const pasted = partsOfPasted(text);
-  const place = { year: (pasted?.year ?? ref.year ?? '').trim().toLowerCase(), title: titleKey(pasted?.title ?? ref.title ?? '') };
+  const authors = savedAuthors(ref);
+  const place = { year: (pasted?.year ?? dateOf(ref)).toLowerCase(), title: titleKey(pasted?.title ?? ref.title ?? '') };
   if (pasted) return { ...place, begin: beginKeys(pasted.authors.includes(',') ? namesIn(pasted.authors) : [], pasted.authors || pasted.title) };
   // in another style it begins with the authors, as the reader of the paste found them, or with a number or a title
-  const isByOthers = text && !(ref.authors[0] && letters(text).startsWith(letters(ref.authors[0])));
+  const first = letters(ref.authors?.[0] ?? '');
+  const isByOthers = text && !(first && letters(text).startsWith(first));
   if (isByOthers) return { ...place, begin: withoutArticle(text).split(/\s+/).map(letters).filter(Boolean) };
-  return { ...place, begin: beginKeys(ref.authors.length > 0 ? savedAuthors(ref) : (ref.editors ?? []), ref.title ?? '') };
+  return { ...place, begin: beginKeys(authors.length > 0 ? authors : (ref.editors ?? []), ref.title ?? '') };
 }
 
 const monthNumber = (name: string): number => MONTHS.findIndex((month) => month.toLowerCase() === name) + 1;

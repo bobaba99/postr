@@ -28,19 +28,20 @@ export interface FoundWork {
 /** An article that is online before its issue: SAGE writes "0", Wiley "n/a", others "ahead-of-print". */
 const WAITS_FOR_ISSUE = /^(?:0|n\/a|ahead.of.print|online.?first|in press|forthcoming)$/i;
 
+const inFieldsWithoutHtml = (work: FoundWork): FoundWork => ({
+  ...work, ...Object.fromEntries(Object.entries(work).map(([field, value]) => [field, Array.isArray(value) ? value.map(withoutHtml) : withoutHtml(value ?? '')])),
+});
+
 /** Without HTML, and without the words that some publishers and databases add to a number. */
-function tidied(work: FoundWork): FoundWork {
+function tidied(found: FoundWork): FoundWork {
+  const work = inFieldsWithoutHtml(found);
   const isWaiting = WAITS_FOR_ISSUE.test(work.volume);
   // Google Scholar's words for a journal that it does not know
-  const container = withoutHtml(work.container).replace(/^\(no title\)$/i, '');
+  const container = work.container.replace(/^\(no title\)$/i, '');
   return {
     ...work,
     kind: container ? work.kind : 'whole',
-    authors: work.authors.map(withoutHtml),
-    editors: work.editors.map(withoutHtml),
-    title: withoutHtml(work.title),
     container,
-    publisher: withoutHtml(work.publisher),
     // Frontiers writes "Volume 12 - 2021", and Web of Science "3, SI" and "88+"
     volume: isWaiting ? '' : work.volume.replace(/^vol(?:ume|\.)?\s*(\S+)(?:\s+-\s+\d{4})?$/i, '$1'),
     issue: isWaiting ? '' : work.issue.replace(/,?\s*\bSI$/, ''),

@@ -23,9 +23,10 @@ journal names went with it: `docs/bugs/2026-12-25-underscores-around-journal-nam
    this change stay readable, and nothing in the database changes.
 2. `apps/web/src/poster/references/apa.ts` writes an entry as pieces of text, each upright or italic, with `numbers.ts` for
    pages, dates and editions. `names.ts` writes the authors and reads names as people type them, and `groups.ts` tells a
-   group from a person. `order.ts` sorts the list, and `pasted.ts` finds what is italic in a pasted entry.
-3. `poster/citations.ts` keeps the four styles and hands out pieces. The poster and the References tab draw them
-   (`references/Citation.tsx`), the PowerPoint and LaTeX writers write them as runs.
+   group from a person. `order.ts` sorts the list, `yearLetters.ts` tells works by the same authors from one year apart
+   ("2023a", "2023b"), and `pasted.ts` finds what is italic in a pasted entry.
+3. `poster/citations.ts` keeps the four styles, and its `entriesOf` hands out the pieces of a whole list. The poster and the
+   References tab draw them (`references/Citation.tsx`), the PowerPoint and LaTeX writers write them as runs.
 4. `references/bibtex.ts` and `references/ris.ts` read files. `fileText.ts` finds the letters of the file, `latexText.ts` and
    `htmlText.ts` clean a title, `astronomy.ts` knows the journals that NASA's library writes as commands, `preprints.ts` the
    sites of preprints, and `imported.ts` makes a reference of what either file says.
@@ -40,12 +41,17 @@ Each situation has its own unit test, in `apps/web/src/poster/references/__tests
 | **Authors** | | `names.test.ts`, `apa.test.ts` |
 | Two authors | `Smith, J., & Doe, A.`, with a comma before the ampersand | "two, with a comma before the ampersand" |
 | 3 to 20 authors, and 21 | All of them; from 21 on the first 19, `. . .` and the last one | "are all named up to 20"; "are the first 19 and the last one from 21 on" |
-| `Smith, John A.`, `Smith, J.M.`, `Smith, JM`, `Sartre, Jean-Paul`, `hooks, bell` | `Smith, J. A.`, `Smith, J. M.`, `Smith, J. M.`, `Sartre, J.-P.`, `hooks, b.` | "a middle name"; "initials without a space"; "initials without periods"; "a hyphen in the first name"; "a name in small letters" |
+| `Smith, John A.`, `Smith, J.M.`, `Smith, JM`, `Pawson, Jean-Paul`, `paws, mia` | `Smith, J. A.`, `Smith, J. M.`, `Smith, J. M.`, `Pawson, J.-P.`, `paws, m.` | "a middle name"; "initials without a space"; "initials without periods"; "a hyphen in the first name"; "a name in small letters" |
 | `Smith, John, Jr.`, `Smith Jr., John`, `John Smith, Jr.` | `Smith, J., Jr.` | "a "Jr." at the end"; "a "Jr." after the surname"; "a "Jr." after a comma" |
 | A group, such as World Health Organization, or one known by its letters, such as WHO | Its full name and a period | "a group, in full, with a period"; "a group known by its letters" |
 | Groups whose name has "and", "&" or commas, a company with "Inc.", a place at the end, a French name | One name, in full | `names.test.ts`: "a group with commas"; "a group that is a company"; "a group with a place at its end"; "a group in French" |
 | Two groups, or a person and a group | Two names | `names.test.ts`: "two groups known by their letters"; "a person and a group with "and"" |
+| Groups known by their letters, with commas between them: `WHO, UNICEF` | Each is a name; `Doe, EPA` is a person | `names.test.ts`: "groups known by their letters, with commas"; "a person whose initials are the letters of a group" |
+| Two groups in full, joined by "and"; one group with "and" in its name | Two names; one name | `names.test.ts`: "two groups in full"; "a group of that country" |
 | People called Bank, Service or Co | People | `names.test.ts`: "people whose names groups have, too"; "a person called Co" |
+| Such people with initials in front, such as `J. Bank` and `Jane R. School`; surnames such as `Di Sante` and `van der Bank` | People | `names.test.ts`: "people whose names groups have, with initials in front"; "a surname that is a word in French"; "a surname with a word that groups have" |
+| Surnames that begin with "and": `Andújar`, `Andò` | One name each | `names.test.ts`: "a surname that begins with "and" and goes on" |
+| Short surnames in capital letters: `KIM J`, `J. A. KIM`, `XU LI` | `KIM, J.`; the longest word is the surname, or the first of two as long | `names.test.ts`: "short surnames in capital letters"; "such surnames with initials in front"; "two words as long in capital letters" |
 | `Smith, J., & Roe, B. (Eds.)` typed into the authors' field | Both are the editors | `poster/__tests__/referencesTab.test.tsx`: "makes editors of the people before "(Eds.)"" |
 | Names in Chinese, Japanese or Korean letters | As they were written | "letters that have no initials" |
 | Names typed as `Smith J, Doe A`, `Jane Smith and John Doe`, `Smith, John; Doe, Alice`, `Smith, J., & Doe, A.` | The same two authors each time | "the same two people, however they are typed" |
@@ -55,11 +61,12 @@ Each situation has its own unit test, in `apps/web/src/poster/references/__tests
 | An entry without an author, a year, or a title | The title comes first; `(n.d.)`; the empty place is left out, without a stray period | "without an author"; "without a year"; "without a title" |
 | A title that ends with a question mark, an exclamation point or a period | One mark at the end | "with a question as its title"; "with a quotation at the end of its title"; "with a period after its title" |
 | A description in place of a title, such as `[Photograph of a cat]` | Upright, in its brackets | "a description in place of a title" |
-| An issue without a volume, a volume without an issue, one page, an article number | `*Journal*, (249), 30–33.`, `*Journal*, *72*, 67–78.`, `45`, `Article e87445` | "with an issue and no volume"; "without an issue"; "on one page"; "with an article number" |
+| An issue without a volume, a volume without an issue, one page, an article number | `*Journal*, (249), 30–33.`, `*Journal*, *72*, 67–78.`, `45`, `Article e87445` | "with an issue and no volume"; "without an issue"; "on one page"; "with the pages %s" |
 | Pages written as `45-67` or `45--67` | `45–67` | "with everything"; "without an issue" |
 | `783-92`, `30-33, 38`, `12:1--12:25`, `S12`, `CD001234`, `ENEURO.0123-21.2021` | `783–792`, `30–33, 38`, `12:1–12:25`, `S12`; numbers of articles become `Article CD001234` and keep their hyphens | "with the pages %s" |
 | An article that is online before its issue | `*Journal*. Advance online publication.` | "online before its issue" |
 | A date of several days or years | `(2021, August 8–11)`, `(2019–2021)` | "on days that a hyphen joins"; "in two years" |
+| `Vol. 14`, `No. 3`, `(3)` or `(2020)` typed into the fields | APA's own marks: `*14*(3)`, `(2020)` | "with words before its numbers"; "with whole words before its numbers"; "with its issue in parentheses"; "with its year in parentheses" |
 | A title that ends with a quoted word | The period inside the quotation marks | "with a quoted word at the end of its title" |
 | A journal that ends with a period, such as `J. Sample Res.` | One period | "in a journal that ends with a period" |
 | Volume and pages typed into the journal's field, the only place for them before this change | Read as volume, issue and pages | "volume and pages in the field of the journal" |
@@ -77,6 +84,8 @@ Each situation has its own unit test, in `apps/web/src/poster/references/__tests
 | **Order** | | `order.test.ts` |
 | Entries by the same author, alone and with others, in several years | Alone first; then by year, `n.d.` first and `in press` last; by month and day; then by title | "the same author alone, then with others, by the second author"; "the same authors by year: undated first, in press last"; "the same author and year by month and day" |
 | `2020b` before `2020a` in the file | By the letter that somebody added | "the same author and year by the letter that somebody added" |
+| Two works by the same authors from one year, or both undated or in press | `(2023a)`, `(2023b)`; `(n.d.-a)`; `(in press-a)`; the letters follow the order of the list | `yearLetters.test.ts`: "get letters in the order of their titles"; "get them without a year"; "get them in press"; "get them before the month" |
+| The same with letters that somebody added, with a pasted entry among them, or twice the same work; a numbered style | The years stay as they are | `yearLetters.test.ts`: "keep their years with %s"; "keep their years in a numbered style: %s" |
 | `Brown`, `Browning`, `De Vries`, `Dean`, `Zoë` | Letter by letter, spaces and accents aside | "surnames letter by letter, nothing before something" |
 | An entry without an author; a pasted entry whose authors nobody read | By its title; by the names at its beginning | "an entry without an author by its title"; "pasted entries by their own first words, among the others" |
 | **Pasted entries** | | `pasted.test.ts` |
@@ -86,19 +95,27 @@ Each situation has its own unit test, in `apps/web/src/poster/references/__tests
 | A publisher that the reader of the paste took for a journal | It stays upright | "a publisher in the place of a journal" |
 | An article in press, or one that came out online first | The journal in italics, when the reader of the paste found it | "has the journal in italics without a volume when the reader of the paste found it: %s" |
 | A chapter in APA style | Same words; the book's title in italics | "a chapter"; "a chapter without editors" |
+| A title with two sentences, or with a sentence that begins with "In" | The italics begin behind the title | "a second sentence in capital letters"; "a chapter whose title has a sentence with "In""; "a book whose title has a sentence with "In"" |
+| A title with parentheses, such as `(Danio rerio)`, in a preprint, a thesis or a data set | The whole title in italics | "a preprint about a species"; "a thesis with a short name in its title"; "a data set about a species" |
+| Letters that are longer in small, such as `İ` | The italics stay on the journal | "has the whole journal in italics after letters that are longer in small: %s" |
 | An entry in Vancouver, IEEE or another style, or one that Postr is unsure of | As it was pasted, upright | "any other entry stays as it was pasted" |
 | Underscores typed or pasted into an entry | They stay | "with underscores in its title"; "underscores and asterisks" |
 | **Files** | | `bibtex.test.ts`, `ris.test.ts` |
-| BibTeX with braces inside braces, LaTeX accents, a bare year, quotes in a title, BibLaTeX's `journaltitle` and `date` | Every field whole | "with braces inside braces"; "that begins with quotation marks"; "Zotero, in BibLaTeX"; "LaTeX" |
+| BibTeX with braces inside braces, LaTeX accents, a bare year, quotes in a title, BibLaTeX's `journaltitle` and `date` | Every field whole | "with braces inside braces"; "that begins with quotation marks"; "Zotero, in BibLaTeX"; "LaTeX"; "misc with the date %s" |
 | A group in braces, with commas and "and" in its name | Its name in full | "a group in braces"; "a group that only its braces give away" |
 | Google Scholar's entry for an arXiv or bioRxiv preprint | A preprint: title in italics, `arXiv` or `bioRxiv` as its source | "Google Scholar, for a preprint on arXiv"; "Google Scholar, for a preprint on bioRxiv" |
 | A book, a chapter, a thesis, a report, a data set, a package of R | What APA has for each | "a work of the type"; "R, for a package" |
 | Files of NASA's library, J-STAGE, EndNote, Better BibTeX, Scopus, Cambridge, Frontiers, SAGE, ACM, dblp, Web of Science, Zenodo, Semantic Scholar, SSRN, MDPI, ScienceDirect | Each has its own habits, and one row | `bibtex.test.ts` and `ris.test.ts`: "a file from" |
 | HTML in a title: `<i>Felis catus</i>`, `Cats &amp; boxes` | The words alone; `p < .05` and `R&D` stay | "HTML in a title" |
+| HTML signs in a DOI, a link, pages or a name | They are read, so that the link works | `ris.test.ts`: "HTML signs in its links, numbers and names" |
+| Signs that the database refuses: an empty sign, half of a letter | They are left out, and the poster can be saved | `poster/__tests__/referencesTab.test.tsx`: "reads the letters of %s"; `bibtex.test.ts`: "HTML in a title" |
+| Words that JavaScript itself has, such as `constructor`, as a type, a journal or an HTML sign | Words like any others | `bibtex.test.ts`: "names that programs have, too: %s" |
+| Works of two programs in one file | Each work's names are read after its own habit | `ris.test.ts`: "people in their usual order keep their surnames beside another program’s works in one file" |
 | The letters of an old Windows program, or UTF-16 | They are read | `poster/__tests__/referencesTab.test.tsx`: "reads the letters of %s" |
 | RIS with the full journal name and its abbreviation | The full name | "a publisher, with the short name of the journal first" |
 | An entry without its end, in the middle of a file | The others are read | "an entry that never ends keeps the others"; "works that never end" |
 | A file of 5,000 references | It is read at once | "5,000 entries, or 200,000 empty lines, is read at once"; "5,000 works is read at once" |
+| A number of 100,000 letters | It is written at once | `apa.test.ts`: "numbers of 100,000 letters are written at once" |
 | A file that holds nothing readable, or an EndNote `.enw` file | A message that says so | `poster/__tests__/referencesTab.test.tsx`: "says so when nothing could be read: %s" |
 | The same file chosen twice | It is read twice | `poster/__tests__/referencesTab.test.tsx`: "empties the chooser, so that the same file can be chosen again" |
 | **The form and the tab** | | `poster/__tests__/referencesTab.test.tsx` |
@@ -107,8 +124,9 @@ Each situation has its own unit test, in `apps/web/src/poster/references/__tests
 | A book by its editors in the Issues tab | It counts as complete | "is content with a book by its editors" |
 | **Saved posters** | | |
 | A reference from before this change, with a journal or without | An article; a work that stands alone | `apa.test.ts`: "with its journal only"; "an entry saved before kinds, without a journal" |
-| The list of a poster that was finished before this change | It follows APA 7 once the poster is opened again: DOIs that were stored show, lines hang, and the list can be a line or more longer | see Results |
+| The list of a poster that was finished before this change | It follows APA 7 once the poster is opened again: DOIs that were stored show, lines hang, and the list can be a line or more longer | measured, see "Results" |
 | The six references of a new account's first poster | In APA style, with italics | `pasted.test.ts`: "shows the six references of a new account’s first poster in APA style" |
+| A poster file that somebody edited by hand, with an entry without authors or with a number as its year | The poster opens and shows the entry, which can be taken out | `apa.test.ts`: "a damaged entry with %s is shown in the list" |
 | A paid file | Postr's own line stays out, as before | `export/__tests__/ackReference.test.ts`: "honours the paid seam" |
 
 ## Decisions
@@ -124,21 +142,24 @@ Each situation has its own unit test, in `apps/web/src/poster/references/__tests
 | The file chooser offers `.bib` and `.ris` | It offered `.enw`, too, and every such file came back as unreadable | Claude |
 | The page of a publisher is printed as it was typed, a DOI as its link | The DOI inside such an address may have more behind it, as in `…/10.3389/fcat.2020.01234/full` | Claude |
 | A group is told by the words of its name | Files mark groups with braces or a comma, people who type do not | Claude |
+| Works by the same authors from one year get letters by themselves; mentions inside the poster's text are the author's to match | APA asks for the letters, and they follow from the order of the list. A pasted entry keeps its words, so the works beside it wait for the author | Claude |
 | Postr's own line stays last | An earlier decision, kept | the owner |
 
 Rules: American Psychological Association, [elements of reference list entries](https://apastyle.apa.org/style-grammar-guidelines/references/elements-list-entry),
 [missing information](https://apastyle.apa.org/style-grammar-guidelines/references/missing-information),
-[DOIs and URLs](https://apastyle.apa.org/style-grammar-guidelines/references/dois-urls) and
-[reference list setup](https://apastyle.apa.org/style-grammar-guidelines/paper-format/reference-list), read as archived copies
+[DOIs and URLs](https://apastyle.apa.org/style-grammar-guidelines/references/dois-urls),
+[works with the same author and date](https://apastyle.apa.org/style-grammar-guidelines/citations/basic-principles/same-year-author)
+and [reference list setup](https://apastyle.apa.org/style-grammar-guidelines/paper-format/reference-list), read as archived copies
 on December 25, 2026; for the order, the [guide of the University of Queensland](https://guides.library.uq.edu.au/referencing/apa7/reference-list).
 
 ## Results
 
 December 25, 2026:
 
-- TESTED: the tests of this record, 562 in 8 files. 118 of them fail on the code from before the independent review. Mistakes
-  planted in the code on purpose: 258 before that review and 143 after it. 60 of them slipped through at first; each has a test
-  now, or the type check notices it (1), and six rules that turned out to do nothing are gone.
+- TESTED: the tests of this record, 668 in 9 files. 118 of the first 562 fail on the code from before the first independent
+  review, and each test since then failed once. Mistakes planted in the code on purpose: 258 before that review, 143 after it
+  and 83 after the second. 77 of them slipped through at first; each has a test now, or the type check notices it (1), and seven
+  rules that turned out to do nothing are gone.
 - MEASURED: three independent reviewers went over the change, one in the app, one with APA's rules, one with files. Their
   samples before and after the 24 repairs that followed from the last two (`R` = right, `U` = left upright, the careful way out, `P` = one of two
   places, `W` = italics on wrong words):
@@ -157,8 +178,12 @@ December 25, 2026:
 
   The three entries that differ are choices: a dash between two issues, `Article 88` where a file calls 88 the number of the
   article, and `1234` where a file calls it a page. The files were written after the formats of these programs.
-- MEASURED on a second list, which the rules were written with: 154 of 161 names of groups stay whole, and 49 of 54 people whose
+- MEASURED on a second list, which the rules were written with: 154 of 161 names of groups stay whole, and 51 of 54 people whose
   names look like groups are read as people.
+- MEASURED: a second reviewer compared the code before and after the first review on made-up entries of every form, against an
+  answer of their own, and found names, journals and pasted entries that the first repairs had made worse. After the second
+  repairs, on 104,152 entries: 8,396 are right that were wrong or left upright, 563 are worse, 224 of them only because the
+  italics stay away, 85,073 are right in both. What is left follows from the rules under "Still open".
 - MEASURED: the words of 195 PowerPoint files (39 posters, plain and in four looks, 41,465 words) stand where they stand on
   the sheet: 0 lost, 0 out of place, 0 on each other, 0 in another style (`apps/web/scripts/glow-up-pptx-words.mjs`).
 - INSPECTED: in Microsoft PowerPoint for Mac 16.115.3, lists in three widths of block have their italics and hanging
@@ -169,13 +194,19 @@ December 25, 2026:
 ## Still open
 
 - Titles keep the capital letters they came with. APA writes them like a sentence.
-- Groups whose words look like the name of a person are read as people when somebody types them: "Google DeepMind", "Age UK", "Black Lives
-  Matter". From a file they stay whole where the file marks them.
-- "Jane Bank" and "Robert Service", typed with the first name first, are read as groups. "Bank, J." and "Bank J" are people.
+- Groups whose words look like the name of a person are read as people when somebody types them: "Acme DeepNap", "Naps UK". From a file they stay whole where the file marks them.
+- "Jane Bank" and "Quilla Canada", typed with the first name first, are read as groups. "Bank, J.", "Bank J", "J. Bank" and
+  "Jane R. Bank" are people.
+- "Jane KIM", with the surname alone in capital letters, is read as Jane, K. I. M.
+- Three groups in full, joined by "and" twice, are read as one.
 - "Smith, John A., Doe, Alice", with full first names and commas alone, is read as four names. With ";" or "and" between
   the people it is read as two.
 - An author's initials can stand on the next line.
-- A pasted article whose volume is missing stays upright. In press or online first it has its italics.
+- A pasted article whose volume is missing stays upright, and so does a newspaper or a site. In press or online first an
+  article has its italics.
+- A pasted title of one word, such as "Attention.", can stand for a part of the journal's name; the entry stays upright.
+- A pasted title that ends like the short name of a journal, such as "Memory in C. Elegans.", can lend its last words to the
+  italics.
 - EndNote's own `.enw` files. EndNote exports RIS as well, which Postr reads.
 - The LaTeX export is hidden. Its `references.bib` (`export/latex/bib.ts`) knows the old fields only and calls every work an
   article; to do before that export returns.

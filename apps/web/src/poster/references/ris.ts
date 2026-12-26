@@ -3,13 +3,14 @@ import type { Reference, ReferenceKind } from '@postr/shared';
 import { DOI } from './apa';
 import { readDate } from './dates';
 import { addressOf, articleNumber, importedReference, numbered, thesisIn, versioned, type FoundWork } from './imported';
-import { lastNameFirst } from './names';
+import { isGroup } from './groups';
+import { lastNameFirst, personsName } from './names';
 
 /** The lines of one work, "TI  - Cats at rest" as ["TI", "Cats at rest"], in the order of the file. */
 type Lines = Array<[tag: string, value: string]>;
 
 /** A blog's entries are articles to APA 7, and a book series holds chapters. */
-const ARTICLES = new Set(['JOUR', 'JFULL', 'EJOU', 'INPR', 'MGZN', 'NEWS', 'ABST', 'BLOG']);
+const ARTICLES = new Set(['JOUR', 'JFULL', 'EJOUR', 'EJOU', 'INPR', 'MGZN', 'NEWS', 'ABST', 'BLOG']);
 const CHAPTERS = new Set(['CHAP', 'ECHAP', 'SER', 'ENCYC', 'DICT']);
 const BOOKS = new Set(['BOOK', 'EBOOK', 'EDBOOK']);
 const MEETINGS = new Set(['CONF', 'CPAPER']);
@@ -17,7 +18,7 @@ const MEETINGS = new Set(['CONF', 'CPAPER']);
 const SITES = new Set(['ELEC', 'WEB', 'GEN', 'UNPB']);
 /** Kinds of works whose date has a month and a day in APA 7. */
 const DATED = new Set([...SITES, 'MGZN', 'NEWS', 'BLOG', 'ENCYC']);
-const IN_BRACKETS: Record<string, string> = { DATA: '[Data set]', COMP: '[Computer software]' };
+const SOFTWARE = '[Computer software]';
 
 /** The lines of each work, which `TY` begins. A line without a tag goes on with the one above. */
 function worksIn(file: string): Lines[] {
@@ -34,27 +35,22 @@ function worksIn(file: string): Lines[] {
 }
 
 const NAMES = ['AU', 'A1', 'A2', 'A3', 'ED'];
+const namesOf = (lines: Lines): string[] => lines.filter(([tag, value]) => NAMES.includes(tag) && value).map(([, value]) => value);
 /** Zotero writes people as "Doe, Jane", and a group without a comma. */
-const hasPeopleWithCommas = (works: readonly Lines[]): boolean => works.some((lines) => lines.some(([tag, value]) => NAMES.includes(tag) && /,\s*\S/.test(value)));
+const hasPeopleWithCommas = (names: readonly string[]): boolean => names.some((name) => name.includes(',') && personsName(name) !== null);
+/** A file that somebody put together can hold the works of a program that writes "Jane Doe", too. */
+const hasPeopleWithoutCommas = (names: readonly string[]): boolean => names.length > 1 && names.every((name) => !name.includes(',') && !isGroup(name));
 
 /** EndNote ends the name of a group with a comma: "Acme Institute,". */
 function nameOf(name: string, peopleHaveCommas: boolean): string {
   if (/,\s*$/.test(name)) return name.replace(/[\s,]+$/, '');
-  const isGroup = peopleHaveCommas && !name.includes(',') && !/^\p{Lu}\./u.test(name);
-  return isGroup ? name : lastNameFirst(name);
+  const standsInFull = peopleHaveCommas && !name.includes(',') && !/^\p{Lu}\./u.test(name);
+  return standsInFull ? name : lastNameFirst(name);
 }
 
 function kindOf(type: string, container: string): ReferenceKind {
   if (!container) return 'whole';
   return ARTICLES.has(type) ? 'article' : CHAPTERS.has(type) || MEETINGS.has(type) ? 'chapter' : 'whole';
-}
-
-/** "Fel. Lett.", "Fel Lett" and "FL" are short for "Feline Letters". */
-function isShortFor(short: string, name: string): boolean {
-  const wordsOf = (text: string) => text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => word && !/^(?:of|the|and|for|in|on)$/.test(word));
-  const [few, all] = [wordsOf(short), wordsOf(name)];
-  const begins = (word: string, short: string) => word.startsWith(short.slice(0, 2));
-  return short.includes('.') || few.join('') === all.map((word) => word[0]).join('') || (begins(all[0] ?? '', few[0] ?? '') && few.every((word) => all.some((full) => begins(full, word))));
 }
 
 function workOf(lines: Lines, peopleHaveCommas: boolean): FoundWork {
@@ -64,9 +60,10 @@ function workOf(lines: Lines, peopleHaveCommas: boolean): FoundWork {
 
   const type = first('TY').toUpperCase();
   const isMeeting = MEETINGS.has(type);
-  const [second, journal] = [first('T2'), first('JO', 'JA', 'J2')];
-  // T2 is the full name of the journal, or the title of a special issue, whose journal ScienceDirect puts into JO
-  const journalInFull = first('JF') || (second && journal && !isShortFor(journal, second) ? journal : second || journal);
+  const second = first('T2');
+  // T2 is the full name of the journal. For ScienceDirect it is the title of a special issue, and the journal stands in JO
+  const isSpecialIssue = all('UR').some((address) => address.includes('sciencedirect.com')) && first('JO');
+  const journalInFull = first('JF') || (isSpecialIssue ? first('JO') : second || first('JO', 'JA', 'J2'));
   const container = ARTICLES.has(type) ? journalInFull
     : isMeeting ? first('C3', 'BT', 'T2', 'JF', 'JO')
     : CHAPTERS.has(type) ? first('BT', 'T2', 'JF', 'JO')
@@ -82,14 +79,14 @@ function workOf(lines: Lines, peopleHaveCommas: boolean): FoundWork {
   const [publisher, address] = [first('PB'), all('UR', 'L2', 'LK').map(addressOf).find(Boolean) ?? ''];
   const report = type === 'RPRT' ? numbered(first('M3'), first('SN', 'M1')) : '';
   // EndNote keeps the version of a program in the field of the edition
-  const program = type === 'COMP' ? [versioned(first('ET')), IN_BRACKETS[type]].filter(Boolean).join(' ') : '';
+  const program = type === 'COMP' ? [versioned(first('ET')), SOFTWARE].filter(Boolean).join(' ') : type === 'DATA' ? '[Data set]' : '';
   return {
     kind,
     authors: type === 'EDBOOK' ? [] : authors,
     editors: type === 'EDBOOK' ? [...authors, ...editors] : editors,
     date: DATED.has(type) || (isMeeting && kind === 'whole') ? full : date.year,
     title: first('TI', 'T1', 'CT', ...(kind === 'whole' ? ['BT'] : [])),
-    afterTitle: type === 'THES' ? thesisIn(publisher, first('M3')) : report || program || IN_BRACKETS[type],
+    afterTitle: type === 'THES' ? thesisIn(publisher, first('M3')) : report || program,
     container,
     // of a web page EndNote writes the year of the visit there
     volume: kind === 'whole' && !BOOKS.has(type) ? '' : first('VL'),
@@ -105,6 +102,6 @@ function workOf(lines: Lines, peopleHaveCommas: boolean): FoundWork {
 /** The works of the file in its order; those without a title are left out. */
 export function parseRis(file: string): Reference[] {
   const works = worksIn(file);
-  const peopleHaveCommas = hasPeopleWithCommas(works);
-  return works.flatMap((lines) => importedReference(workOf(lines, peopleHaveCommas)) ?? []);
+  const peopleHaveCommas = hasPeopleWithCommas(works.flatMap(namesOf));
+  return works.flatMap((lines) => importedReference(workOf(lines, peopleHaveCommas && !hasPeopleWithoutCommas(namesOf(lines)))) ?? []);
 }

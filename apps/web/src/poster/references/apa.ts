@@ -1,7 +1,7 @@
 /** Writes a reference as APA 7 does: author, date, title, source, link. Rules: docs/features/2026-12-25-references-in-apa-7.md. */
 import type { Reference, ReferenceKind } from '@postr/shared';
 import { apaAuthors, apaEditors, savedAuthors } from './names';
-import { datesOf, editionOf, isArticle, pagesOf, withDashes } from './numbers';
+import { datesOf, editionOf, isArticle, issueOf, pagesOf, volumeOf } from './numbers';
 
 /** A run of an entry. */
 export interface CitationPiece {
@@ -24,7 +24,8 @@ export const joined = (pieces: readonly CitationPiece[]): CitationPiece[] =>
     return before?.italic === piece.italic ? [...all.slice(0, -1), { ...before, text: before.text + piece.text }] : [...all, piece];
   }, []);
 
-const clean = (text: string | undefined): string => (text ?? '').replace(/\s+/g, ' ').trim();
+/** A poster file that somebody edited can have a number here. */
+const clean = (text: string | undefined): string => String(text ?? '').replace(/\s+/g, ' ').trim();
 
 /** Ends with one period. A question mark or an exclamation point takes its place. The mark stands inside a closing quotation mark. */
 function sentence(pieces: readonly CitationPiece[]): CitationPiece[] {
@@ -69,7 +70,7 @@ function inJournal(ref: Reference): CitationPiece[] {
   const isOnlineFirst = pages.toLowerCase().startsWith(ONLINE_FIRST.toLowerCase());
   const parts = [
     [italic(journal)],
-    [italic(withDashes(volume)), upright(issue && `(${withDashes(issue)})`)],
+    [italic(volumeOf(volume)), upright(issue && `(${issueOf(issue)})`)],
     [upright(isOnlineFirst ? '' : pagesOf(pages))],
   ].map(joined).filter((part) => part.length > 0);
   const place = sentence(parts.flatMap((part, i) => (i > 0 ? [upright(', '), ...part] : part)));
@@ -77,7 +78,7 @@ function inJournal(ref: Reference): CitationPiece[] {
 }
 
 /** "The sleeping cat (2nd ed.) [Poster]": the edition, the number and what the work is stand upright after its title, or in its place. */
-const NUMBERED = String.raw`\b(?:ed|no|vols?)\.|\bedition\b|\d(?:st|nd|rd|th) edn?\b|\b(?:version|report|paper|publication|document) [\w-]*\d`;
+const NUMBERED = String.raw`\barxiv:|\b(?:ed|no|vols?)\.|\bedition\b|\d(?:st|nd|rd|th) edn?\b|\b(?:version|report|paper|publication|document) [\w-]*\d`;
 const AFTER_TITLE = new RegExp(String.raw`((?:\s*(?:\([^()]*(?:${NUMBERED})[^()]*\)|\[[^[\]]+\]))+)\.?$`, 'i');
 
 export function titleAndRest(title: string): [title: string, rest: string] {
@@ -99,7 +100,7 @@ function inBook(ref: Reference): CitationPiece[] {
   const editors = apaEditors(ref.editors ?? []);
   const page = pagesOf(clean(ref.pages));
   const pages = isArticle(page) ? page : page && `${/[–,]/.test(page) ? 'pp.' : 'p.'} ${page}`;
-  const volume = clean(ref.volume) && `Vol. ${withDashes(clean(ref.volume))}`;
+  const volume = clean(ref.volume) && `Vol. ${volumeOf(clean(ref.volume))}`;
   const where = [withShortEdition(rest).replace(/^\(|\)$/g, ''), volume, pages].filter(Boolean).join(', ');
   return sentence([upright(`In ${editors && `${editors}, `}`), italic(book), upright(where && ` (${where})`)]);
 }
@@ -129,11 +130,16 @@ function editorsInFront(editors: readonly string[]): string {
   return names && `${names} (${editors.length > 1 ? 'Eds.' : 'Ed.'})`;
 }
 
+/** What stands before the date: the authors, or the editors of a whole book. */
+export const authorsOf = (ref: Reference): string =>
+  apaAuthors(savedAuthors(ref)) || (kindOf(ref) === 'chapter' ? '' : editorsInFront(ref.editors ?? []));
+export const dateOf = (ref: Reference): string => datesOf(clean(ref.year)) || 'n.d.';
+
 export function apaReference(ref: Reference): CitationPiece[] {
   const kind = kindOf(ref);
-  const authors = apaAuthors(savedAuthors(ref)) || (kind === 'chapter' ? '' : editorsInFront(ref.editors ?? []));
+  const authors = authorsOf(ref);
   const by = sentence([upright(authors)]);
-  const date = [upright(`(${datesOf(clean(ref.year)) || 'n.d.'}).`)];
+  const date = [upright(`(${dateOf(ref)}).`)];
   const title = kind === 'whole' ? standsAlone(clean(ref.title)) : sentence([upright(clean(ref.title))]);
   const publisher = clean(ref.publisher);
   const parts = [

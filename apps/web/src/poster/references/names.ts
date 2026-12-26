@@ -4,7 +4,7 @@
  */
 
 import type { Reference } from '@postr/shared';
-import { isGroup, isLastWordOfGroup, isLegalForm, isSurnameToo, withoutLegalForm } from './groups';
+import { areTwoGroups, isGroup, isGroupTurnedAround, isLastWordOfGroup, isLegalForm, isOfCountry, withoutLegalForm } from './groups';
 
 export const ET_AL = 'et al.';
 /** "others" is how BibTeX files say it. */
@@ -16,19 +16,24 @@ const NUMBER = /^(?:II|III|IV)$/;
 const isSuffix = (word: string): boolean => JUNIOR.test(word) || NUMBER.test(word);
 /** "Smith Jr." and "John Smith IV" end with one. "Ivanov IV" is I. V. Ivanov. */
 const endsWithSuffix = (words: readonly string[]): boolean => JUNIOR.test(words.at(-1) ?? '') || (words.length > 2 && NUMBER.test(words.at(-1)!));
-/** "J.", "J. A.", "JA", "J.-P.", "Yu. A.", and "b." for bell hooks. */
+/** "J.", "J. A.", "JA", "J.-P.", "Yu. A.", and "m." for somebody who writes "mia paws". */
 const INITIALS = /^(?:(?:\p{Lu}\p{Ll}?\.|\p{Lu})[ -]?){1,4}$|^\p{Ll}\.$/u;
+
+/** What looks like initials at the end of a group's name: "Diabetes UK", "Catlab Research LLC". */
+const NO_INITIALS = /^(?:UK|USA?|EU|UN|NZ|NHS|LLC|LLP|PLC|PBC)$/;
 
 const wordsOf = (text: string): string[] => text.split(/\s+/).filter(Boolean);
 
 interface PersonsName { last: string; given: string; suffix: string }
 
+/** "World Bank" before a comma or initials is a group. "van der Bank" is a surname, and so is one word alone. */
+const isGroupInFront = (words: string): boolean => !/^\p{Ll}/u.test(words) && isGroup(words);
+
 /** Null for a name that stands in full. */
 export function personsName(name: string): PersonsName | null {
   const [first = '', ...rest] = name.split(',').map((part) => part.trim()).filter(Boolean);
   const words = wordsOf(first);
-  // "Bank, John" is a person: only a longer beginning can be a group's
-  if (rest.length === 0 || rest.some(isLegalForm) || isGroup(words.length > 1 ? name : first)) return null;
+  if (rest.length === 0 || rest.some(isLegalForm) || isGroupInFront(first)) return null;
   const isSuffixed = words.length > 1 && isSuffix(words.at(-1)!);
   // a number alone after the comma is the initials: "Ivanov, IV"
   const isLast = (part: string) => JUNIOR.test(part) || (rest.length > 1 && NUMBER.test(part));
@@ -55,23 +60,32 @@ export function initialsOf(given: string): string {
 
 const withPeriod = (suffix: string): string => (/^[js]r$/i.test(suffix) ? `${suffix}.` : suffix);
 
+/** "KIM J" and "J. A. KIM": where every word could be initials, the longest one is the surname, or the first of two as long. */
+function inCapitals(words: readonly string[]): string | null {
+  const surname = words.filter((word) => /^\p{Lu}{2,}$/u.test(word)).reduce((longest, word) => (word.length > longest.length ? word : longest), '');
+  const at = words.indexOf(surname);
+  return surname && words.length > 1 && !isGroup(words.join(' ')) ? `${surname}, ${words.filter((_word, i) => i !== at).join(' ')}` : null;
+}
+
 /** "Smith J. A." → "Smith, J. A.", "Smith J Jr" → "Smith, J, Jr"; null for a name without initials at its end. */
 function surnameAndInitials(name: string): string | null {
   const all = wordsOf(name);
   const suffix = endsWithSuffix(all) ? all.slice(-1) : [];
   const words = all.slice(0, all.length - suffix.length);
+  if (words.every((word) => INITIALS.test(word))) return inCapitals(words);
   let given = words.length;
   while (given > 0 && INITIALS.test(words[given - 1]!) && !JUNIOR.test(words[given - 1]!)) given -= 1;
-  const surname = words.slice(0, given).join(' ');
-  if (given === 0 || given === words.length || (isGroup(name) && !isSurnameToo(surname))) return null;
-  return [surname, words.slice(given).join(' '), ...suffix].join(', ');
+  const [surname, initials] = [words.slice(0, given).join(' '), words.slice(given).join(' ')];
+  // "Bank S" is a person, and "Diabetes UK" a group
+  if (given === words.length || isGroupInFront(surname) || (NO_INITIALS.test(initials) && isGroup(name))) return null;
+  return [surname, initials, ...suffix].join(', ');
 }
 
 /** Initials, a "Jr." and an "Inc." belong to the name before them, which a comma split off. */
 function wholeNames(parts: readonly string[]): string[] {
   return parts.reduce<string[]>((names, part) => {
     const before = names.at(-1);
-    const isInitials = INITIALS.test(part) && before !== undefined && !before.includes(',') && !isGroup(before) && !surnameAndInitials(before);
+    const isInitials = INITIALS.test(part) && before !== undefined && !before.includes(',') && !isGroup(before) && !surnameAndInitials(before) && !areTwoGroups(before, part);
     return before !== undefined && (isInitials || isSuffix(part) || isLegalForm(part)) ? [...names.slice(0, -1), `${before}, ${part}`] : [...names, part];
   }, []);
 }
@@ -111,24 +125,25 @@ export function apaEditors(editors: readonly string[]): string {
 /** "Jane van Dyke" → "van Dyke, Jane", "Smith JA" → "Smith, JA", "Team, R Core" → "R Core Team". A group, a single name, or "Smith, Jane" stays. */
 export function lastNameFirst(name: string): string {
   const parts = name.split(',').map((part) => wordsOf(part).join(' '));
-  if (parts.length === 2 && isLastWordOfGroup(parts[0]!) && !INITIALS.test(parts[1]!)) return `${parts[1]} ${parts[0]}`;
+  if (parts.length === 2 && isGroupTurnedAround(parts[0]!, parts[1]!)) return `${parts[1]} ${parts[0]}`;
   const all = wordsOf(parts.join(' '));
   const suffix = endsWithSuffix(all) ? all.slice(-1) : [];
   // "John Smith, Jr." has its surname last, like "John Smith Jr."
   const isInUsualOrder = parts.length === 1 || (parts.length === 2 && parts[1] === suffix[0]);
-  const standsInFull = isGroup(name) || all.includes('&') || isEtAl(name.trim());
-  if (!isInUsualOrder || all.length - suffix.length < 2 || (standsInFull && !isSurnameToo(all[0]!))) return parts.join(', ');
   const words = all.slice(0, all.length - suffix.length);
+  if (!isInUsualOrder || words.length < 2 || isEtAl(name.trim())) return parts.join(', ');
+  const withInitials = surnameAndInitials(words.join(' '));
+  if (withInitials) return [withInitials, ...suffix].join(', ');
+  if (isGroup(words.join(' ')) || all.includes('&')) return parts.join(', ');
   const small = words.findIndex((word, i) => i > 0 && /^\p{Ll}/u.test(word));
   const last = small > 0 ? small : words.length - 1;
-  const surnameFirst = surnameAndInitials(words.join(' ')) ?? `${words.slice(last).join(' ')}, ${words.slice(0, last).join(' ')}`;
-  return [surnameFirst, ...suffix].join(', ');
+  return [`${words.slice(last).join(' ')}, ${words.slice(0, last).join(' ')}`, ...suffix].join(', ');
 }
 
 /** "Smith, John, Jr.", "de la Cruz, Maria", "Velasco Rodríguez, María L.". "Smith J, Doe A" and "Jane Smith, John Doe" are two people. */
 const isOnePerson = (list: string): boolean => {
   const [last = '', given = '', ...more] = list.split(',').map((part) => part.trim()).filter((part, i) => !JUNIOR.test(part) && (i < 2 || !NUMBER.test(part)));
-  if (!given || more.length > 0) return false;
+  if (!given || more.length > 0 || areTwoGroups(last, given)) return false;
   // "Smith III, John" has a number where "Ivanov IV, Doe A" has initials
   const words = wordsOf(last);
   const surname = words.length > 1 && isSuffix(words.at(-1)!) && !surnameAndInitials(given) ? words.slice(0, -1).join(' ') : last;
@@ -137,7 +152,11 @@ const isOnePerson = (list: string): boolean => {
   return !isGroup(surname) && wordsOf(given).slice(1).every((word) => INITIALS.test(word));
 };
 
-const AND = /\s*,\s*(?:&|and\b)\s*|\s+(?:&|and\b)\s*|\s*&\s+/i;
+/** "and" as a word of its own: the names Andújar and Andò go on with a letter that `\b` takes for a mark. */
+const AND_WORD = String.raw`(?:&|and(?!\p{L}))`;
+const AND = new RegExp(String.raw`\s*,\s*${AND_WORD}\s*|\s+${AND_WORD}\s*|\s*&\s+`, 'iu');
+const COMMA_AND = new RegExp(String.raw`,\s*${AND_WORD}`, 'iu');
+const AND_IN_FRONT = new RegExp(String.raw`^\s*${AND_WORD}`, 'iu');
 
 /** One group, whose name has an "and" or commas: "Johnson & Johnson", "National Academies of Sciences, Engineering, and Medicine". */
 function isOneGroup(text: string): boolean {
@@ -147,8 +166,11 @@ function isOneGroup(text: string): boolean {
   // "WHO and UNICEF" are two
   if (parts.some((part) => INITIALS.test(part) || /^\p{Lu}{3,}$/u.test(part) || surnameAndInitials(part))) return false;
   if (parts.length === 1) return name !== text || isGroup(name);
-  if (name.includes(',')) return isGroup(parts[0]!) && parts.slice(1).every(isWord) && /,\s*(?:&|and\b)/i.test(name);
-  // "Ministry of Health and Long-Term Care" goes on, whatever comes
+  if (name.includes(',')) return isGroup(parts[0]!) && parts.slice(1).every(isWord) && COMMA_AND.test(name);
+  // "World Health Organization and World Bank" are two: the first name has an end of its own
+  if (parts.length === 2 && parts.every((part) => !isWord(part) && isGroup(part)) && isLastWordOfGroup(wordsOf(parts[0]!).at(-1)!)) return false;
+  // "Ministry of Health and Long-Term Care" and "U.S. Food and Drug Administration" go on
+  if (isOfCountry(name) && isGroup(parts.at(-1)!)) return true;
   return parts.every(isWord) || (isGroup(parts[0]!) && /\s(?:of|for)\s/i.test(parts[0]!)) || (parts.some(isGroup) && parts.every((part) => isWord(part) || isGroup(part)));
 }
 
@@ -161,12 +183,14 @@ export const areEditors = (typed: string): boolean => EDITORS.test(typed);
  * "Smith, John; Doe, Alice", or the name of one group.
  */
 export function namesIn(typed: string): string[] {
-  const text = typed.replace(EDITORS, '').replace(/\s+/g, ' ').trim();
+  const text = typed.replace(/\s+/g, ' ').replace(EDITORS, '').trim();
   if (!text) return [];
-  if (text.includes(';')) return text.split(';').map((name) => name.replace(/^\s*(?:&|and\b)/i, '').trim()).filter(Boolean).map(lastNameFirst);
+  if (text.includes(';')) return text.split(';').map((name) => name.replace(AND_IN_FRONT, '').trim()).filter(Boolean).map(lastNameFirst);
   if (isOneGroup(text)) return [text];
   const lists = text.split(AND).filter(Boolean);
-  const areOnePersonEach = lists.every(isOnePerson);
+  // "Doe, Jane and WHO"
+  const standsAlone = (list: string) => !list.includes(',') && (isGroup(list) || areTwoGroups(list, ''));
+  const areOnePersonEach = lists.every((list) => isOnePerson(list) || standsAlone(list));
   const namesOf = (list: string) => (areOnePersonEach ? [list] : wholeNames(list.split(',').map((part) => part.trim()).filter(Boolean)));
   return lists.flatMap(namesOf).map(lastNameFirst);
 }
@@ -176,7 +200,9 @@ export function namesIn(typed: string): string[] {
  * names stand as somebody typed them, and the old form had made a new name at every comma: "Smith", "J.", "& Doe", "A.".
  */
 export function savedAuthors({ kind, authors }: Pick<Reference, 'kind' | 'authors'>): readonly string[] {
-  if (kind) return authors;
-  const names = authors.map((name) => name.replace(/[\s,]+$/, '')).filter(Boolean);
+  // a poster file that somebody edited can have anything here
+  const saved = (Array.isArray(authors) ? authors : []).filter((name) => typeof name === 'string');
+  if (kind) return saved;
+  const names = saved.map((name) => name.replace(/[ ,]+$/, '')).filter(Boolean);
   return names.some((name) => name.includes(',')) ? names.map(lastNameFirst) : namesIn(names.join(', '));
 }

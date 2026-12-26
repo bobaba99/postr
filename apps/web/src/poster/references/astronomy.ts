@@ -1,5 +1,5 @@
 /** Journals of astronomy, which NASA's library writes as LaTeX commands: journal = {\apj}. */
-export const JOURNAL_COMMANDS: Record<string, string> = {
+export const JOURNAL_COMMANDS = new Map(Object.entries({
   aap: 'Astronomy & Astrophysics', aapr: 'The Astronomy and Astrophysics Review', aaps: 'Astronomy and Astrophysics Supplement Series', aj: 'The Astronomical Journal',
   apj: 'The Astrophysical Journal', apjl: 'The Astrophysical Journal Letters', apjs: 'The Astrophysical Journal Supplement Series', aplett: 'Astrophysical Letters',
   apss: 'Astrophysics and Space Science', araa: 'Annual Review of Astronomy and Astrophysics', baas: 'Bulletin of the American Astronomical Society', gca: 'Geochimica et Cosmochimica Acta',
@@ -9,4 +9,4 @@ export const JOURNAL_COMMANDS: Record<string, string> = {
   physrep: 'Physics Reports', planss: 'Planetary and Space Science', pra: 'Physical Review A', prb: 'Physical Review B', prc: 'Physical Review C', prd: 'Physical Review D', pre: 'Physical Review E',
   prl: 'Physical Review Letters', procspie: 'Proceedings of SPIE', psj: 'The Planetary Science Journal', rmxaa: 'Revista Mexicana de Astronomía y Astrofísica', solphys: 'Solar Physics',
   sovast: 'Soviet Astronomy', ssr: 'Space Science Reviews',
-};
+}));

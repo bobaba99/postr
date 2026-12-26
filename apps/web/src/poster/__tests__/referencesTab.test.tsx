@@ -73,6 +73,16 @@ describe('typing an entry', () => {
     expect(inTab()).toEqual([onPoster()[0]!.replace(/\*/g, '')]);
   });
 
+  it('tells two works by the same authors from one year apart, on the poster and in the tab', async () => {
+    await open();
+    for (const title of ['Yarn at rest', 'Boxes at rest']) {
+      await type({ Authors: 'Doe J, Roe B', Year: '2023', Title: title, Journal: 'Feline Letters' });
+      await add();
+    }
+    expect(onPoster().slice(0, 2)).toEqual(['Doe, J., & Roe, B. (2023a). Boxes at rest. *Feline Letters*.', 'Doe, J., & Roe, B. (2023b). Yarn at rest. *Feline Letters*.']);
+    expect(inTab()).toEqual(onPoster().slice(0, 2).map((entry) => entry.replace(/\*/g, '')));
+  });
+
   it('puts a chapter and a book there as APA has them, and clears the fields but not the kind', async () => {
     await open();
     await choose('chapter');
@@ -188,6 +198,7 @@ describe('choosing a file', () => {
   const inUtf16 = (text: string) => new Uint8Array(Uint16Array.from(text, (letter) => letter.charCodeAt(0)).buffer);
   it.each<[string, Uint8Array<ArrayBuffer>]>([
     ['an old Windows program', Uint8Array.from('@book{a, title = {Na\xefve cats \x96 a study}, author = {Mu\xf1oz, Ana}}', (letter) => letter.charCodeAt(0))],
+    ['a program that leaves empty signs, which the database refuses', new TextEncoder().encode('@book{a, title = {Naïve\0 cats – a study\0}, author = {Muñoz, Ana}}')],
     ['a program that writes UTF-16', inUtf16('\uFEFF@book{a, title = {Naïve cats – a study}, author = {Muñoz, Ana}}')],
     ['one that writes each pair of bytes the other way around', new Uint8Array(new Uint16Array(inUtf16('\uFEFF@book{a, title = {Naïve cats – a study}, author = {Muñoz, Ana}}').buffer).map((pair) => ((pair & 255) << 8) | (pair >> 8)).buffer)],
     ['a program that writes UTF-8 with a mark', new TextEncoder().encode('\uFEFF@book{a, title = {Naïve cats – a study}, author = {Muñoz, Ana}}')],

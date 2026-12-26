@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Reference } from '@postr/shared';
 import { apaReference } from '../apa';
+import { entriesOf, sortReferences } from '../../citations';
 import { shown } from './marked';
 
 type Case = [situation: string, ref: Partial<Reference>, entry: string];
@@ -23,9 +24,9 @@ describe('its authors', () => {
     ['a middle name', ['Smith, John A.'], 'Smith, J. A.'],
     ['initials without a space', ['Smith, J.M.'], 'Smith, J. M.'],
     ['initials without periods', ['Smith, JM'], 'Smith, J. M.'],
-    ['a hyphen in the first name', ['Sartre, Jean-Paul'], 'Sartre, J.-P.'],
+    ['a hyphen in the first name', ['Pawson, Jean-Paul'], 'Pawson, J.-P.'],
     ['an initial of two letters', ['Petrov, Yu. A.'], 'Petrov, Yu. A.'],
-    ['a name in small letters', ['hooks, bell'], 'hooks, b.'],
+    ['a name in small letters', ['paws, mia'], 'paws, m.'],
     ['two surnames, and small words', ['Velasco Rodríguez, María', 'de la Cruz, Ana', 'Cruz, Ana de la'], 'Velasco Rodríguez, M., de la Cruz, A., & Cruz, A. de la.'],
     ['a "Jr." at the end', ['Smith, John, Jr.'], 'Smith, J., Jr.'],
     ['a "Jr." after the surname', ['Smith Jr., John'], 'Smith, J., Jr.'],
@@ -42,8 +43,12 @@ describe('its authors', () => {
     ['a person and a group known by its letters', ['Smith, John', 'WHO'], 'Smith, J., & WHO.'],
     ['a person as typed before, and such a group', ['Smith J', 'WHO'], 'Smith, J., & WHO.'],
     ['a person among groups', ['Bank, Jane', 'World Bank'], 'Bank, J., & World Bank.'],
+    ['people whose surnames have a word of groups', ['van der Bank, Jan', 'Di Sante, Jane'], 'van der Bank, J., & Di Sante, J.'],
+    ['a person whose first name is a place', ['Doe Lopez, America'], 'Doe Lopez, A.'],
+    ['a group whose first word is a surname, too', ['Council of Naps', 'Doe, Jane'], 'Council of Naps, & Doe, J.'],
     ['letters that have no initials', ['王, 小明', '山田 太郎'], '王, 小明, & 山田 太郎.'],
-    ['one name', ['Madonna'], 'Madonna.'],
+    ['one name', ['Mittens'], 'Mittens.'],
+    ['two spaces inside a surname', ['Doe  Roe, Jane'], 'Doe Roe, J.'],
     ['others who are unknown', ['Smith, J.', 'et al.'], 'Smith, J., et al.'],
     ['a surname and initials, as people typed them before', ['Smith J', 'Doe AB'], 'Smith, J., & Doe, A. B.'],
     ['names that were saved in pieces before', ['Smith', 'J.', '& Doe', 'A. B.'], 'Smith, J., & Doe, A. B.'],
@@ -60,6 +65,8 @@ describe('its authors', () => {
     ['a list from Google Scholar', ['Poe, John', 'Doe, Jane', 'others'], 'Poe, J., Doe, J., et al.'],
     ['a group from EndNote', ['Acme Institute,'], 'Acme Institute.'],
     ['a group in pieces, and a person', ['World Bank', 'Smith J'], 'World Bank, & Smith, J.'],
+    ['groups known by their letters', ['FAO', 'IFAD', 'UNICEF', 'WFP', 'WHO'], 'FAO, IFAD, UNICEF, WFP, & WHO.'],
+    ['surnames in capital letters', ['KIM J', 'LEE S'], 'KIM, J., & LEE, S.'],
   ])('saved before kinds: %s', (_situation, authors, entry) => {
     expect(by(authors)).toBe(entry);
   });
@@ -93,6 +100,11 @@ describe('an article', () => {
     ['with its journal only', article({}), `${BEGIN} *Feline Letters*.`],
     ['in a journal that ends with a period', article({ journal: 'J. Sample Res.' }), `${BEGIN} *J. Sample Res.*`],
     ['in an abbreviated journal, with pages', article({ journal: 'J. Sample Res.', volume: '2', pages: '1-9' }), `${BEGIN} *J. Sample Res.*, *2*, 1–9.`],
+    ['with its year in parentheses', article({ year: '(2020)' }), 'Clawsworth, M. (2020). Keyboard proximity in sibling cats. *Feline Letters*.'],
+    ['with words before its numbers', article({ volume: 'Vol. 14', issue: 'No. 3', pages: 'pp. 88-91' }), `${BEGIN} *Feline Letters*, *14*(3), 88–91.`],
+    ['with whole words before its numbers', article({ volume: 'Volume 14', issue: 'Issue 3' }), `${BEGIN} *Feline Letters*, *14*(3).`],
+    ['with a volume in Roman numerals', article({ volume: 'Vol. XIV' }), `${BEGIN} *Feline Letters*, *XIV*.`],
+    ['with its issue in parentheses', article({ volume: '14', issue: '(3)' }), `${BEGIN} *Feline Letters*, *14*(3).`],
     ['with an underscore in its DOI', article({ doi: '10.1162/jocn_a_01234' }), `${BEGIN} *Feline Letters*. https://doi.org/10.1162/jocn_a_01234`],
     ['with a publisher in the file', article({ publisher: 'Acme Press' }), `${BEGIN} *Feline Letters*.`],
     ['with a question as its title', article({ title: 'What are we missing?' }), 'Clawsworth, M. (2021). What are we missing? *Feline Letters*.'],
@@ -213,8 +225,31 @@ describe('a chapter', () => {
     ['on one page with a letter', chapter({ pages: '88.e5' }), 'Doe, J. (2020). Napping in boxes. In *Handbook of rest* (p. 88.e5). Acme Press.'],
     ['in an edition in words', chapter({ journal: 'Handbook of rest (Second Edition)', pages: '7-9' }), 'Doe, J. (2020). Napping in boxes. In *Handbook of rest* (2nd ed., pp. 7–9). Acme Press.'],
     ['without editors, in a volume', chapter({ volume: '3', pages: '101-120' }), 'Doe, J. (2020). Napping in boxes. In *Handbook of rest* (Vol. 3, pp. 101–120). Acme Press.'],
+    ['in a volume with its word', chapter({ volume: 'Vol. 3' }), 'Doe, J. (2020). Napping in boxes. In *Handbook of rest* (Vol. 3). Acme Press.'],
     ['without a book', chapter({ journal: '' }), 'Doe, J. (2020). Napping in boxes. Acme Press.'],
   ])('%s', (_situation, ref, entry) => {
     expect(shown(ref)).toBe(entry);
   });
+});
+
+/** A poster file that somebody edited by hand: the poster opens, and the entry can be taken out. */
+it.each<[string, object, string]>([
+  ['no list of authors', { title: 'Naps', year: '2020' }, '*Naps*. (2020).'],
+  ['nobody as its authors', { authors: null, title: 'Naps', year: '2020' }, '*Naps*. (2020).'],
+  ['nobody in its list of authors', { authors: [null], title: 'Naps', year: '2020' }, '*Naps*. (2020).'],
+  ['a number as its year', { authors: ['Doe, Jane'], title: 'Naps', year: 2020 }, 'Doe, J. (2020). *Naps*.'],
+  ['pasted words and no list of authors', { rawText: 'Doe J. Naps. Feline Lett. 2020;14:1.' }, 'Doe J. Naps. Feline Lett. 2020;14:1.'],
+])('a damaged entry with %s is shown in the list', (_situation, damaged, entry) => {
+  const refs = [{ id: 'damaged', ...damaged } as Reference, { id: 'whole', authors: ['Zorn, A.'], title: 'Yarn', year: '2021' }];
+  const lines = entriesOf(sortReferences(refs, 'alpha'), 'APA 7').map((pieces) => pieces.map(({ text, italic }) => (italic ? `*${text}*` : text)).join(''));
+  expect(lines).toContain(entry);
+  expect(lines).toHaveLength(2);
+});
+
+it('numbers of 100,000 letters are written at once', () => {
+  const long = 'a'.repeat(100_000);
+  const from = performance.now();
+  expect(shown(article({ volume: long, issue: long, pages: long }))).toContain(long);
+  expect(shown({ authors: [`Doe${' '.repeat(50_000)}Roe, J.`], title: 'Naps' })).toBe('Doe Roe, J. (n.d.). *Naps*.');
+  expect(performance.now() - from).toBeLessThan(2000);
 });

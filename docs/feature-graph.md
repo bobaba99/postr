@@ -1538,7 +1538,7 @@ A look (Glow up, §6.18) draws under every block and hands the blocks their colo
 
 #### Logic-only files in `poster/` (no UI)
 
-- [ ] `academicMarkdown.ts`, `ackPlacement.ts`, `autoLayout.ts`, `citations.ts` (the styles and the sort modes; its sort-mode labels are shown nowhere, see §10), `colorDistance.ts`, `colorblind.ts`, `customPalettes.ts`, `fontLoader.ts`, `logoPresets.ts` (data for `LogoPicker`, §6.13), `paletteTools.ts`, `references/` (the reference list in APA 7: `apa.ts` writes an entry in pieces, upright or italic; `names.ts`, `order.ts`, `pasted.ts`; `bibtex.ts` and `ris.ts` read files, with `latexText.ts`, `htmlText.ts`, `dates.ts`, `fileText.ts`, `astronomy.ts`, `preprints.ts` and `imported.ts`; `groups.ts` tells groups from people, `numbers.ts` writes pages and editions; `docs/features/2026-12-25-references-in-apa-7.md`), `readability.ts` (feeds sidebar `ReadabilityPanel`), `sanitizeHtml.ts`, `pasteClean.ts` (what a paste keeps, fix 32), `slashCommand.ts`, `snap.ts`, `styleExtraction.ts`, `tableOps.ts`, `tablePaste.ts` (a paste into a cell: `readCellPaste`, `pasteGrid`, fix 32; `htmlTableGrid`, exported for record 34), `canvasPaste.ts` (a paste or a drop on the canvas: table B's order, edit mode, Insert's sizes, where a new block goes; record 34), `imageFile.ts` (an image file's checks and messages, upload, size, the `postr:image-file` event; record 34), `useCanvasPaste.ts` (the canvas's paste and drop listeners; record 34), `blockClipboard.ts` (block copy and paste: the payload, its validation and cleaning, refusals, places, words, the toasts; record 35), `useBlockClipboard.ts` (⌘C, ⌘X, the copy event, `pasteBlocks`; record 35)
+- [ ] `academicMarkdown.ts`, `ackPlacement.ts`, `autoLayout.ts`, `citations.ts` (the styles and the sort modes; its sort-mode labels are shown nowhere, see §10), `colorDistance.ts`, `colorblind.ts`, `customPalettes.ts`, `fontLoader.ts`, `logoPresets.ts` (data for `LogoPicker`, §6.13), `paletteTools.ts`, `references/` (the reference list in APA 7: `apa.ts` writes an entry in pieces, upright or italic; `names.ts`, `order.ts`, `pasted.ts`, `yearLetters.ts`; `bibtex.ts` and `ris.ts` read files, with `latexText.ts`, `htmlText.ts`, `dates.ts`, `fileText.ts`, `astronomy.ts`, `preprints.ts` and `imported.ts`; `groups.ts` tells groups from people, `numbers.ts` writes pages and editions; `docs/features/2026-12-25-references-in-apa-7.md`), `readability.ts` (feeds sidebar `ReadabilityPanel`), `sanitizeHtml.ts`, `pasteClean.ts` (what a paste keeps, fix 32), `slashCommand.ts`, `snap.ts`, `styleExtraction.ts`, `tableOps.ts`, `tablePaste.ts` (a paste into a cell: `readCellPaste`, `pasteGrid`, fix 32; `htmlTableGrid`, exported for record 34), `canvasPaste.ts` (a paste or a drop on the canvas: table B's order, edit mode, Insert's sizes, where a new block goes; record 34), `imageFile.ts` (an image file's checks and messages, upload, size, the `postr:image-file` event; record 34), `useCanvasPaste.ts` (the canvas's paste and drop listeners; record 34), `blockClipboard.ts` (block copy and paste: the payload, its validation and cleaning, refusals, places, words, the toasts; record 35), `useBlockClipboard.ts` (⌘C, ⌘X, the copy event, `pasteBlocks`; record 35)
 
 #### Flags / dead-ish UI notes (editor core)
 
@@ -1784,7 +1784,7 @@ Mounted from: imported `sidebar/FigureTab.tsx:25`, rendered `FigureTab.tsx:182-1
 - [ ] bulk-paste textarea — textarea — `Sidebar.tsx:1825-1840` — local `pasteText` state
 - [ ] `✨ Parse with AI` / `✨ Parsing…` — button — `Sidebar.tsx:1858-1881` — calls API `POST /api/import/parse-authors` (`:1368`) with regex-parser fallback (`parseAuthorBlock`); disabled when empty/parsing
 
-*Refs tab (`RefsTab`, :1900-2204)*
+*Refs tab (`RefsTab`, :2020-2306)*
 - [ ] `Import .bib / .ris` — button — clicks hidden file input; parses via `parseBibtex` (`references/bibtex.ts`) / `parseRis` (`references/ris.ts`), appends references, and says how many below the button
 - [ ] hidden file input (accept `.bib,.bibtex,.ris`) — file input — the same file can be chosen again
 - [ ] citation-style select — select — `RefsTab` in `Sidebar.tsx` — options `APA 7`, `Vancouver`, `IEEE`, `Harvard` (keys of `CITATION_STYLES` in `citations.ts`); calls `onChangeCitationStyle` · **Hidden while `ADJUSTMENTS_ENABLED` is off (record 29).**
@@ -1914,7 +1914,7 @@ Mounted from: imported `sidebar/FigureTab.tsx:25`, rendered `FigureTab.tsx:182-1
 - [ ] "Display" — section label — `Sidebar.tsx:2044` · **Hidden while `ADJUSTMENTS_ENABLED` is off (record 29).**
 - [ ] "Style" — field label — `Sidebar.tsx:2047` · **Hidden while `ADJUSTMENTS_ENABLED` is off (record 29).**
 - [ ] "References ({n})" — section label with count — `Sidebar.tsx:2064`
-- [ ] formatted citation per reference (from `CITATION_STYLES[style](r, i)`, drawn by `references/Citation.tsx` with its italics) — dynamic row text
+- [ ] formatted citation per reference (from `entriesOf(references, style)` in `citations.ts`, drawn by `references/Citation.tsx` with its italics) — dynamic row text
 - [ ] "✓ Added {n} reference{s}." / "No references found in this file. Choose a .bib or .ris file, or paste your list below." — message after an import (`role="status"`)
 - [ ] "Paste from Manuscript" — section label — `Sidebar.tsx:2096`
 - [ ] "Already have your references formatted in a paper? Paste the whole block here, one per line or separated by blank lines. Each entry keeps the text you pasted, so your existing APA / Vancouver / in-house formatting is preserved. APA entries get their italics back. A leading number such as "1." may be dropped. References you type or import are shown in APA 7." — helper paragraph
@@ -2902,7 +2902,7 @@ No UI — logic only. (Internal error `'svg image failed to load'` at rasterizeS
 
 #### `export/pptx/tableBorders.ts` — canvas table border rules → pptxgenjs BorderProps
 
-No UI — logic only. In a file with a look, lines are as thick and as pale as on the sheet (`asShown`).
+No UI — logic only. Lines are as pale as on the sheet, and as thick as its styles say (`THICKNESS`, `THIN_STRENGTH`).
 
 #### `export/pptx/templateMarker.ts` — slide-name marker distinguishing Postr's appended slides from user content
 

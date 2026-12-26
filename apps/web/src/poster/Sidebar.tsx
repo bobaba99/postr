@@ -59,7 +59,7 @@ import {
   insertRow,
   setBorderPreset,
 } from './tableOps';
-import { CITATION_STYLES, sortReferences, type CitationStyleKey } from './citations';
+import { CITATION_STYLES, entriesOf, sortReferences, type CitationStyleKey } from './citations';
 import { Citation } from './references/Citation';
 import { ManualEntry } from './references/ManualEntry';
 import { LAYOUT_TEMPLATES, type LayoutKey } from './templates';
@@ -2026,6 +2026,9 @@ function RefsTab(props: {
   onChangeCitationStyle: (s: CitationStyleKey) => void;
 }) {
   const fileRef = useRef<HTMLInputElement | null>(null);
+  // in the order and the words of the poster
+  const listed = sortReferences(props.references, 'alpha');
+  const printed = entriesOf(listed, props.citationStyle);
   const [pasteText, setPasteText] = useSessionDraft(draftKey(props.draftScope, 'refs-paste'), '');
   const [pasteFeedback, setPasteFeedback] = useSessionDraft<string | null>(
     draftKey(props.draftScope, 'refs-paste-feedback'),
@@ -2193,8 +2196,7 @@ function RefsTab(props: {
         <>
           <div style={{ ...labelStyle, marginTop: 28 }}>References ({props.references.length})</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {/* in the order of the poster */}
-            {sortReferences(props.references, 'alpha').map((r, i) => (
+            {listed.map((r, i) => (
               <div
                 key={r.id ?? i}
                 style={{
@@ -2208,7 +2210,7 @@ function RefsTab(props: {
                 }}
               >
                 <span style={{ fontSize: 13, color: '#c8cad0', flex: 1, minWidth: 0, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
-                  <Citation pieces={CITATION_STYLES[props.citationStyle](r, i)} />
+                  <Citation pieces={printed[i]!} />
                 </span>
                 <button
                   type="button"
