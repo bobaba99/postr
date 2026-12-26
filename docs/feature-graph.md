@@ -85,7 +85,7 @@ Counts as reported by each inventory slice ("Files covered / Elements / Copy / G
 | Manuscript → Slides (§6.16) | 23 (10 wizard/UI + 9 deck/model + 4 export/api) | see §6.16 | see §6.16 | icon-library set (§6.16) |
 | Presentation Checker (§6.17) | 13 web (4 UI/client + 9 ingest logic) + 12 api | see §6.17 | see §6.17 | region overlay + chip set (§6.17) |
 | Stores + hooks + lib + analytics + config | 17 | 0 (+1 browser-native beforeunload dialog) | 17 | 0 (18 storage keys + 1 BroadcastChannel) |
-| Glow up (§6.18) | 173 (8 of them in `export/pptx/look`) | see §6.18 | see §6.18 | for 17 topics 85 subjects, 51 sceneries, 51 kinds of icons and 51 borders; 5 heading lines, 4 looks (§6.18) |
+| Glow up (§6.18) | 170 (8 of them in `export/pptx/look`) | see §6.18 | see §6.18 | for 17 topics 85 subjects, 51 sceneries, 51 kinds of icons and 51 borders; 5 heading lines, 4 looks (§6.18) |
 | **Totals** | **222 (+§6.18)** | **674+ (+1 native dialog; +§6.16, §6.17)** | **~1,539+ (+§6.16, §6.17)** | **185+ (+§6.16, §6.17)** |
 
 All of `apps/web/src/` is covered (test files excluded by rule) — the earlier `CommentsPanel`/`VersionPanel`/`ReadabilityPanel` gap was closed by the gap-fill pass.
@@ -1538,7 +1538,7 @@ A look (Glow up, §6.18) draws under every block and hands the blocks their colo
 
 #### Logic-only files in `poster/` (no UI)
 
-- [ ] `academicMarkdown.ts`, `ackPlacement.ts`, `autoLayout.ts`, `citations.ts` (sort-mode labels "Manual order"/"Alphabetical (first author)"/"Year (newest first)"/"Year (oldest first)" at `citations.ts:112-115` render only in sidebar Refs tab — but `sortMode` is hardcoded `'alpha'` with no user-facing toggle, see §10), `colorDistance.ts`, `colorblind.ts`, `customPalettes.ts`, `fontLoader.ts`, `logoPresets.ts` (data for `LogoPicker`, §6.13), `paletteTools.ts`, `parsers.ts`, `readability.ts` (feeds sidebar `ReadabilityPanel`), `sanitizeHtml.ts`, `pasteClean.ts` (what a paste keeps, fix 32), `slashCommand.ts`, `snap.ts`, `styleExtraction.ts`, `tableOps.ts`, `tablePaste.ts` (a paste into a cell: `readCellPaste`, `pasteGrid`, fix 32; `htmlTableGrid`, exported for record 34), `canvasPaste.ts` (a paste or a drop on the canvas: table B's order, edit mode, Insert's sizes, where a new block goes; record 34), `imageFile.ts` (an image file's checks and messages, upload, size, the `postr:image-file` event; record 34), `useCanvasPaste.ts` (the canvas's paste and drop listeners; record 34), `blockClipboard.ts` (block copy and paste: the payload, its validation and cleaning, refusals, places, words, the toasts; record 35), `useBlockClipboard.ts` (⌘C, ⌘X, the copy event, `pasteBlocks`; record 35)
+- [ ] `academicMarkdown.ts`, `ackPlacement.ts`, `autoLayout.ts`, `citations.ts` (the styles and the sort modes; its sort-mode labels are shown nowhere, see §10), `colorDistance.ts`, `colorblind.ts`, `customPalettes.ts`, `fontLoader.ts`, `logoPresets.ts` (data for `LogoPicker`, §6.13), `paletteTools.ts`, `references/` (the reference list in APA 7: `apa.ts` writes an entry in pieces, upright or italic; `names.ts`, `order.ts`, `pasted.ts`; `bibtex.ts` and `ris.ts` read files, with `latexText.ts`, `htmlText.ts`, `dates.ts`, `fileText.ts`, `astronomy.ts`, `preprints.ts` and `imported.ts`; `groups.ts` tells groups from people, `numbers.ts` writes pages and editions; `docs/features/2026-12-25-references-in-apa-7.md`), `readability.ts` (feeds sidebar `ReadabilityPanel`), `sanitizeHtml.ts`, `pasteClean.ts` (what a paste keeps, fix 32), `slashCommand.ts`, `snap.ts`, `styleExtraction.ts`, `tableOps.ts`, `tablePaste.ts` (a paste into a cell: `readCellPaste`, `pasteGrid`, fix 32; `htmlTableGrid`, exported for record 34), `canvasPaste.ts` (a paste or a drop on the canvas: table B's order, edit mode, Insert's sizes, where a new block goes; record 34), `imageFile.ts` (an image file's checks and messages, upload, size, the `postr:image-file` event; record 34), `useCanvasPaste.ts` (the canvas's paste and drop listeners; record 34), `blockClipboard.ts` (block copy and paste: the payload, its validation and cleaning, refusals, places, words, the toasts; record 35), `useBlockClipboard.ts` (⌘C, ⌘X, the copy event, `pasteBlocks`; record 35)
 
 #### Flags / dead-ish UI notes (editor core)
 
@@ -1785,17 +1785,16 @@ Mounted from: imported `sidebar/FigureTab.tsx:25`, rendered `FigureTab.tsx:182-1
 - [ ] `✨ Parse with AI` / `✨ Parsing…` — button — `Sidebar.tsx:1858-1881` — calls API `POST /api/import/parse-authors` (`:1368`) with regex-parser fallback (`parseAuthorBlock`); disabled when empty/parsing
 
 *Refs tab (`RefsTab`, :1900-2204)*
-- [ ] `Import .bib / .ris / .enw` — button — `Sidebar.tsx:2021-2041` — clicks hidden file input; parses via `parseBibtex`/`parseRis`, appends references
-- [ ] hidden file input (accept `.bib,.bibtex,.ris,.enw`) — file input — `Sidebar.tsx:2042` — **`.enw` is accept-listed but has no parser (§10)**
-- [ ] citation-style select — select — `Sidebar.tsx:2048-2058` — options `APA 7`, `Vancouver`, `IEEE`, `Harvard` (keys of `CITATION_STYLES`, `citations.ts:45,64-101`); calls `onChangeCitationStyle` · **Hidden while `ADJUSTMENTS_ENABLED` is off (record 29).**
-- [ ] `×` (aria-label `Remove reference`) — button, one per reference — `Sidebar.tsx:2082-2089` — deletes reference
+- [ ] `Import .bib / .ris` — button — clicks hidden file input; parses via `parseBibtex` (`references/bibtex.ts`) / `parseRis` (`references/ris.ts`), appends references, and says how many below the button
+- [ ] hidden file input (accept `.bib,.bibtex,.ris`) — file input — the same file can be chosen again
+- [ ] citation-style select — select — `RefsTab` in `Sidebar.tsx` — options `APA 7`, `Vancouver`, `IEEE`, `Harvard` (keys of `CITATION_STYLES` in `citations.ts`); calls `onChangeCitationStyle` · **Hidden while `ADJUSTMENTS_ENABLED` is off (record 29).**
+- [ ] `×` (aria-label `Remove reference`) — button, one per reference, in the order of the poster — deletes the reference beside it
 - [ ] paste-references textarea — textarea — `Sidebar.tsx:2103-2120` — local `pasteText`
 - [ ] `✨ Parse with AI` / `✨ Parsing…` — button — `Sidebar.tsx:2122-2142` — calls API `POST /api/import/parse-references` (`:1419`) with line-splitter fallback
-- [ ] manual authors input (placeholder `Authors (Last, F., comma-separated)`) — text input — `Sidebar.tsx:2157-2162`
-- [ ] manual year input (placeholder `Year`) — text input — `Sidebar.tsx:2164-2169`
-- [ ] manual journal input (placeholder `Journal`) — text input — `Sidebar.tsx:2170-2175`
-- [ ] manual title input (placeholder `Title`) — text input — `Sidebar.tsx:2177-2182`
-- [ ] `+ Add Reference` — button — `Sidebar.tsx:2183-2201` — appends manual reference (no-op if title blank)
+- [ ] kind of reference (aria-label `Kind of reference`) — select — `references/ManualEntry.tsx` — `Journal article`, `Book chapter`, `Book, report or web page`; the fields below follow it, and what stands in a field of another kind stays out
+- [ ] manual inputs for every kind (`Authors, comma-separated (e.g. Smith J, Doe A)`, `Year`, `Title`, `DOI or link`) — text inputs — `references/ManualEntry.tsx`
+- [ ] manual inputs of an article (`Journal`, `Volume`, `Issue`, `Pages`), a chapter (`Editors of the book`, `Book title`, `Pages`, `Publisher`), another work (`Publisher or website`) — text inputs — `references/ManualEntry.tsx`
+- [ ] `+ Add Reference` — button — `references/ManualEntry.tsx` — appends manual reference (no-op if title blank), empties the fields and keeps the kind
 
 *Style tab (`StyleTab` :2210-2530, `StyleEditor` :2532-2632, `HeadingEditor` :2634-2699)*
 - [ ] `🎨 Copy a design` — button — `Sidebar.tsx:2365-2384` — opens `CopyDesignModal` · **Hidden while `ADJUSTMENTS_ENABLED` is off (record 29).**
@@ -1915,9 +1914,10 @@ Mounted from: imported `sidebar/FigureTab.tsx:25`, rendered `FigureTab.tsx:182-1
 - [ ] "Display" — section label — `Sidebar.tsx:2044` · **Hidden while `ADJUSTMENTS_ENABLED` is off (record 29).**
 - [ ] "Style" — field label — `Sidebar.tsx:2047` · **Hidden while `ADJUSTMENTS_ENABLED` is off (record 29).**
 - [ ] "References ({n})" — section label with count — `Sidebar.tsx:2064`
-- [ ] formatted citation string per reference (from `CITATION_STYLES[style](r, i)`) — dynamic row text — `Sidebar.tsx:2079-2081`
+- [ ] formatted citation per reference (from `CITATION_STYLES[style](r, i)`, drawn by `references/Citation.tsx` with its italics) — dynamic row text
+- [ ] "✓ Added {n} reference{s}." / "No references found in this file. Choose a .bib or .ris file, or paste your list below." — message after an import (`role="status"`)
 - [ ] "Paste from Manuscript" — section label — `Sidebar.tsx:2096`
-- [ ] "Already have your references formatted in a paper? Paste the whole block here — one per line, or separated by blank lines. Each entry is stored verbatim and rendered exactly as pasted, so your existing APA / Vancouver / in-house formatting is preserved." — helper paragraph — `Sidebar.tsx:2097-2102`
+- [ ] "Already have your references formatted in a paper? Paste the whole block here, one per line or separated by blank lines. Each entry keeps the text you pasted, so your existing APA / Vancouver / in-house formatting is preserved. APA entries get their italics back. A leading number such as "1." may be dropped. References you type or import are shown in APA 7." — helper paragraph
 - [ ] "Smith, J. (2023). Example paper title. Journal of Examples, 12(3), 42–69.\nDoe, A., & Roe, B. (2024). Another paper title. Journal of Samples, 8(1), 1–14." — textarea placeholder — `Sidebar.tsx:2106-2108`
 - [ ] "Paste some references first." — feedback message — `Sidebar.tsx:1936`
 - [ ] "No references detected." — feedback message — `Sidebar.tsx:1958`
@@ -4409,7 +4409,7 @@ flowchart LR
 - [ ] "Author list & institutions" — step 3 title — `:61`
 - [ ] "Define institutions once, then assign each author to one or more — the byline auto-formats with superscript footnotes (¹University A · ²University B). No other poster tool gets this right." — step 3 body — `:62`
 - [ ] "References with citation styles" — step 4 title — `:68`
-- [ ] "Import .bib / .ris / .enw, add citations manually, or paste pre-formatted references straight from your manuscript. APA, Vancouver, IEEE, and Harvard styles render automatically." — step 4 body — `:69`
+- [ ] "Import .bib or .ris files, add citations manually, or paste pre-formatted references straight from your manuscript. Imported and typed references come out in APA 7 …" — step 4 body — `:69`
 - [ ] "Plot code readability check" — step 5 title — `:78`
 - [ ] "Paste your R or Python plotting code to verify figure text will be legible at print size. Drag the gray rectangle on the canvas, or select an image block to lock to its exact dimensions." — step 5 body — `:79`
 - [ ] "Pre-flight issues" — step 6 title — `:85`
@@ -5118,7 +5118,7 @@ flowchart LR
 
 #### Logic without a screen of its own
 
-- [ ] `glowup/loadParts.ts` + `parts.ts` — the drawings, the panel and the overlay are one chunk, loaded when a poster wears a look or somebody points at the button; the save window is a chunk of its own (`save/useSaveWindow.ts`)
+- [ ] `glowup/loadParts.ts` + `parts.ts` — the drawings, the panel and the overlay are one chunk, loaded when a poster wears a look or somebody points at the Glow up tab; the save window is a chunk of its own (`save/useSaveWindow.ts`)
 - [ ] `glowup/dress.ts`, `measure.ts`, `drawing/*`, `topics/*`, `lostWords.ts`, `LookLayer.tsx`, `blockColors.ts`, `useDressedSheet.ts` — measure, draw, color; `entrance.ts` and `morph.ts` move a new look in
 - [ ] `glowup/drawing/versions.ts`, `drawing/headingRules.ts`, `topics/more/*` — the drawings to choose from: 5 subjects, 3 sceneries, 3 kinds of icons and 3 borders for each of the 17 topics, and 5 heading lines for all. The look saves a place in each list (`versions`); without one, a piece has its first drawing
 - [ ] `glowup/fresh/graphics.ts`, `fresh/colors.ts`, `fresh/tones.ts`, `drawing/oklch.ts` — what `New graphics` and `New colors` make: drawings that show nothing twice, and six colors that keep the contrasts of the looks, around the ones that stay (`keptColors` in the look). `drawing/chartPair.ts` — beside a color that somebody picks for the charts, a second one that nobody takes for the first
@@ -5153,7 +5153,7 @@ flowchart LR
 | Export & Attribution | `export/*` (41 files), `export/pptx/look/*` (8 files, §6.18) | `export/attribution.ts` (single ack source), `import/postrFile.ts` (.postr), `hooks/usePlan` (paidPlan seam), `glowup/{look,blockColors,lostWords}.ts` (a look's names and colors) |
 | Manuscript → Poster | `pages/PaperToPoster.tsx`, `manuscript/*` (20 files) | `charts/ladder/ChartChooser`, `components/BusyIndicator`, `lib/apiClient`, `lib/auth`, `manuscript/figureCheck.ts` |
 | Shared Components & Motion | `components/*` (30 files), `motion/*` (9 files) | `hooks/useModalTransition`, `stores/feedbackStore`, `stores/publishFlowStore`, `data/*`, `import/*`, `poster/logoPresets`, `poster/paletteTools` |
-| Glow up (§6.18) | `glowup/*` (button, panel, pieces on the sheet, save window), `glowup/drawing/*` and `glowup/topics/*` (the engine), `glowup/fresh/*` (new graphics and colors), `export/pptx/look/*` (the look in a PowerPoint file), `data/glowUp.ts` | `stores/posterStore`, `hooks/usePlan`, `hooks/useModalTransition`, `data/billing`, `stores/feedbackStore`, `export/printDocument`, `poster/PosterEditor` (host); server: `apps/api/src/billing/glowUpUnlock.ts` |
+| Glow up (§6.18) | `glowup/*` (tab, panel, pieces on the sheet, save window), `glowup/drawing/*` and `glowup/topics/*` (the engine), `glowup/fresh/*` (new graphics and colors), `export/pptx/look/*` (the look in a PowerPoint file), `data/glowUp.ts` | `stores/posterStore`, `hooks/usePlan`, `hooks/useModalTransition`, `data/billing`, `stores/feedbackStore`, `export/printDocument`, `poster/PosterEditor` (host); server: `apps/api/src/billing/glowUpUnlock.ts` |
 | Stores, Hooks & Storage Keys | `stores/*` (3), `hooks/*` (9, incl. `useSignedInUser`, fix 23), `lib/*` (4), `config/features.ts`, `globals.d.ts` | — (base layer) |
 | SEO & Analytics | `seo/routes.json`, `seo/siteMeta.ts`, `seo/useDocumentMeta.ts`, `analytics/redactUrl.ts` | consumed by every page via `useDocumentMeta`; `App.tsx:38` |
 
@@ -5390,11 +5390,11 @@ Switched off to keep the product to its core — the poster editor. After the se
 - [ ] **Workspace rulers (`RULERS_ENABLED`, `config/features.ts:76`) — hidden 2026-09-30, shown again 2026-10-16** (the owner: "start them now"; fix 04). The rulers are `WorkspaceRulers.tsx` (§6.7), drawn when "Show ruler" is on (`Sidebar.tsx:1134-1144`). `fit-check.mjs` claim Hr guards both 0" marks after Fit (on a tree with the switch off it measures nothing and says so). Tests: `poster/__tests__/rulers.test.tsx` (as shipped), `poster/__tests__/rulersHidden.test.tsx` (the switch off).
 - [ ] **LaTeX export (`LATEX_EXPORT_ENABLED = false`, `config/features.ts`) — hidden 2026-10-06, fix 25** (owner: "unnecessary for now"). The Export tab has no "⌨ LaTeX source (.zip)" button or hint, and the writer is imported only inside the switch (`EditableExportButtons.tsx` `handleLatex`). Kept: `export/latex/*` and its tests (`latexWriter`, `latexEscape`, `latexBib`, `exportLatex`, `ackExports`). Copy taken out (landing, About, /pricing, pricing cards, paywall, credit line, size notes, already-subscribed notices, /billing/success, the guest's export modal, the profile, `PptxSizeLimitError`, `seo/routes.json`, `index.html`); the full list with the old wording is record 25 §7. Tests that lock it: `poster/__tests__/latexHidden.test.tsx`, `src/__tests__/copyInventory.test.ts`. Before turning it back on: `docs/stress-test/PLAN.md`, "LaTeX export: before it is switched back on" (it must be shown to compile first).
 - [ ] **Dead `AuthBootstrap`** — `components/AuthBootstrap.tsx` defined but never mounted in `src/`; referenced only by a comment in `pages/Share.tsx:4` and the consumer list in `lib/auth.ts`.
-- [ ] **Unused `SORT_MODE_LABELS`** — `poster/citations.ts:111-115` ("Manual order" / "Alphabetical (first author)" / "Year (newest first)" / "Year (oldest first)"); `sortMode` is hardcoded `'alpha'` with "no user-facing toggle" (`PosterEditor.tsx:652-654`) — labels have no live render site.
+- [ ] **Unused `SORT_MODE_LABELS`** — `poster/citations.ts` ("Manual order" / "Alphabetical (APA 7)" / "Year (newest first)" / "Year (oldest first)"); `sortMode` is hardcoded `'alpha'` with "no user-facing toggle" (`PosterEditor.tsx:652-654`) — labels have no live render site.
 - [ ] **Unused DB tables** — `public.presets` (`20260408000200_presets.sql`), `public.authors_lib` / `public.institutions_lib` / `public.references_lib` (`20260408000300_library.sql`, PRD §21) — nothing in `apps/web/src` reads or writes them (style presets live in localStorage `postr.style-presets`).
 - [ ] **Missing GC edge function** — `supabase/functions/` is empty (`delete-account` deleted 2026-09-11); no storage garbage-collection function exists (account deletion cleans the user's own objects via `apps/api/src/storageCleanup.ts`, but orphaned per-poster assets from `deletePoster` still are not swept) (AdminGallery copy even says image files "stay in storage until the owner hard-deletes", `AdminGallery.tsx:168-172`); the only GC is `POST /cron/cleanup-anonymous-users` for guest accounts.
 - [ ] **Unpublish promised but missing** — `pages/Share.tsx:100-102` (unrouted since 2026-09-30, fix 23) tells visitors "the owner may have unpublished it", and `PublishConsentModal` share clause 3 (`PublishConsentModal.tsx:98-101`) promises "I can revoke the share link at any time from my dashboard" — no unpublish/revoke UI exists anywhere (no dashboard share-link manager).
-- [ ] **`.enw` accept-listed but no parser** — Refs tab file input accepts `.bib,.bibtex,.ris,.enw` (`Sidebar.tsx:2042`, button label `Sidebar.tsx:2021-2041`) and OnboardingTour step 4 advertises ".enw" (`OnboardingTour.tsx:69`), but only `parseBibtex`/`parseRis` exist — dropping an `.enw` file parses as garbage.
+- [x] **`.enw` accept-listed but no parser** — closed 2026-12-25: the picker takes `.bib,.bibtex,.ris`, and a file without a readable reference gets a message (`docs/features/2026-12-25-references-in-apa-7.md`).
 - [ ] **Dead export/UI remnants** — `HIGHLIGHT_PRESETS` imported but unused (`Sidebar.tsx:29`; block highlight UI removed, comment `Sidebar.tsx:4044-4052`); `getCapturedCount()` dead export (`lib/consoleCapture.ts:89`); posterStore actions `addBlock`/`updateBlock`/`removeBlock`/`setPalette`/`setFont` have zero production callers (tests only); `ATTRIBUTION_TEXT` + 7 back-compat aliases (`attribution.ts:49,345-351`); PricingSection "Coming soon" badge + clock-icon variant unreachable (`PricingSection.tsx:182,223-227`); `SampleDataset.label` ×10 dead copy (`charts/sampleData.ts`); `UndoToast` misnamed (renders ALL editor toasts).
 
 ### Stale comments / docs

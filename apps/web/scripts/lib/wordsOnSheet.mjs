@@ -15,14 +15,7 @@ export function wordsOnSheet() {
   const shown = sheet.getBoundingClientRect();
   const units = parseFloat(getComputedStyle(sheet).width) / shown.width;
 
-  // The file writes the names of journals slanted, the sheet between underscores.
   const walker = (root, what, accepts) => document.createTreeWalker(root, what, { acceptNode: accepts });
-  const journals = walker(sheet, NodeFilter.SHOW_TEXT, ({ data, parentElement }) =>
-    data.includes('_') && parentElement.closest('[data-block-type="references"]') ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP);
-  const asWritten = [];
-  while (journals.nextNode()) asWritten.push([journals.currentNode, journals.currentNode.data]);
-  for (const [node, text] of asWritten) node.data = text.replaceAll('_', '');
-
   const hexOf = (color) => {
     const [red, green, blue, alpha = 1] = color.match(/[\d.]+/g).map(Number);
     return alpha === 0 ? null : [red, green, blue].map((part) => part.toString(16).padStart(2, '0')).join('').toUpperCase();
@@ -126,6 +119,5 @@ export function wordsOnSheet() {
       }
     }
   }
-  for (const [node, text] of asWritten) node.data = text;
   return words;
 }

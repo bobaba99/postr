@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { parseBibtex, parseRis } from '../parsers';
+import { parseBibtex } from '../references/bibtex';
+import { parseRis } from '../references/ris';
 
 describe('parseBibtex', () => {
   it('parses a single article entry', () => {

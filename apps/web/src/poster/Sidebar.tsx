@@ -59,9 +59,13 @@ import {
   insertRow,
   setBorderPreset,
 } from './tableOps';
-import { CITATION_STYLES, type CitationStyleKey } from './citations';
+import { CITATION_STYLES, sortReferences, type CitationStyleKey } from './citations';
+import { Citation } from './references/Citation';
+import { ManualEntry } from './references/ManualEntry';
 import { LAYOUT_TEMPLATES, type LayoutKey } from './templates';
-import { parseBibtex, parseRis } from './parsers';
+import { parseBibtex } from './references/bibtex';
+import { textOfFile } from './references/fileText';
+import { parseRis } from './references/ris';
 import { postJson } from '@/lib/apiClient';
 import { draftKey, useSessionDraft } from '@/hooks/useSessionDraft';
 import { AuthorLine } from './blocks';
@@ -2008,6 +2012,11 @@ function AuthorManager(props: {
 // Refs tab
 // =========================================================================
 
+const importMessage = (count: number): string =>
+  count > 0
+    ? `✓ Added ${count} reference${count === 1 ? '' : 's'}.`
+    : 'No references found in this file. Choose a .bib or .ris file, or paste your list below.';
+
 function RefsTab(props: {
   /** Keeps the paste box, the manual-entry fields and a parse in flight for the session (plan item 7). */
   draftScope?: string | null;
@@ -2017,12 +2026,6 @@ function RefsTab(props: {
   onChangeCitationStyle: (s: CitationStyleKey) => void;
 }) {
   const fileRef = useRef<HTMLInputElement | null>(null);
-  const [manual, setManual] = useSessionDraft(draftKey(props.draftScope, 'refs-manual'), {
-    authors: '',
-    year: '',
-    title: '',
-    journal: '',
-  });
   const [pasteText, setPasteText] = useSessionDraft(draftKey(props.draftScope, 'refs-paste'), '');
   const [pasteFeedback, setPasteFeedback] = useSessionDraft<string | null>(
     draftKey(props.draftScope, 'refs-paste-feedback'),
@@ -2096,34 +2099,23 @@ function RefsTab(props: {
     setTimeout(() => setPasteFeedback(null), 3500);
   };
 
+  const [importFeedback, setImportFeedback] = useState<string | null>(null);
   const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
+    e.target.value = ''; // so that the same file can be chosen again
     if (!f) return;
     const reader = new FileReader();
     reader.onload = (ev) => {
-      const text = (ev.target?.result as string) ?? '';
+      const text = textOfFile(ev.target!.result as ArrayBuffer);
       let parsed = parseBibtex(text);
       if (!parsed.length) parsed = parseRis(text);
       const poster = openPosterDoc(props.draftScope);
-      if (parsed.length && poster) props.onChangeReferences([...poster.references, ...parsed]);
+      if (!poster) return;
+      setImportFeedback(importMessage(parsed.length));
+      if (parsed.length) props.onChangeReferences([...poster.references, ...parsed]);
     };
-    reader.readAsText(f);
-  };
-
-  const addManual = () => {
-    if (!manual.title.trim()) return;
-    props.onChangeReferences([
-      ...props.references,
-      {
-        id: nanoid(8),
-        authors: manual.authors.split(',').map((a) => a.trim()).filter(Boolean),
-        year: manual.year,
-        title: manual.title,
-        journal: manual.journal,
-        doi: '',
-      },
-    ]);
-    setManual({ authors: '', year: '', title: '', journal: '' });
+    reader.onerror = () => setImportFeedback(importMessage(0));
+    reader.readAsArrayBuffer(f);
   };
 
   const sel: CSSProperties = {
@@ -2166,7 +2158,12 @@ function RefsTab(props: {
       >
         Import .bib / .ris
       </button>
-      <input ref={fileRef} type="file" accept=".bib,.bibtex,.ris,.enw" onChange={handleImport} style={{ display: 'none' }} />
+      <input ref={fileRef} type="file" accept=".bib,.bibtex,.ris" onChange={handleImport} style={{ display: 'none' }} />
+      {importFeedback && (
+        <p role="status" style={{ fontSize: 13, color: importFeedback.startsWith('✓') ? '#a6e3a1' : '#9ca3af', margin: '10px 0 0', lineHeight: 1.5 }}>
+          {importFeedback}
+        </p>
+      )}
 
       {/* The citation style menu is hidden (ADJUSTMENTS_ENABLED, record 29):
           references show in APA 7 (PosterEditor.tsx). */}
@@ -2196,7 +2193,8 @@ function RefsTab(props: {
         <>
           <div style={{ ...labelStyle, marginTop: 28 }}>References ({props.references.length})</div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-            {props.references.map((r, i) => (
+            {/* in the order of the poster */}
+            {sortReferences(props.references, 'alpha').map((r, i) => (
               <div
                 key={r.id ?? i}
                 style={{
@@ -2209,12 +2207,12 @@ function RefsTab(props: {
                   borderRadius: 8,
                 }}
               >
-                <span style={{ fontSize: 13, color: '#c8cad0', flex: 1, lineHeight: 1.5 }}>
-                  {CITATION_STYLES[props.citationStyle](r, i)}
+                <span style={{ fontSize: 13, color: '#c8cad0', flex: 1, minWidth: 0, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+                  <Citation pieces={CITATION_STYLES[props.citationStyle](r, i)} />
                 </span>
                 <button
                   type="button"
-                  onClick={() => props.onChangeReferences(props.references.filter((_, j) => j !== i))}
+                  onClick={() => props.onChangeReferences(props.references.filter((other) => other !== r))}
                   style={{ all: 'unset', cursor: 'pointer', fontSize: 18, color: '#c55', lineHeight: 1, padding: 2 }}
                   aria-label="Remove reference"
                 >
@@ -2231,8 +2229,8 @@ function RefsTab(props: {
         Already have your references formatted in a paper? Paste the whole
         block here, one per line or separated by blank lines. Each entry
         keeps the text you pasted, so your existing APA / Vancouver /
-        in-house formatting is preserved. A leading number such as "1."
-        may be dropped
+        in-house formatting is preserved. APA entries get their italics
+        back. A leading number such as "1." may be dropped
         {ADJUSTMENTS_ENABLED
           ? ', and the Vancouver and IEEE styles put their own number in front of each entry.'
           : '. References you type or import are shown in APA 7.'}
@@ -2292,54 +2290,12 @@ function RefsTab(props: {
       </div>
 
       <div style={{ ...labelStyle, marginTop: 28 }}>Manual Entry</div>
-      {/* A draft until added: keeps the browser's own undo (fix 12). */}
-      <div data-own-undo style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-        <input
-          value={manual.authors}
-          onChange={(e) => setManual({ ...manual, authors: e.target.value })}
-          placeholder="Authors, comma-separated (e.g. Smith J, Doe A)"
-          style={inputBase}
-        />
-        <div style={{ display: 'flex', gap: 10 }}>
-          <input
-            value={manual.year}
-            onChange={(e) => setManual({ ...manual, year: e.target.value })}
-            placeholder="Year"
-            style={{ ...inputBase, width: '32%' }}
-          />
-          <input
-            value={manual.journal}
-            onChange={(e) => setManual({ ...manual, journal: e.target.value })}
-            placeholder="Journal"
-            style={{ ...inputBase, flex: 1 }}
-          />
-        </div>
-        <input
-          value={manual.title}
-          onChange={(e) => setManual({ ...manual, title: e.target.value })}
-          placeholder="Title"
-          style={inputBase}
-        />
-        <button
-          type="button"
-          onClick={addManual}
-          style={{
-            all: 'unset',
-            cursor: 'pointer',
-            padding: '12px 0',
-            background: '#1a1a26',
-            color: '#c8b6ff',
-            border: '1px dashed #7c6aed55',
-            borderRadius: 8,
-            fontSize: 14,
-            fontWeight: 600,
-            textAlign: 'center',
-            display: 'block',
-          }}
-        >
-          + Add Reference
-        </button>
-      </div>
+      <ManualEntry
+        draftScope={props.draftScope}
+        onAdd={(reference) => props.onChangeReferences([...props.references, reference])}
+        inputStyle={inputBase}
+        selectStyle={sel}
+      />
     </>
   );
 }

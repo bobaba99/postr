@@ -8,7 +8,6 @@ import {
   decodeEntities,
   parseRichText,
   richTextToPlain,
-  splitItalicMarkers,
 } from '../richText';
 
 describe('parseRichText', () => {
@@ -163,22 +162,6 @@ describe('decodeEntities', () => {
 
   it('leaves unknown entities untouched', () => {
     expect(decodeEntities('&bogus; &;')).toBe('&bogus; &;');
-  });
-});
-
-describe('splitItalicMarkers', () => {
-  it('splits the citations.ts _italic_ dialect', () => {
-    expect(splitItalicMarkers('Smith (2026). Title. _Journal of Tests_.')).toEqual([
-      { text: 'Smith (2026). Title. ', italic: false },
-      { text: 'Journal of Tests', italic: true },
-      { text: '.', italic: false },
-    ]);
-  });
-
-  it('passes through text without markers', () => {
-    expect(splitItalicMarkers('no markers')).toEqual([
-      { text: 'no markers', italic: false },
-    ]);
   });
 });
 

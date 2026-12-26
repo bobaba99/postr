@@ -341,17 +341,35 @@ export interface Author {
   equalContrib: boolean;
 }
 
+/** An article in a journal, a chapter in a book, or a work that stands alone: a book, a report, a thesis, a web page. */
+export type ReferenceKind = 'article' | 'chapter' | 'whole';
+
+/** The fields from `kind` to `url` came on December 25, 2026: posters from before have none of them. */
 export interface Reference {
   id: string;
+  /** "Last, First" each. A group, such as "World Health Organization", stands in full. */
   authors: string[];
+  /** Or what stands in its place: "2024, May 1", "in press". */
   year?: string;
+  /** Of a work that stands alone, with what follows it upright: "The sleeping cat (2nd ed.)". */
   title?: string;
+  /** The journal, or the book that a chapter is in. */
   journal?: string;
+  kind?: ReferenceKind;
+  volume?: string;
+  issue?: string;
+  /** "45-67", or an article number such as "e87445". */
+  pages?: string;
+  /** Of the book that a chapter is in, as `authors`. */
+  editors?: string[];
+  /** Or the university of a thesis, or the site of a web page. */
+  publisher?: string;
+  url?: string;
   doi?: string;
   /**
    * Pre-formatted citation string — set when the user pasted a
    * fully-formatted reference block from a manuscript. When this
-   * is present, citation formatters render it verbatim instead of
+   * is present, citation formatters keep its words instead of
    * composing fields, so the user's existing APA / Vancouver /
    * custom format stays intact.
    */

@@ -28,14 +28,11 @@
  * searched for that, and the file for the right numbers. In the file, a centered
  * heading has its number beside its words and every line in the middle,
  * which was decided, so it is compared up and down only. A word wider than its
- * column sticks out on the sheet and is broken in the file. The sheet writes
- * the names of journals between underscores and the file writes them slanted
- * (docs/bugs/2026-12-25-underscores-around-journal-names.md), so the
- * underscores come off before the sheet is read, and STYLE leaves out the slant
- * of references. It leaves out two colors as well: of a block past the edge of
- * the sheet, which the editor writes in white as a warning, and of a word in a
- * <mark>, which only old posters have and browsers write in black. Words past the
- * edge are read in the file alone, since no drawing shows them.
+ * column sticks out on the sheet and is broken in the file. STYLE leaves out
+ * two colors: of a block past the edge of the sheet, which the editor writes in
+ * white as a warning, and of a word in a <mark>, which only old posters have and
+ * browsers write in black. Words past the edge are read in the file alone, since
+ * no drawing shows them.
  *
  * RUN (from apps/web): node scripts/glow-up-pptx-words.mjs [poster ...] [--looks Day,Night]
  *   [--off "Heading lines"] [--font Arial] [--plain] [--out folder] [--again]
@@ -94,25 +91,34 @@ const ON_A_LARGE_SHEET = ['welcome@72x48', 'user-tables@72x48', 'study-boxed-hea
 /**
  * Pairs the same words of both sides, in their order: the longest common run
  * through the two lists. A word of one side can be two of the other, where a
- * line ends inside it ("well-" and "known"). Gives the rest of both sides too.
+ * line ends inside it ("well-" and "known"), and a long link many of the file.
+ * Gives the rest of both sides too.
  */
 function pairUp(sheet, file) {
   const same = (i, j) => sheet[i].text === file[j].text;
   const cutOnSheet = (i, j) => i + 1 < sheet.length && sheet[i].text + sheet[i + 1].text === file[j].text;
-  const cutInFile = (i, j) => j + 1 < file.length && sheet[i].text === file[j].text + file[j + 1].text;
+  /** How many words of the file make this one of the sheet, 0 for none. */
+  const cutInFile = (i, j) => {
+    for (let [text, n] = ['', 0]; j + n < file.length; n += 1) {
+      text += file[j + n].text;
+      if (text === sheet[i].text) return n + 1;
+      if (!sheet[i].text.startsWith(text)) return 0;
+    }
+    return 0;
+  };
   const longest = Array.from({ length: sheet.length + 2 }, () => new Uint16Array(file.length + 2));
   for (let i = sheet.length - 1; i >= 0; i -= 1) {
     for (let j = file.length - 1; j >= 0; j -= 1) {
       if (same(i, j)) longest[i][j] = longest[i + 1][j + 1] + 1;
       else if (cutOnSheet(i, j)) longest[i][j] = longest[i + 2][j + 1] + 1;
-      else if (cutInFile(i, j)) longest[i][j] = longest[i + 1][j + 2] + 1;
+      else if (cutInFile(i, j)) longest[i][j] = longest[i + 1][j + cutInFile(i, j)] + 1;
       else longest[i][j] = Math.max(longest[i + 1][j], longest[i][j + 1]);
     }
   }
   const [pairs, lost, added] = [[], [], []];
   let [i, j] = [0, 0];
   while (i < sheet.length && j < file.length) {
-    const steps = same(i, j) ? [1, 1] : cutOnSheet(i, j) ? [2, 1] : cutInFile(i, j) ? [1, 2] : null;
+    const steps = same(i, j) ? [1, 1] : cutOnSheet(i, j) ? [2, 1] : cutInFile(i, j) ? [1, cutInFile(i, j)] : null;
     if (steps) {
       pairs.push({ sheet: sheet[i], file: file[j] });
       [i, j] = [i + steps[0], j + steps[1]];
@@ -166,7 +172,7 @@ function differences(part, sheet, file) {
     sheet.color && sheet.color !== file.color && `color ${sheet.color} to ${file.color}`,
     Math.abs(sheet.opacity - file.opacity) > 0.02 && `opacity ${sheet.opacity} to ${file.opacity}`,
     sheet.isBold !== file.isBold && 'weight',
-    sheet.isSlanted !== file.isSlanted && !part.startsWith('references') && 'slant',
+    sheet.isSlanted !== file.isSlanted && 'slant',
     sheet.isUnderlined !== file.isUnderlined && 'underline',
     sheet.isStruck !== file.isStruck && 'strike',
     sheet.highlight !== file.highlight && `highlight ${sheet.highlight} to ${file.highlight}`,

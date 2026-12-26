@@ -4,6 +4,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { Author, Block, Institution, Reference } from '@postr/shared';
+import { textOf } from '@/poster/references/apa';
 import {
   computeCaptionNumbers,
   computeHeadingNumbers,
@@ -123,19 +124,20 @@ describe('deriveAuthorsContent', () => {
 });
 
 describe('formatReferencesForExport', () => {
+  const words = (...args: Parameters<typeof formatReferencesForExport>) => formatReferencesForExport(...args).map(textOf);
   const refs: Reference[] = [
     { id: 'r1', authors: ['Zed, A.'], year: '2024', title: 'Zeta effects', journal: 'J Tests' },
     { id: 'r2', authors: ['Able, B.'], year: '2026', title: 'Alpha effects', journal: 'J Tests' },
   ];
 
   it('sorts alphabetically by default (mirrors the editor)', () => {
-    const out = formatReferencesForExport(refs);
+    const out = words(refs);
     expect(out[0]).toContain('Able');
     expect(out[1]).toContain('Zed');
   });
 
   it('applies the requested citation style with index prefixes', () => {
-    const out = formatReferencesForExport(refs, { citationStyle: 'IEEE', sortMode: 'none' });
+    const out = words(refs, { citationStyle: 'IEEE', sortMode: 'none' });
     expect(out[0]).toMatch(/^\[1\]/);
     expect(out[1]).toMatch(/^\[2\]/);
   });

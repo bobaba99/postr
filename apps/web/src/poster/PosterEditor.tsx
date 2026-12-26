@@ -1768,7 +1768,7 @@ export function PosterEditor({ readOnly = false }: { readOnly?: boolean } = {}) 
           message: `Reference "${(r.authors[0] ?? 'Unknown').slice(0, 40)} ${r.year ?? ''}" has no title.`,
         });
       }
-      if (!r.authors.length) {
+      if (!r.authors.length && !r.editors?.length) {
         out.push({
           id: `ref-no-authors-${r.id}`,
           severity: 'info',

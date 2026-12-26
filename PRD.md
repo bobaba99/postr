@@ -350,7 +350,7 @@ interface Reference {
 }
 ```
 
-**Import:** File input accepting `.bib` (BibTeX/Zotero), `.ris` (EndNote/RefMan), `.enw` (EndNote). Parsers:
+**Import:** File input accepting `.bib` (BibTeX/Zotero) and `.ris` (EndNote/RefMan); `.enw` left the list on 2026-12-25 (`docs/features/2026-12-25-references-in-apa-7.md`). Parsers:
 - **BibTeX parser**: Splits on `@type{`, extracts fields via regex `fieldname\s*=\s*[{"]...[}"]`
 - **RIS parser**: Line-by-line tag matching (`TY`, `AU`, `TI`, `PY`, `JO`, `ER`)
 - Both produce the same `Reference` object array
@@ -628,7 +628,7 @@ mm.add(
 Stored separately from posters so a user can reuse them across projects.
 
 - **Authors tab:** "Add from library" picker alongside the existing inline editor. Saving an author also pushes to `authors_lib` (upsert by name).
-- **Refs tab:** "Import from library" bulk selector. Import still supports `.bib`/`.ris`/`.enw` file upload — imports now persist to `references_lib` and the current poster.
+- **Refs tab:** "Import from library" bulk selector. Import still supports `.bib`/`.ris` file upload — imports now persist to `references_lib` and the current poster.
 - Posters remain self-contained: the library items are copied into `posters.data` at import time, so editing a library entry does not retroactively mutate existing posters.
 
 ---

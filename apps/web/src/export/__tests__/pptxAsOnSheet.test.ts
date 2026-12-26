@@ -103,6 +103,36 @@ describe.each(BOTH)('%s', (_which, look) => {
     });
   });
 
+  describe('the references', () => {
+    const [article] = makeFixtureDoc().references;
+    const entriesOf = async (...args: Parameters<typeof slideOf>) => {
+      const [, ...entries] = [...saying(await slideOf(...args), 'References').element.getElementsByTagName('a:p')];
+      return entries;
+    };
+
+    it('have the italics of the poster, and a DOI with its underscores', async () => {
+      const [entry] = await entriesOf(look, { references: [{ ...article!, volume: '14', issue: '3', pages: '88-91', doi: '10.1162/jocn_a_01234' }] });
+      const runs = [...entry!.getElementsByTagName('a:r')].map((run) => [wordsIn(run), run.getElementsByTagName('a:rPr')[0]!.getAttribute('i') === '1']);
+      expect(runs).toEqual([
+        ['Smith, J. (2026). Whisker-driven navigation. ', false], ['Journal of Sample Research', true], [', ', false], ['14', true],
+        ['(3), 88–91. https://doi.org/10.1162/jocn_a_01234', false],
+      ]);
+    });
+
+    it.each([
+      ['full size', {}, 1],
+      ['half size', { widthIn: 72, heightIn: 48 }, 0.5],
+    ])('hang their lines below the first one as far in as on the poster, at %s', async (_size, size, scale) => {
+      const entries = await entriesOf(look, { ...size, references: [article!, { ...article!, id: 'pasted', rawText: 'Doe, J. (2020). The sleeping cat. Acme Press.' }] });
+      const lettersAndAHalf = `${inches(1.5 * 0.88 * LETTERS * 0.1 * scale)}`;
+      expect(entries).toHaveLength(2);
+      for (const entry of entries) {
+        const [first] = entry.getElementsByTagName('a:pPr');
+        expect([first!.getAttribute('marL'), first!.getAttribute('indent'), first!.getElementsByTagName('a:tabLst').length]).toEqual([lettersAndAHalf, `-${lettersAndAHalf}`, 0]);
+      }
+    });
+  });
+
   describe('a line end in a title or a heading', () => {
     /** A pasted title has one where the line ended in the other program. The sheet shows it as a space. */
     it('is a space', async () => {

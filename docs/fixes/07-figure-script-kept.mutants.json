@@ -559,9 +559,14 @@
       "undoes": "F — the manual-entry fields are a session draft",
       "edits": [
         [
-          "src/poster/Sidebar.tsx",
-          "  const [manual, setManual] = useSessionDraft(draftKey(props.draftScope, 'refs-manual'), {",
-          "  const [manual, setManual] = useState({"
+          "src/poster/references/ManualEntry.tsx",
+          "import type { CSSProperties } from 'react';",
+          "import { useState, type CSSProperties } from 'react';"
+        ],
+        [
+          "src/poster/references/ManualEntry.tsx",
+          "useSessionDraft(draftKey(props.draftScope, 'refs-manual'), {",
+          "useState({"
         ]
       ]
     },

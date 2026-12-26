@@ -394,7 +394,7 @@ export const ACK_REFERENCE_AUTHOR = 'Postr';
  * to append to `doc.references` before formatting.
  *
  * `rawText` is set, which makes every formatter render it verbatim
- * (see citations.ts `raw()`) apart from the numeric prefix that
+ * (see poster/references/pasted.ts) apart from the numeric prefix that
  * Vancouver and IEEE add. That is deliberate: a software citation has
  * no journal or volume, and letting the field-based composer at it
  * would emit "Postr (n.d.). ." with empty slots.

@@ -26,7 +26,7 @@ import type { Block, PosterDoc } from '@postr/shared';
 import { unitsToInches, planPptxScale } from '../units';
 import { effectiveTop } from '@/poster/blockGeometry';
 import { PX } from '@/poster/constants';
-import { splitItalicMarkers } from '../richText';
+import { HANGING_INDENT } from '@/poster/references/apa';
 import {
   computeCaptionNumbers,
   computeHeadingNumbers,
@@ -340,16 +340,18 @@ function addReferences(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const runs: PptxGenJS.TextProps[] = [
     { text: 'References', options: { bold: true, color: accent, breakLine: true, ...roomBelow(3) } },
   ];
+  /** `setIn` in finishFile.ts turns a stop at the right into the indent that hangs. */
+  const hanging = { tabStops: [{ position: unitsToInches(HANGING_INDENT * st.size * 0.88) * ctx.scale, alignment: 'r' as const }] };
   entries.forEach((entry, i) => {
-    const segs = splitItalicMarkers(entry);
-    segs.forEach((seg, si) => {
+    entry.forEach((piece, at) => {
       runs.push({
-        text: seg.text,
+        text: piece.text,
         options: {
-          italic: seg.italic || undefined,
+          italic: piece.italic || undefined,
           fontSize: entryPt,
-          breakLine: si === segs.length - 1 && i < entries.length - 1,
+          breakLine: at === entry.length - 1 && i < entries.length - 1,
           ...roomBelow(2),
+          ...hanging,
           transparency: 15, // the sheet draws the entries a little paler
         },
       });

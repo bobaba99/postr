@@ -9,7 +9,7 @@
  *   (poster/readingOrder.ts), the same function the canvas uses
  * - the authors block's three lines (authors + markers,
  *   affiliations, equal-contrib/corresponding footnote)
- * - formatted reference strings for the active citation style
+ * - the entries of the reference list in the active citation style, in upright and italic pieces
  */
 import type { Author, Block, Institution, PosterDoc, Reference } from '@postr/shared';
 import { numberBlocks } from '@/poster/readingOrder';
@@ -21,6 +21,7 @@ import {
   CITATION_STYLES,
   DEFAULT_CITATION_STYLE,
   sortReferences,
+  type CitationPiece,
   type CitationStyleKey,
   type SortMode,
 } from '@/poster/citations';
@@ -119,8 +120,7 @@ export interface ExportContentOptions {
 
 /**
  * References formatted with the active citation style, in render
- * order. Output strings use the `_italic_` marker dialect from
- * citations.ts (split with `splitItalicMarkers`).
+ * order: pieces of text, each upright or italic.
  *
  * Defaults mirror the editor: APA 7, alphabetical sort.
  *
@@ -137,7 +137,7 @@ export interface ExportContentOptions {
 export function formatReferencesForExport(
   references: readonly Reference[],
   options: ExportContentOptions = {},
-): string[] {
+): CitationPiece[][] {
   const style = options.citationStyle ?? DEFAULT_CITATION_STYLE;
   const sortMode = options.sortMode ?? 'alpha';
   const fmt = CITATION_STYLES[style] ?? CITATION_STYLES[DEFAULT_CITATION_STYLE];

@@ -20,7 +20,6 @@ import { escapeLatex } from './escape';
 import {
   cssColorToHex6,
   parseRichText,
-  splitItalicMarkers,
   type RichParagraph,
   type RichRun,
 } from '../richText';
@@ -402,7 +401,7 @@ function emitReferences(b: Block, ctx: EmitContext): string {
   const st = ctx.doc.styles.body;
   const entries = formatReferencesForExport(ctx.doc.references, ctx.options);
   const items = entries.map((entry) => {
-    const inline = splitItalicMarkers(entry)
+    const inline = entry
       .map((seg) => (seg.italic ? `\\emph{${escapeLatex(seg.text)}}` : escapeLatex(seg.text)))
       .join('');
     return `\\hangindent=1.5em\\hangafter=1 ${inline}\\par`;

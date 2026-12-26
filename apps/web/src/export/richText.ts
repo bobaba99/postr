@@ -336,24 +336,6 @@ export function richTextToPlain(paragraphs: RichParagraph[]): string {
 }
 
 /**
- * Split citation-formatter output (`_italic_` marker dialect from
- * citations.ts) into italic/regular segments. Not HTML — a separate
- * tiny dialect used only by reference strings.
- */
-export function splitItalicMarkers(text: string): Array<{ text: string; italic: boolean }> {
-  const out: Array<{ text: string; italic: boolean }> = [];
-  const re = /_([^_]+)_/g;
-  let last = 0;
-  for (let m = re.exec(text); m !== null; m = re.exec(text)) {
-    if (m.index > last) out.push({ text: text.slice(last, m.index), italic: false });
-    out.push({ text: m[1]!, italic: true });
-    last = m.index + m[0].length;
-  }
-  if (last < text.length) out.push({ text: text.slice(last), italic: false });
-  return out;
-}
-
-/**
  * Normalize a CSS color to a 6-digit uppercase hex string (no `#`),
  * the form both LaTeX `[HTML]` and PPTX hex options accept.
  * Alpha channels are dropped. Returns null for unparseable values.

@@ -1,7 +1,7 @@
 /**
  * Made-up posters whose words are hard to put in the same place twice, for
  * scripts/glow-up-pptx-words.mjs: headings of two lines, lists and lists in
- * lists, words beside a figure and turned words. Names and findings are invented.
+ * lists, words beside a figure, references and turned words. Names and findings are invented.
  */
 const COLUMN_GAP = 6;
 const EDGE = 10;
@@ -93,6 +93,21 @@ const turned = (border) => (assets) => ({
   ],
 });
 
+/** One of each kind, typed, imported and pasted, with links that are longer than a line. */
+const REFERENCES = [
+  { kind: 'article', authors: ['Clawsworth, Mittens', 'Smith, John A.'], year: '2021', title: 'Keyboard proximity in sibling cats', journal: 'Feline Behavioral Research Letters', volume: '14', issue: '3', pages: '88-91', doi: '10.1162/jocn_a_01234' },
+  { kind: 'article', authors: Array.from({ length: 22 }, (_, i) => `Cat${String.fromCharCode(97 + i)}, B. C.`), year: '2019', title: 'What are we missing?', journal: 'J. Sample Res.', volume: '9', pages: 'e87445' },
+  { kind: 'chapter', authors: ['Doe, Jane'], year: '2020', title: 'Napping in boxes', editors: ['Smith, J.', 'Roe, B.'], journal: 'Handbook of rest (2nd ed.)', pages: '101-120', publisher: 'Acme Press' },
+  { kind: 'whole', authors: ['Acme Institute of Feline Health'], year: '2024, May 1', title: 'World nap report', publisher: 'Acme News', url: `https://acme.example/reports/2024/${'long-name-of-a-page-'.repeat(8)}` },
+  { authors: ['Poe, C.'], year: '', title: 'An entry from before, without a journal' },
+  { authors: [], rawText: 'Hissington, P. (2020). The attention theft model: Why your cat does not care about your deadline. Annual Review of Catology, 7, 201–218. https://doi.org/10.1037/abc0000123' },
+  { authors: [], rawText: 'Whisker T, Paw B. Naps before noon. Feline Lett. 2018;14(3):88-91.' },
+].map((reference, i) => ({ id: `reference${i}`, ...reference }));
+const references = (assets) => ({
+  references: REFERENCES,
+  blocks: [...topOf(assets, 480), ...[[10, 220], [240, 120], [370, 100]].map(([x, w], i) => block(`references${i}`, 'references', { x, y: 95, w, h: 200 }, ''))],
+});
+
 const LANDSCAPE = { w: 48, h: 36 };
 const UPRIGHT = { w: 36, h: 48 };
 
@@ -105,6 +120,7 @@ export const TEXT_POSTERS = [
   { id: 'texts-lists-large', size: LANDSCAPE, build: lists(40, 80) },
   { id: 'texts-lists-in-lists', size: LANDSCAPE, build: listsInLists(28) },
   { id: 'texts-beside-figures', size: LANDSCAPE, build: besideFigures },
+  { id: 'texts-references', size: LANDSCAPE, build: references },
   { id: 'texts-turned', size: LANDSCAPE, build: turned('thick') },
   { id: 'texts-turned-bar', size: LANDSCAPE, build: turned('left') },
 ];

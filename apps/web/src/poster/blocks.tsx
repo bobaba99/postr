@@ -25,6 +25,8 @@ import type {
 } from '@postr/shared';
 import { TABLE_BORDER_PRESETS } from './constants';
 import { CITATION_STYLES, type CitationStyleKey } from './citations';
+import { HANGING_INDENT } from './references/apa';
+import { Citation } from './references/Citation';
 import { ACK_REFERENCE_ID, withAcknowledgementReference } from '@/export/attribution';
 import { ACK_REFERENCE_ATTR } from '@/export/stripPostrMarks';
 import { RichTextEditor, type SelectionInfo } from './RichTextEditor';
@@ -1598,13 +1600,16 @@ export function RefsBlock({ references, palette, fontFamily, styles, citationSty
           style={{
             marginBottom: 2,
             opacity: 0.85,
+            paddingLeft: `${HANGING_INDENT}em`,
+            textIndent: `${-HANGING_INDENT}em`,
+            overflowWrap: 'anywhere', // a link is one long word
             // The credit is bold at the owner's request. Only that row:
             // bolding the whole list would flatten the distinction
             // between the user's citations and ours.
             ...(r.id === ACK_REFERENCE_ID ? { fontWeight: 600 } : null),
           }}
         >
-          {fmt(r as Reference, i)}
+          <Citation pieces={fmt(r as Reference, i)} />
         </div>
       ))}
     </div>

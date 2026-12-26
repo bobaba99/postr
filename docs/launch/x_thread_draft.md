@@ -23,7 +23,7 @@ Constraint as feature.
 **3/6**
 What's in the box:
 - Templates tuned for APA, SfN, and generic 3-column layouts
-- Live reference manager with APA / MLA / Vancouver styles
+- Reference list in APA 7 from a .bib or .ris file
 - Palette designer — paste hex codes or drop an image to extract
 - Greek + math shortcuts (\\alpha, \\sum) as you type
 

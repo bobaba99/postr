@@ -50,9 +50,9 @@ The competing flow: type `¹` after an author's name, type `¹` before the insti
 
 Multi-affiliation, equal-contribution markers (`*`), and corresponding-author markers (`†`) are first-class fields, not parenthetical notes you append by hand.
 
-### 4. Reference manager with BibTeX / RIS / EndNote import + 4 citation styles
+### 4. Reference manager with BibTeX and RIS import, in APA 7
 
-Drop a `.bib`, `.ris`, or `.enw` file. References parse into structured records (authors, year, title, journal, DOI). Pick a style — APA 7, Vancouver, IEEE, or Harvard — and the references block re-formats live.
+Choose a `.bib` or `.ris` file, which Zotero, EndNote, Mendeley and Google Scholar write. The list stands in APA 7 at once: italics, volume, issue, pages, DOI, and in APA's order. A list pasted from a paper keeps its words and its own style.
 
 Sort manually, alphabetically, or by year. Switch citation styles for a journal that wants Vancouver instead of APA in **one click**. No competitor in this space has anything resembling this. PowerPoint pastes references as raw text and destroys the formatting. Canva has no reference primitive at all.
 

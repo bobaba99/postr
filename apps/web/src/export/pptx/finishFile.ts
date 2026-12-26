@@ -15,14 +15,15 @@ const settingsOnce = (paragraph: string): string =>
 
 /**
  * A tab stop tells where the words of a paragraph begin: the library itself sets words in only as far as the mark of a
- * list needs. In the first line of a numbered heading a tab comes after the number, and there the stop stays.
+ * list needs. In the first line of a numbered heading a tab comes after the number, and there the stop stays. A stop at
+ * the right says that the first line stays at the edge, as in a reference.
  */
 function setIn(paragraph: string): string {
-  const at = /<a:tab pos="(\d+)"/.exec(paragraph)?.[1];
+  const [, at, side] = /<a:tab pos="(\d+)" algn="(\w+)"/.exec(paragraph) ?? [];
   if (!at) return paragraph;
   const hasTab = paragraph.includes('\t');
   const placed = paragraph
-    .replace(' indent="0" marL="0"', ` indent="${hasTab ? -at : 0}" marL="${at}"`)
+    .replace(' indent="0" marL="0"', ` indent="${hasTab || side === 'r' ? -at : 0}" marL="${at}"`)
     .replace(/ marL="\d+" indent="-/, ` marL="${at}" indent="-`);
   return hasTab ? placed : placed.replace(/<a:tabLst>.*?<\/a:tabLst>/, '');
 }
