@@ -159,8 +159,10 @@ December 25, 2026:
   article, and `1234` where a file calls it a page. The files were written after the formats of these programs.
 - MEASURED on a second list, which the rules were written with: 154 of 161 names of groups stay whole, and 49 of 54 people whose
   names look like groups are read as people.
-- MEASURED: the words of 175 PowerPoint files (35 posters, plain and in four looks, 40,210 words) stand where they stand on
+- MEASURED: the words of 195 PowerPoint files (39 posters, plain and in four looks, 41,465 words) stand where they stand on
   the sheet: 0 lost, 0 out of place, 0 on each other, 0 in another style (`apps/web/scripts/glow-up-pptx-words.mjs`).
+- INSPECTED: in Microsoft PowerPoint for Mac 16.115.3, lists in three widths of block have their italics and hanging
+  indents.
 - MEASURED: lists grow by a line where a stored DOI appears now or a line hangs. On the first poster of a new account the list
   ends at 356.6 of 360 units, so it fits.
 

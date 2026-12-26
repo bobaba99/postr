@@ -127,7 +127,8 @@ file is written from the saved blocks, as before.
 
 ## Still open
 
-- Microsoft PowerPoint itself: UNVERIFIED. LibreOffice draws the files, and the published schema of the format reads them.
+- The words were measured in LibreOffice. In Microsoft PowerPoint for Mac 16.115.3, five plain files open without a message about repairs and look
+  like the poster (INSPECTED on December 25, 2026).
 - A PowerPoint file that somebody saved before December 25, 2026 stays as it is; a new export has the new places.
 - A turned figure keeps an estimate for the place of its caption, and a picture that covers its area (`cover`) is
   stretched, in every file.

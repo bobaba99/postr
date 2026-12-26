@@ -1119,8 +1119,9 @@ on needs is in its header comment in `config/features.ts`.
   (MEASURED in a scratch copy, record 29 §8; review round 1, R1-05): an artefact of the worktree.
 - **Not in record 29 (other items):** A−/A+, the slash menu, paste and keys
   (bounded-designs.md §5.2 items 7, 10, 11, 12), and `.enw` in the
-  references file picker (item 14). The top bar's Save PDF is record 30
-  (below).
+  references file picker (item 14; done on 2026-12-25,
+  `docs/features/2026-12-25-references-in-apa-7.md`). The top bar's Save
+  PDF is record 30 (below).
 ### Queued by record 30 (one print path, 2026-10-10)
 
 Record `docs/fixes/30-one-print-path.md` section 10 has the detail and the
@@ -1295,7 +1296,10 @@ evidence label of each.
   instruments: LibreOffice's PDF (positions and captions), Quick Look's
   thumbnail (ink in each chart's box) and the app's own reader are
   (MEASURED). An owner check: open an exported file with charts in
-  PowerPoint (manual flow §36).
+  PowerPoint (manual flow §36). On 2026-12-25 ten files, three of them with
+  charts, were opened by hand in PowerPoint for Mac 16.115.3: no message
+  about repairs, and the charts and captions stand as on the poster
+  (INSPECTED).
 - **Production's font fetch is UNVERIFIED here**: the picture fetches the
   poster font's Google Fonts stylesheet and files again from the page
   (CORS); the harness serves a local stand-in. On failure the picture is
