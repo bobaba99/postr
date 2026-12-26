@@ -16,6 +16,7 @@
  * Unknown `<` sequences are treated as literal text, so legacy
  * plain-text content like "x < y" survives unmangled.
  */
+import { mix } from '@/glowup/drawing/colors';
 import { listsAsShown, oneListAtATime, type ListPlace, type ListWalker, type OpenText, type ShownListPlace } from './listWalker';
 
 export interface RichRun {
@@ -363,4 +364,17 @@ export function cssColorToHex6(value: string | null | undefined): string | null 
     return (toHex(rgbMatch[1]!) + toHex(rgbMatch[2]!) + toHex(rgbMatch[3]!)).toUpperCase();
   }
   return null;
+}
+
+/** How much of a color covers what lies below it: 0.4 for "#FFEB3B66" and for "rgba(255, 235, 59, 0.4)". */
+function strengthOf(css: string): number {
+  const [, short, long] = /^#(?:[\da-f]{3}([\da-f])|[\da-f]{6}([\da-f]{2}))$/i.exec(css) ?? [];
+  if (short || long) return parseInt(long ?? `${short}${short}`, 16) / 255;
+  return Number(/^rgba\(.*,\s*([\d.]+)\s*\)$/i.exec(css)?.[1] ?? 1);
+}
+
+/** The six digits of what a see-through color shows on paper of this CSS color; null for one that nobody can see. */
+export function colorOnPaper(css: string | null | undefined, paper: string): string | null {
+  const [color, strength] = [cssColorToHex6(css), strengthOf((css ?? '').trim())];
+  return color && strength > 0 ? cssColorToHex6(mix(`#${cssColorToHex6(paper) ?? 'FFFFFF'}`, `#${color}`, strength)) : null;
 }

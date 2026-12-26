@@ -14,10 +14,11 @@ const unitsPerPoint = (isHalf) => (10 / 72) * (isHalf ? 2 : 1);
 
 const plainText = (text) => text.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, '&');
 
-function styleOf(settings, inside, themeFont, units) {
+/** `below`: the color behind the shape or the cell that these letters stand in. */
+function styleOf(settings, inside, below, themeFont, units) {
   const colorIn = (tag) => new RegExp(`<a:${tag}><a:srgbClr val="(\\w+)"`).exec(inside)?.[1] ?? null;
   return {
-    color: colorIn('solidFill'), highlight: colorIn('highlight'),
+    color: colorIn('solidFill'), behind: colorIn('highlight') ?? below,
     opacity: Number(/<a:alpha val="(\d+)"/.exec(inside)?.[1] ?? 100_000) / 100_000,
     isBold: / b="1"/.test(settings), isSlanted: / i="1"/.test(settings), isUnderlined: / u="sng"/.test(settings), isStruck: / strike="sngStrike"/.test(settings),
     size: / baseline="/.test(settings) ? null : (Number(/ sz="(\d+)"/.exec(settings)[1]) / 100) * units, // PowerPoint makes a raised letter smaller by itself
@@ -44,21 +45,38 @@ function markCounter() {
   };
 }
 
+const FILL = /<a:solidFill><a:srgbClr val="(\w+)"(?:>\s*<a:alpha val="(\d+)")?/;
+const channels = (hex) => [0, 2, 4].map((at) => parseInt(hex.slice(at, at + 2), 16));
+
+/** The color of a shape or a cell on the paper: its fill, which the lines around it are not. */
+function fillOf(part, paper) {
+  const settings = /<p:spPr.*?<\/p:spPr>|<a:tcPr.*?<\/a:tcPr>/s.exec(part)?.[0] ?? '';
+  const [, color, alpha = 100_000] = FILL.exec(settings.replace(/<a:ln.*?<\/a:ln\w?>/gs, '')) ?? [];
+  if (!color) return paper;
+  return channels(paper).map((below, i) => Math.round(below + ((channels(color)[i] - below) * alpha) / 100_000).toString(16).padStart(2, '0')).join('').toUpperCase();
+}
+
 /** Every word of the slide with its styles. The runs of a line are read as one text; a list item starts with its mark. */
 export function wordsWritten(pptx, isHalf) {
   const file = unzipSync(fs.readFileSync(pptx));
   const themeFont = /<a:minorFont><a:latin typeface="([^"]+)"/.exec(strFromU8(file['ppt/theme/theme1.xml']))?.[1];
+  const slide = strFromU8(file['ppt/slides/slide1.xml']);
+  const paper = FILL.exec(/<p:bg>.*?<\/p:bg>/s.exec(slide)?.[0] ?? '')?.[1] ?? 'FFFFFF';
   const units = unitsPerPoint(isHalf);
-  let markOf = markCounter();
-  return [...strFromU8(file['ppt/slides/slide1.xml']).matchAll(/<[ap]:txBody>|<a:p>.*?<\/a:p>/gs)].flatMap(([paragraph]) => {
-    if (paragraph.endsWith(':txBody>')) { markOf = markCounter(); return []; }
+  return [...slide.matchAll(/<p:sp>.*?<\/p:sp>|<a:tc[ >].*?<\/a:tc>/gs)].flatMap(([part]) => wordsIn(part, fillOf(part, paper), themeFont, units));
+}
+
+/** The words of one shape or one cell. */
+function wordsIn(part, below, themeFont, units) {
+  const markOf = markCounter();
+  return [...part.matchAll(/<a:p>.*?<\/a:p>/gs)].flatMap(([paragraph]) => {
     if (paragraph.includes(SIZE_HINT)) return [];
     const mark = markOf(/<a:pPr.*?<\/a:pPr>/s.exec(paragraph)?.[0] ?? '');
     const words = mark ? [{ text: mark, isMark: true, styles: [] }] : [];
     let open = null;
     for (const [run, settings, inside, text] of paragraph.matchAll(/<a:br>|<a:r>.*?<a:rPr(.*?)>(.*?)<\/a:rPr><a:t>(.*?)<\/a:t>/gs)) {
       if (run === '<a:br>') { open = null; continue; }
-      const style = styleOf(settings, inside, themeFont, units);
+      const style = styleOf(settings, inside, below, themeFont, units);
       for (const [part] of plainText(text).matchAll(/\s+|\S+/g)) {
         if (/\s/.test(part)) { open = null; continue; }
         if (!open) words.push((open = { text: '', styles: [] }));
@@ -70,8 +88,12 @@ export function wordsWritten(pptx, isHalf) {
   });
 }
 
+/** A word that runs up or down the sheet. The next line of a turned text begins beside it. */
+const isStanding = ({ text, w, h }) => text.length > 2 && h > w;
+
 /** Whether `next` goes on where `word` ends, as the 2 in H2O. */
 function goesOn(word, next) {
+  if (isStanding(word) || isStanding(next)) return false;
   const tall = Math.min(word.h, next.h);
   const down = Math.min(word.y + word.h, next.y + next.h) - Math.max(word.y, next.y);
   return Math.abs(next.x - (word.x + word.w)) < 0.1 * tall && down > 0.3 * tall;

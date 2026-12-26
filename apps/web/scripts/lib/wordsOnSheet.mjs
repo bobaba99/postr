@@ -16,23 +16,31 @@ export function wordsOnSheet() {
   const units = parseFloat(getComputedStyle(sheet).width) / shown.width;
 
   const walker = (root, what, accepts) => document.createTreeWalker(root, what, { acceptNode: accepts });
+  const partsOf = (color) => color.match(/[\d.]+/g).map(Number);
   const hexOf = (color) => {
-    const [red, green, blue, alpha = 1] = color.match(/[\d.]+/g).map(Number);
-    return alpha === 0 ? null : [red, green, blue].map((part) => part.toString(16).padStart(2, '0')).join('').toUpperCase();
+    const [red, green, blue, alpha = 1] = partsOf(color);
+    return alpha === 0 ? null : [red, green, blue].map((part) => Math.round(part).toString(16).padStart(2, '0')).join('').toUpperCase();
+  };
+  /** What shows behind the letters of an element: the paper, and every color of its block that lies on it. */
+  const behind = (element, block) => {
+    const layers = [];
+    for (let each = element; each !== block.parentElement; each = each.parentElement) layers.unshift(partsOf(getComputedStyle(each).backgroundColor));
+    const paper = partsOf(getComputedStyle(sheet).backgroundColor).slice(0, 3);
+    return hexOf(`rgb(${layers.reduce((below, [red, green, blue, alpha = 1]) => [red, green, blue].map((part, i) => below[i] + (part - below[i]) * alpha), paper).join(', ')})`);
   };
   const styleOf = (element, block) => {
     const { color, fontWeight, fontStyle, fontSize, fontFamily } = getComputedStyle(element);
     const style = {
       color: block.dataset.postrOob || element.closest('mark') ? null : hexOf(color), opacity: 1,
-      isBold: Number(fontWeight) >= 600, isSlanted: fontStyle === 'italic', isUnderlined: false, isStruck: false, highlight: null,
+      isBold: Number(fontWeight) >= 600, isSlanted: fontStyle === 'italic', isUnderlined: false, isStruck: false,
+      behind: block.dataset.postrOob ? null : behind(element, block),
       size: parseFloat(fontSize), hasOwnFont: fontFamily !== posterFont,
     };
     for (let each = element; each !== block; each = each.parentElement) {
-      const { opacity, textDecorationLine, display, backgroundColor } = getComputedStyle(each);
+      const { opacity, textDecorationLine } = getComputedStyle(each);
       style.opacity *= Number(opacity);
       style.isUnderlined ||= textDecorationLine.includes('underline');
       style.isStruck ||= textDecorationLine.includes('line-through');
-      if (display === 'inline') style.highlight ??= hexOf(backgroundColor);
     }
     return style;
   };
@@ -104,8 +112,8 @@ export function wordsOnSheet() {
     const turn = turnOf(block);
     if (turn % 90) continue;
     const { blockType, blockId } = block.dataset;
-    // A frame that nobody put a picture in is not in the file, and neither is its "Figure 1."
-    if (blockType === 'image' && !block.querySelector('img, [data-postr-note]')) continue;
+    // A frame that nobody put a picture, a caption or a note in is not in the file, and neither is its "Figure 1."
+    if (blockType === 'image' && !block.querySelector('img, [data-postr-note], [data-postr-caption] span')) continue;
     for (const [part, found] of Object.entries(piecesIn(block))) {
       for (const { mark, pieces } of found) {
         const name = `${blockType} ${blockId} ${part}`;

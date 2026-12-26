@@ -1,6 +1,6 @@
 /** The words of a text as runs for the library that writes the PowerPoint file, line by line as the sheet shows them. */
 import type PptxGenJS from 'pptxgenjs';
-import { cssColorToHex6, type RichRun, type ShownLine } from '../richText';
+import { colorOnPaper, type RichRun, type ShownLine } from '../richText';
 import { unitsToInches, unitsToPoints } from '../units';
 
 export interface Words {
@@ -11,7 +11,7 @@ export interface Words {
   above: number;
 }
 
-function runOptions(run: RichRun): PptxGenJS.TextPropsOptions {
+function runOptions(run: RichRun, paper: string): PptxGenJS.TextPropsOptions {
   const opts: PptxGenJS.TextPropsOptions = {};
   if (run.bold) opts.bold = true;
   if (run.italic) opts.italic = true;
@@ -19,9 +19,9 @@ function runOptions(run: RichRun): PptxGenJS.TextPropsOptions {
   if (run.strike) opts.strike = 'sngStrike';
   if (run.sub) opts.subscript = true;
   if (run.sup) opts.superscript = true;
-  const color = cssColorToHex6(run.color);
+  const color = colorOnPaper(run.color, paper);
   if (color) opts.color = color;
-  const highlight = cssColorToHex6(run.highlight);
+  const highlight = colorOnPaper(run.highlight, paper);
   if (highlight) opts.highlight = highlight;
   return opts;
 }
@@ -34,12 +34,22 @@ const DIGIT = 0.6;
 
 /** •, ◦ and ▪, by how deep the list is. */
 const MARKS = ['2022', '25E6', '25AA'];
+/** The format counts nine depths, from 0. */
+const DEEPEST = 8;
+
+interface Letters {
+  /** In poster units. */
+  size: number;
+  scale: number;
+  /** The color below them, which a see-through mark lets through. */
+  paper: string;
+}
 
 /**
- * The lines of a text: each list with its marks, as far in and with as much room around it as on the sheet. `size`: of the letters, in poster units. `label`: words that stand before the text, such as "Table 1. ",
- * and above it when it begins with a list.
+ * The lines of a text: each list with its marks, as far in and with as much room around it as on the sheet. `label`: words
+ * that stand before the text, such as "Table 1. ", and above it when it begins with a list.
  */
-export function shownWords(lines: readonly ShownLine[], size: number, scale: number, label?: PptxGenJS.TextProps): Words {
+export function shownWords(lines: readonly ShownLine[], { size, scale, paper }: Letters, label?: PptxGenJS.TextProps): Words {
   const digits = `${Math.max(1, ...lines.map(({ listIndex }) => listIndex ?? 1))}`.length;
   const roomForMark = { unordered: INDENT, ordered: DIGIT * (digits + 1) };
   const outside = Math.max(0, ...lines.map(({ list, level }) => (list ? roomForMark[list] - level * INDENT : 0)));
@@ -61,7 +71,7 @@ export function shownWords(lines: readonly ShownLine[], size: number, scale: num
       ...wordsBegin(line.level),
       ...(line.atListEdge && !isFirst(line) && { paraSpaceBefore: points(ROOM) }),
       // words that go on below an inner list count as deeper, so that the numbers of their list go on after them
-      ...(line.list && { indentLevel: line.goesOn ? line.level : line.level - 1 }),
+      ...(line.list && { indentLevel: Math.min(DEEPEST, line.goesOn ? line.level : line.level - 1) }),
       ...(bullet && { bullet }),
     };
   };
@@ -69,7 +79,7 @@ export function shownWords(lines: readonly ShownLine[], size: number, scale: num
   const runs = lines.flatMap((line, i): PptxGenJS.TextProps[] => {
     const next = lines[i + 1];
     const breakLine = Boolean(next) && !isSameParagraph(next);
-    const words = line.runs.map((run) => ({ text: run.text, options: runOptions(run) }));
+    const words = line.runs.map((run) => ({ text: run.text, options: runOptions(run, paper) }));
     // programs show a mark only beside words
     const shown = words.length > 0 ? words : [{ text: line.list && !isSameParagraph(line) ? ' ' : '', options: {} }];
     return shown.map(({ text, options }, at) => ({

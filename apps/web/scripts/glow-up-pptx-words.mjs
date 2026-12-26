@@ -12,7 +12,7 @@
  *   LOST   a word of the sheet, or the mark of a list item, is not in the file, or the file has one that the sheet lacks
  *   PLACE  a word begins more than 2 units (1/5 inch) beside, above or below its place
  *   OVER   words of two parts lie on each other, and on the sheet the two parts lie apart
- *   STYLE  letters have another color, weight, slant, size, line or highlight than on the sheet, or a font of their own
+ *   STYLE  letters have another color, weight, slant, size, line or color behind them than on the sheet, or a font of their own
  * It also lists WRAP: a part whose lines break one word apart, where a line is full to within half a percent of its
  * room, or would be with one more word. Two programs measure letters that differently, so this is no fault.
  *
@@ -166,6 +166,9 @@ function movedIn(pairs) {
   });
 }
 
+/** The two sides round a see-through color in their own ways. */
+const isOtherColor = (a, b) => [0, 2, 4].some((at) => Math.abs(parseInt(a.slice(at, at + 2), 16) - parseInt(b.slice(at, at + 2), 16)) > 2);
+
 /** What is different between two styles of the same letters, as "slant" or "color 1A1A26 to 6B7280". */
 function differences(part, sheet, file) {
   return [
@@ -175,7 +178,7 @@ function differences(part, sheet, file) {
     sheet.isSlanted !== file.isSlanted && 'slant',
     sheet.isUnderlined !== file.isUnderlined && 'underline',
     sheet.isStruck !== file.isStruck && 'strike',
-    sheet.highlight !== file.highlight && `highlight ${sheet.highlight} to ${file.highlight}`,
+    sheet.behind && isOtherColor(sheet.behind, file.behind) && `behind ${sheet.behind} to ${file.behind}`,
     sheet.hasOwnFont !== file.hasOwnFont && 'font',
     file.size && Math.abs(file.size / sheet.size - 1) > 0.02 && `size ${sheet.size} to ${file.size.toFixed(2)}`,
   ].filter(Boolean);
@@ -234,7 +237,10 @@ async function exported(h, assets, { poster, look, name }) {
   }
   await page.mouse.move(5, 895);
   await settled(page);
+  // The printed sheet, as the file, has none of the editor's own prompts, such as "Add authors in sidebar".
+  const withoutPrompts = await page.addStyleTag({ content: '[data-postr-editor-ui] { display: none !important }' });
   const sheet = await page.evaluate(wordsOnSheet);
+  await withoutPrompts.evaluate((element) => element.remove());
   fs.writeFileSync(path.join(OUT, `${name}.json`), JSON.stringify(sheet));
   const file = path.join(OUT, `${name}.pptx`);
   fs.writeFileSync(file, await downloadPptx(page));

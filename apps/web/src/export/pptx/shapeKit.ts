@@ -10,7 +10,7 @@
 import type PptxGenJS from 'pptxgenjs';
 import type { Block, PosterDoc, TypeStyle } from '@postr/shared';
 import { unitsToInches, unitsToPoints } from '../units';
-import { cssColorToHex6, linesAsShown } from '../richText';
+import { colorOnPaper, cssColorToHex6, linesAsShown } from '../richText';
 import type { ResolvedAsset } from '../resolveAssets';
 import type { BlockColors } from '@/glowup/drawing/lookLayer';
 import type { Box } from '@/glowup/drawing/types';
@@ -44,13 +44,14 @@ export interface SubBox {
   h: number;
 }
 
+/** The library takes a number from 100 on for units of the file. A slide ends at 56 inches. */
+const LONGEST = 99.9;
+
 /** Block geometry → slide inches at the plan's scale. */
-export const rect = (b: SubBox, s: number): SubBox => ({
-  x: unitsToInches(b.x) * s,
-  y: unitsToInches(b.y) * s,
-  w: unitsToInches(b.w) * s,
-  h: unitsToInches(b.h) * s,
-});
+export const rect = (b: SubBox, s: number): SubBox => {
+  const inches = (units: number) => Math.min(LONGEST, unitsToInches(units) * s);
+  return { x: inches(b.x), y: inches(b.y), w: inches(b.w), h: inches(b.h) };
+};
 
 export const pt = (sizeUnits: number, s: number): number =>
   Math.round(unitsToPoints(sizeUnits) * s * 100) / 100;
@@ -65,18 +66,23 @@ export const lineSpacing = (lineHeight: number): number => Math.round((lineHeigh
 export const inset = (ctx: Ctx, side: number, below = 0.5, above = below): [number, number, number, number] =>
   [pt(side, ctx.scale), pt(side, ctx.scale), pt(below, ctx.scale), pt(above, ctx.scale)];
 
-/** A block's box for its words, which the sheet begins one unit inside. */
-export function wordBox(b: Block, ctx: Ctx, { outside, above }: Pick<Words, 'outside' | 'above'> = { outside: 0, above: 0 }): SubBox & Pick<PptxGenJS.TextPropsOptions, 'margin'> {
-  const shownHeight = b.rotation ? ctx.places.heights[b.id] : undefined; // it turns around its middle
+/**
+ * A block's box for its words, which the sheet begins one unit inside. Where its height shows, it is as tall as there: a
+ * turned block turns around its middle, and a style can lay a color behind it (`isMarked`).
+ */
+export function wordBox(
+  b: Block, ctx: Ctx, { outside, above }: Pick<Words, 'outside' | 'above'> = { outside: 0, above: 0 }, isMarked = false,
+): SubBox & Pick<PptxGenJS.TextPropsOptions, 'margin'> {
+  const shownHeight = b.rotation || isMarked ? ctx.places.heights[b.id] : undefined;
   const box = { x: b.x - outside, y: b.y, w: b.w + outside, h: shownHeight ?? b.h };
   return { ...rect(box, ctx.scale), margin: inset(ctx, 1, 0.5, 0.5 + above) };
 }
 
 /** The words of a text, a note or a cell. `size`: of the letters, in poster units. */
-export const wordsOf = (html: string, size: number, ctx: Ctx): Words => shownWords(linesAsShown(html), size, ctx.scale);
+export const wordsOf = (html: string, size: number, ctx: Ctx, paper = ctx.doc.palette.bg): Words => shownWords(linesAsShown(html), { size, scale: ctx.scale, paper });
 
 /** The words of a title or a heading, where the sheet shows the line ends of a pasted text as spaces. */
-export const wordsInOneGo = (html: string, size: number, ctx: Ctx): Words => wordsOf(html.replace(/[ \t\r\n]+/g, ' '), size, ctx);
+export const wordsInOneGo = (html: string, size: number, ctx: Ctx, paper?: string): Words => wordsOf(html.replace(/[ \t\r\n]+/g, ' '), size, ctx, paper);
 
 export const hex = (css: string | null | undefined, fallback: string): string =>
   cssColorToHex6(css ?? null) ?? fallback;
@@ -85,7 +91,9 @@ export function styleOptions(
   style: TypeStyle,
   ctx: Ctx,
   fallbackColor: string,
+  paper = ctx.doc.palette.bg,
 ): PptxGenJS.TextPropsOptions {
+  const mark = colorOnPaper(style.highlight, paper);
   return {
     fontFace: ctx.font,
     fontSize: pt(style.size, ctx.scale),
@@ -93,6 +101,7 @@ export function styleOptions(
     italic: style.italic,
     color: hex(style.color, fallbackColor),
     lineSpacingMultiple: lineSpacing(style.lineHeight),
+    ...(mark && { fill: { color: mark } }),
   };
 }
 
@@ -173,7 +182,7 @@ export function captionText(b: Block, ctx: Ctx, label: 'Figure' | 'Table'): Word
   const text = `${label} ${ctx.captionNumbers[b.id]}. `;
   // On the sheet, "Figure 1." stands upright and in the color of the text.
   const options = { bold: true, italic: false, color: hex(ctx.doc.palette.primary, '111111') };
-  return shownWords(linesAsShown(b.caption ?? ''), mutedSize(ctx), ctx.scale, { text, options });
+  return shownWords(linesAsShown(b.caption ?? ''), { size: mutedSize(ctx), scale: ctx.scale, paper: ctx.doc.palette.bg }, { text, options });
 }
 
 /** Small muted italic text shape — captions and figure/table notes,

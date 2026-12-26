@@ -24,6 +24,7 @@
 import type PptxGenJS from 'pptxgenjs';
 import type { Block, PosterDoc } from '@postr/shared';
 import { unitsToInches, planPptxScale } from '../units';
+import { colorOnPaper } from '../richText';
 import { effectiveTop } from '@/poster/blockGeometry';
 import { PX } from '@/poster/constants';
 import { HANGING_INDENT } from '@/poster/references/apa';
@@ -139,12 +140,13 @@ export interface PptxExportResult {
 function addTitle(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const st = ctx.doc.styles.title;
   const { banner, title } = ctx.colors;
+  const paper = banner ?? ctx.doc.palette.bg;
   const isLost = (color?: string) => color !== undefined && banner !== undefined && title !== undefined && isLostOn(banner, `#${color}`);
-  const runs = wordsInOneGo(b.content, st.size, ctx).runs
+  const runs = wordsInOneGo(b.content, st.size, ctx, paper).runs
     .map(({ text, options }) => ({ text, options: { ...options, ...(isLost(options?.color) && { color: undefined }) } }));
   slide.addText(orEmptyRun(runs), {
-    ...wordBox(b, ctx),
-    ...styleOptions({ ...st, color: title ?? st.color }, ctx, hex(ctx.doc.palette.primary, '111111')),
+    ...wordBox(b, ctx, undefined, Boolean(st.highlight)),
+    ...styleOptions({ ...st, color: title ?? st.color }, ctx, hex(ctx.doc.palette.primary, '111111'), paper),
     align: 'center',
     valign: 'top',
     rotate: normalizeRotation(b.rotation),
@@ -159,6 +161,8 @@ function addAuthors(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const accent = hex(palette.accent, '0F4C75');
   const muted = hex(palette.muted, '6B7280');
   const runs: PptxGenJS.TextProps[] = [];
+  // institutions alone have no numbers, and neither the weight nor the lines of the names
+  const isNamed = content.authors.length > 0;
 
   content.authors.forEach((a, i) => {
     runs.push({ text: (i > 0 ? ', ' : '') + a.name, options: {} });
@@ -174,10 +178,7 @@ function addAuthors(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   content.affiliations.forEach((aff, i) => {
     const size = pt(st.size * 0.82, ctx.scale);
     if (i > 0) runs.push({ text: ' · ', options: { fontSize: size, color: muted } });
-    runs.push({
-      text: String(aff.index),
-      options: { superscript: true, fontSize: size, color: muted, bold: true },
-    });
+    if (isNamed) runs.push({ text: String(aff.index), options: { superscript: true, fontSize: size, color: muted, bold: true } });
     runs.push({ text: aff.text, options: { fontSize: size, color: muted } });
   });
   if (content.affiliations.length > 0) runs[runs.length - 1]!.options!.breakLine = true;
@@ -195,16 +196,18 @@ function addAuthors(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
     fontFace: ctx.font,
     fontSize: pt(st.size, ctx.scale),
     color: primary,
+    bold: isNamed && st.weight >= 600,
     align: 'center',
     valign: 'top',
-    lineSpacingMultiple: lineSpacing(Math.min(1.2, st.lineHeight)),
+    lineSpacingMultiple: lineSpacing(isNamed ? Math.min(1.2, st.lineHeight) : 1.15),
+    rotate: normalizeRotation(b.rotation),
   });
 }
 
 function addText(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const words = wordsOf(b.content, ctx.doc.styles.body.size, ctx);
   slide.addText(orEmptyRun(words.runs), {
-    ...wordBox(b, ctx, words),
+    ...wordBox(b, ctx, words, Boolean(ctx.doc.styles.body.highlight)),
     ...styleOptions(ctx.doc.styles.body, ctx, hex(ctx.doc.palette.primary, '111111')),
     align: 'left',
     valign: 'top',
@@ -214,7 +217,7 @@ function addText(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
 
 function addImage(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const asset = ctx.assets.get(b.id);
-  if (!asset && !b.imageSrc && !b.note) return; // fully empty image block
+  if (!asset && !b.imageSrc && !b.note && !b.caption) return; // fully empty image block
   const { caption, content, note } = captionSplit(b, ctx);
   const muted = hex(ctx.doc.palette.muted, '6B7280');
 
@@ -277,6 +280,8 @@ function addTable(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const { caption, content, note } = captionSplit(b, ctx);
   const primary = hex(ctx.doc.palette.primary, '111111');
   const { size } = ctx.doc.styles.body;
+  /** Of the first row, as in TableBlock (poster/blocks.tsx). */
+  const tint = colorOnPaper(`${paletteUnder(ctx.colors, 'table', ctx.doc.palette).accent}0a`, ctx.doc.palette.bg);
 
   const rows: PptxGenJS.TableRow[] = [];
   for (let r = 0; r < data.rows; r++) {
@@ -286,11 +291,13 @@ function addTable(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
       // into one run list joined the words either side of an Enter typed
       // in the cell ("Measure ZQEZQF", MEASURED, fix 27,
       // docs/fixes/27-keep-work-safe.md).
-      const runsCells: PptxGenJS.TableCell[] = wordsOf(data.cells[r * data.cols + c] ?? '', size, ctx).runs;
+      const paper = r === 0 && tint ? `#${tint}` : ctx.doc.palette.bg;
+      const runsCells: PptxGenJS.TableCell[] = wordsOf(data.cells[r * data.cols + c] ?? '', size, ctx, paper).runs;
       row.push({
         text: runsCells.length > 0 ? runsCells : '',
         options: {
           bold: r === 0 ? true : undefined,
+          ...(r === 0 && tint && { fill: { color: tint } }),
           border: tableCellBorders(data, r, c, ctx.doc.palette, ctx.scale),
           valign: 'middle',
           ...cellAsShown(ctx),
@@ -365,6 +372,7 @@ function addReferences(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
     align: 'left',
     valign: 'top',
     lineSpacingMultiple: lineSpacing(1.15),
+    rotate: normalizeRotation(b.rotation),
   });
 }
 

@@ -96,7 +96,7 @@ Not started, moved to Later with the MVP build list's remaining lines (`docs/lau
 
 - **#13, the block menu on every kind** (right-click: Cut · Copy · Paste · Duplicate · Bring to Front · Send to Back · Delete; today the menu skips title, text, heading, authors and table, and offers one-step Bring Forward / Send Back only). Record 36 found that Esc does not close it (below).
 - **#12, the window's 8 tabs** (Design merging Layout and Style, Format for "edit block", the Format-opening rule, the tour's targets renamed).
-- **#14, the blocks' rules**: Insert › Logo skips the locked credit mark (it can select the mark and add nothing, INSPECTED by record 35); Insert lists Title and Authors while the poster has none; Tab in a table's last cell adds a row; `.enw` dropped.
+- **#14, the blocks' rules**: Insert › Logo skips the locked credit mark (it can select the mark and add nothing, INSPECTED by record 35); Insert lists Title and Authors while the poster has none; Tab in a table's last cell adds a row; ~~`.enw` dropped~~ done on 2026-12-25 (`docs/features/2026-12-25-references-in-apa-7.md`).
 - **#15, a palette pick clears per-level colours.**
 - **The orphan-files clean-up** (948 of 961 poster files on production belong to users who no longer exist; since record 35 each Replace leaves one unused file). Files referenced by any poster's blocks or saved versions are never deleted (record 35, F35-FC-3). A purge script the owner runs.
 - **New posters start at the database default's 158.4 pt title** (record 37, R37-1; production's column default confirmed read-only): write a new poster with the editor's own defaults.
@@ -776,16 +776,15 @@ Not started, moved to Later with the MVP build list's remaining lines (`docs/lau
   are pictures of the editor's drawing; an editable PowerPoint chart would
   write the chart's data as one (pptxgenjs `addChart` covers some forms,
   not heatmap, dumbbell or box: UNVERIFIED). On request (record 31 §10).
-- **Record 31, an image block's caption in the PowerPoint file** is placed
+- ~~**Record 31, an image block's caption in the PowerPoint file** is placed
   by the writer's own one-line layout, 0.2 to 1.25 in from where the
-  editor draws it (MEASURED, `pptx-export-check.mjs` INFO image-captions);
-  `chartPicture.ts`'s reading of a block's boxes could serve image blocks
-  (record 31 §10; also in record 31's queue below). With it, two older
-  details review round 2 noted (R2-I3, INSPECTED): an image block's
-  picture carries pptxgenjs's default alternative text `preencoded.png`
-  (a chart's carries its caption), and the "Figure N." label is bold
-  italic grey in the file where the editor draws it bold, upright, in the
-  primary colour.
+  editor draws it (MEASURED, `pptx-export-check.mjs` INFO image-captions)~~
+  **and** ~~the "Figure N." label is bold italic grey in the file where the
+  editor draws it bold, upright, in the primary colour~~ (R2-I3). **Fixed on
+  2026-12-25** (`docs/bugs/2026-12-24-powerpoint-text-looser-than-the-poster.md`:
+  every place comes from the sheet). Open from the same note (R2-I3,
+  INSPECTED): an image block's picture carries pptxgenjs's default
+  alternative text `preencoded.png` (a chart's carries its caption).
 - **Record 31 review round 2, a large chart's picture has fewer than 300
   px per printed inch** (R2-F2, LOW): a picture is at most 4096² px, so a
   chart over about 186 sq in gets fewer: a 45.8 × 30 in chart (one filling
@@ -1216,8 +1215,10 @@ evidence label of each.
   user can restyle in PowerPoint would need its data written as a
   PowerPoint chart (pptxgenjs has `addChart` for some forms, not every
   form Postr draws: heatmap, dumbbell, box UNVERIFIED). Later, on request.
-- **An image block's caption in the PowerPoint file is placed by the
-  writer's own one-line layout** (`captionSplit`), not where the editor
+- ~~**An image block's caption in the PowerPoint file is placed by the
+  writer's own one-line layout**~~ **Fixed on 2026-12-25**
+  (`docs/bugs/2026-12-24-powerpoint-text-looser-than-the-poster.md`).
+  Before, `captionSplit` placed it, not where the editor
   draws it: the welcome poster's two-line caption 1.3 in higher than in
   the editor, the figures poster's 0.2 to 0.44 in off (MEASURED,
   `pptx-export-check.mjs` INFO image-captions, Chromium, Firefox and
@@ -1564,9 +1565,10 @@ evidence label of each.
   text).
 - **⌘/Ctrl + Space**, PowerPoint's clear character formatting: not built;
   the bar's Clear does it.
-- **The subscript baseline of a plain PowerPoint file is -40000** (pptxgenjs's
-  value; MEASURED, `TE3x`), deeper than PowerPoint's own subscript
-  (UNVERIFIED in PowerPoint: the manual flow §42 opens the file).
+- ~~**The subscript baseline of a plain PowerPoint file is -40000**~~ (pptxgenjs's
+  value; MEASURED, `TE3x`). **Fixed on 2026-12-25**: it stands where the
+  sheet has it, as in a dressed file
+  (`docs/bugs/2026-12-24-powerpoint-text-looser-than-the-poster.md`).
 
 ### Queued by record 36 (select and move like PowerPoint, 2026-10-16)
 

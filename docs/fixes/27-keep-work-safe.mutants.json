@@ -53,8 +53,8 @@
       "edits": [
         [
           "src/export/pptx/writer.ts",
-          "wordsOf(data.cells[r * data.cols + c] ?? '', size, ctx).runs;",
-          "wordsOf(data.cells[r * data.cols + c] ?? '', size, ctx).runs\n        .map((run) => ({ ...run, options: { ...run.options, breakLine: false } }));"
+          "wordsOf(data.cells[r * data.cols + c] ?? '', size, ctx, paper).runs;",
+          "wordsOf(data.cells[r * data.cols + c] ?? '', size, ctx, paper).runs\n        .map((run) => ({ ...run, options: { ...run.options, breakLine: false } }));"
         ]
       ]
     },

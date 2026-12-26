@@ -1,7 +1,8 @@
 /**
  * Made-up posters whose words are hard to put in the same place twice, for
  * scripts/glow-up-pptx-words.mjs: headings of two lines, lists and lists in
- * lists, words beside a figure, references and turned words. Names and findings are invented.
+ * lists, words beside a figure, references, words on a color and turned words.
+ * Names and findings are invented.
  */
 const COLUMN_GAP = 6;
 const EDGE = 10;
@@ -92,6 +93,46 @@ const turned = (border) => (assets) => ({
     ...TURNS.map((rotation, i) => block(`turned-text${rotation}`, 'text', { x: 20 + i * 150, y: 260, w: 90, h: 40 }, 'Turned words of a text that needs two lines', { rotation })),
   ],
 });
+const turnedLists = (assets) => ({
+  references: REFERENCES.slice(0, 1),
+  blocks: [
+    ...topOf(assets, 480),
+    ...TURNS.map((rotation, i) => block(`turned-names${rotation}`, 'authors', { x: 20 + i * 150, y: 150, w: 110, h: 22 }, '', { rotation })),
+    ...TURNS.map((rotation, i) => block(`turned-references${rotation}`, 'references', { x: 20 + i * 150, y: 270, w: 110, h: 40 }, '', { rotation })),
+  ],
+});
+
+/** The five colors of the highlighter, each see-through, and the yellow of a poster from before. */
+const HIGHLIGHTS = ['#FFEB3B66', '#4CAF5055', '#2196F355', '#FF572255', '#9C27B055', '#fff59d'];
+const marked = (words) => words.split(' ').map((word, i) => (HIGHLIGHTS[i] ? `<span style="background-color: ${HIGHLIGHTS[i]}">${word}</span>` : word)).join(' ');
+/** Highlighted words everywhere, bold names, the first row of a table, and a figure that waits for its picture. */
+const onColors = (assets, { styles, palette }) => ({
+  palette: { ...palette, bg: '#fdf6e3' },
+  styles: { ...styles, authors: { ...styles.authors, weight: 700 } },
+  blocks: [...topOf(assets, 480), ...inColumns(480, 90, [
+    (at) => block('marked-heading', 'heading', { ...at, h: 12 }, marked('Six words on six colors here')),
+    (at) => block('marked-text', 'text', at, marked('Yellow green blue orange purple and old words')),
+    (at) => block('marked-list', 'text', at, `<ul><li>${marked('Yellow green blue')}</li><li>${marked('Yellow green blue orange')}</li></ul>`),
+    (at) => block('marked-table', 'table', { ...at, h: 40 }, '', {
+      tableData: { rows: 2, cols: 2, cells: ['Group', marked('Naps'), marked('Cats'), '42'], colWidths: null, borderPreset: 'apa' },
+      caption: marked('A caption on colors'), captionPosition: 'top', note: marked('A note on colors'),
+    }),
+    (at) => block('waiting', 'image', at, '', { caption: 'A figure that waits for its picture.', captionPosition: 'bottom' }),
+  ])],
+});
+/** A color behind every title, heading and text, as a style could have it before the highlighter, and institutions alone. */
+const markedStyles = (border, fill) => (assets, { styles }) => ({
+  authors: [],
+  headingStyle: { border, align: 'left', fill },
+  styles: {
+    ...styles,
+    title: { ...styles.title, highlight: '#fff59d' }, heading: { ...styles.heading, highlight: '#90caf980' }, body: { ...styles.body, highlight: 'rgba(255, 235, 59, 0.3)' },
+  },
+  blocks: [...topOf(assets, 480), ...inColumns(480, 90, [
+    ...['Introduction', 'A heading that needs two lines in a column of this width'].map((words, i) => (at) => block(`styled-heading${i}`, 'heading', { ...at, h: 12 }, words)),
+    (at) => block('styled-text', 'text', at, 'A text of two or three lines on the color that its style has for every text of the poster'),
+  ])],
+});
 
 /** One of each kind, typed, imported and pasted, with links that are longer than a line. */
 const REFERENCES = [
@@ -123,4 +164,8 @@ export const TEXT_POSTERS = [
   { id: 'texts-references', size: LANDSCAPE, build: references },
   { id: 'texts-turned', size: LANDSCAPE, build: turned('thick') },
   { id: 'texts-turned-bar', size: LANDSCAPE, build: turned('left') },
+  { id: 'texts-turned-lists', size: LANDSCAPE, build: turnedLists },
+  { id: 'texts-on-colors', size: LANDSCAPE, build: onColors },
+  { id: 'texts-styles-with-colors', size: LANDSCAPE, build: markedStyles('left', false) },
+  { id: 'texts-styles-with-colors-boxed', size: LANDSCAPE, build: markedStyles('box', true) },
 ];

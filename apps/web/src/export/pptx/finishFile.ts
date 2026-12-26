@@ -21,11 +21,11 @@ const settingsOnce = (paragraph: string): string =>
 function setIn(paragraph: string): string {
   const [, at, side] = /<a:tab pos="(\d+)" algn="(\w+)"/.exec(paragraph) ?? [];
   if (!at) return paragraph;
-  const hasTab = paragraph.includes('\t');
+  const isNumbered = /^[^\t]*<a:t>\d+\.\t<\/a:t>/.test(paragraph);
   const placed = paragraph
-    .replace(' indent="0" marL="0"', ` indent="${hasTab || side === 'r' ? -at : 0}" marL="${at}"`)
+    .replace(' indent="0" marL="0"', ` indent="${isNumbered || side === 'r' ? -at : 0}" marL="${at}"`)
     .replace(/ marL="\d+" indent="-/, ` marL="${at}" indent="-`);
-  return hasTab ? placed : placed.replace(/<a:tabLst>.*?<\/a:tabLst>/, '');
+  return isNumbered ? placed : placed.replace(/<a:tabLst>.*?<\/a:tabLst>/, '');
 }
 
 /** It gives a line break inside a paragraph no size, and an empty line gets the height of PowerPoint's own letters. */
@@ -34,11 +34,17 @@ const withBreakSize = (paragraph: string): string => {
   return size ? paragraph.replaceAll('<a:br/>', `<a:br><a:rPr lang="en-US" sz="${size}"/></a:br>`) : paragraph;
 };
 
+/** It counts the tables by themselves, so that a table has the number of another object. The slide itself is the first. */
+function numbered(slide: string): string {
+  let number = 0;
+  return slide.replace(/<p:cNvPr id="\d+"/g, () => `<p:cNvPr id="${(number += 1)}"`);
+}
+
 /**
  * And it begins every item of a numbered list at 1, which LibreOffice takes at its word, and lowers the 2 of H₂O by two
  * fifths of a letter, which pushes the next line down. The sheet lowers it by a fifth.
  */
-const tidied = (slide: string): string => slide
+const tidied = (slide: string): string => numbered(slide)
   .replace(/<a:p>.*?<\/a:p>/gs, (paragraph) => withBreakSize(setIn(settingsOnce(paragraph))))
   .replaceAll(' startAt="1"/>', '/>')
   .replaceAll(' baseline="-40000"', ' baseline="-20000"');

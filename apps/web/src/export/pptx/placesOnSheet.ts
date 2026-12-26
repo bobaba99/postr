@@ -7,7 +7,7 @@ import type { MeasuredSheet } from '@/glowup/measure';
 export interface PlacesOnSheet {
   /** How far a title with more lines than its block pushes everything else down (poster/blockGeometry.ts, effectiveTop). */
   titleOverflow: number;
-  /** Of headings, and of turned blocks: those turn around the middle of what the sheet draws. */
+  /** Of the blocks of words, and of turned ones: those turn around the middle of what the sheet draws. */
   heights: Readonly<Record<string, number>>;
   /** Of headings with a number: how far from its left edge the words begin. */
   wordsBesideNumber: Readonly<Record<string, number>>;
@@ -20,6 +20,8 @@ export interface PlacesOnSheet {
 /** Without a sheet, everything is where the poster has it saved. */
 export const NOT_MEASURED: PlacesOnSheet = { titleOverflow: 0, heights: {}, wordsBesideNumber: {}, wordsWidth: {}, figures: {} };
 
+const WITH_WORDS = new Set(['title', 'heading', 'text']);
+
 /** `measured`: the sheet while it showed this very poster. */
 export function placesOn({ blocks }: MeasuredSheet, doc: PosterDoc): PlacesOnSheet {
   const heightOf = ({ h, turnedHeight }: BlockBox) => turnedHeight ?? h;
@@ -27,7 +29,7 @@ export function placesOn({ blocks }: MeasuredSheet, doc: PosterDoc): PlacesOnShe
   const shownTitle = blocks.find((block) => block.id === title?.id);
   return {
     titleOverflow: title && shownTitle ? Math.max(0, heightOf(shownTitle) - title.h) : 0,
-    heights: Object.fromEntries(blocks.filter(({ type, turnedHeight }) => type === 'heading' || turnedHeight).map((block) => [block.id, heightOf(block)])),
+    heights: Object.fromEntries(blocks.filter(({ type, turnedHeight }) => WITH_WORDS.has(type) || turnedHeight).map((block) => [block.id, heightOf(block)])),
     wordsBesideNumber: Object.fromEntries(blocks.flatMap(({ id, wordsBesideNumber }) => (wordsBesideNumber ? [[id, wordsBesideNumber]] : []))),
     wordsWidth: Object.fromEntries(blocks.flatMap(({ id, wordsWidth }) => (wordsWidth ? [[id, wordsWidth]] : []))),
     figures: Object.fromEntries(blocks.flatMap(({ id, figure }) => (figure ? [[id, figure]] : []))),

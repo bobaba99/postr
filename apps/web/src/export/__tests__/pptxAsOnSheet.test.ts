@@ -6,7 +6,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import type { PosterDoc } from '@postr/shared';
 import { makeFixtureDoc } from './fixtures';
-import { BOTH, LOOK, PLACES, fileOf, headingsWith, saysInstead, slideOf } from './posterFile';
+import { BOTH, LOOK, PALETTE, PLACES, fileOf, headingsWith, saysInstead, slideOf } from './posterFile';
 import { colorIn, inches, letterColor, objectsOf, piecesOf, saying, settings, wordsIn } from './slideObjects';
 import type { SlideObject } from './slideObjects';
 
@@ -103,6 +103,105 @@ describe.each(BOTH)('%s', (_which, look) => {
     });
   });
 
+  describe('a color behind words', () => {
+    const mark = (slide: SlideObject[], words: string) => {
+      const run = [...saying(slide, words).element.getElementsByTagName('a:r')].find((each) => wordsIn(each) === words)!;
+      const [found] = run.getElementsByTagName('a:highlight');
+      return found ? colorIn(found) : null;
+    };
+
+    /** The five colors of the toolbar's highlighter have 34 to 40 percent of their strength on the sheet. */
+    it.each([
+      ['#FFEB3B66', 'FFF7B1'], ['rgba(255, 235, 59, 0.4)', 'FFF7B1'], ['#9C27B055', 'DEB7E5'], ['#f0f8', 'FF77FF'],
+      ['#fff59d', 'FFF59D'], ['rgb(255, 245, 157)', 'FFF59D'], ['rgba(0, 0, 0, 0)', null],
+    ])('is as pale as on the white sheet: %s', async (color, inFile) => {
+      const slide = await slideOf(look, { blocks: saysInstead('text1', `Long <span style="background-color: ${color}">naps</span> help`) });
+      expect(mark(slide, 'naps')).toBe(inFile);
+    });
+
+    it('is under letters that are as pale as on the sheet, when they are see-through', async () => {
+      const slide = await slideOf(look, { blocks: saysInstead('text1', 'Long <span style="color: rgba(255, 0, 0, 0.5)">naps</span> help') });
+      expect(letterColor(saying(slide, 'naps'), 'naps')).toBe('FF8080');
+    });
+
+    it('lets the paper through, whatever its color, and the banner behind the title', async () => {
+      const marked = '<span style="background-color: rgba(255, 255, 255, 0.5)">naps</span>';
+      const slide = await slideOf(look, { palette: { ...PALETTE, bg: '#102030' }, blocks: saysInstead('text1', marked) });
+      expect(mark(slide, 'naps')).toBe('889098');
+      const title = await slideOf(look, { palette: { ...PALETTE, bg: '#102030' }, blocks: saysInstead('title1', marked) });
+      expect(mark(title, 'naps')).toBe(look ? '8F9DAF' : '889098');
+    });
+
+    it('lies on the tint of a filled heading, and of the first row of a table', async () => {
+      const marked = '<span style="background-color: #ffffff80">naps</span>';
+      // half white over 8 percent of the accent color (#7c6aed) or of the look's heading line (#dd8833) on black, or over 3 percent in a box
+      for (const [fill, border, shown] of [[true, 'none', look ? '898582' : '85848A'], [false, 'box', look ? '838281' : '828183'], [false, 'left', '808080']] as const) {
+        const heading = await slideOf(look, { headingStyle: { border, align: 'left', fill }, palette: { ...PALETTE, bg: '#000000' }, blocks: saysInstead('head1', marked) });
+        expect(mark(heading, 'naps'), `${border}, filled: ${fill}`).toBe(shown);
+      }
+      const cells = ['Group', marked, 'Cats', marked];
+      const blocks = makeFixtureDoc().blocks.map((block) => (block.type === 'table' ? { ...block, tableData: { ...block.tableData!, cells } } : block));
+      const table = saying(await slideOf(look, { palette: { ...PALETTE, bg: '#000000' }, blocks }), 'Cats');
+      expect([...table.element.getElementsByTagName('a:highlight')].map(colorIn)).toEqual(['828284', '808080']);
+    });
+
+    /** Before the highlighter, a style could mark every text, every title or every heading. */
+    it.each([
+      ['title', 'title1', 'Whisker Maps', 41],
+      ['body', 'text1', 'We measured', 57],
+      ['heading', 'head1', 'Methods', 19],
+    ] as const)('of a style lies behind the whole block, as tall as the sheet draws it: %s', async (level, id, words, height) => {
+      const { styles } = makeFixtureDoc();
+      const changes = { styles: { ...styles, [level]: { ...styles[level], highlight: '#ffeb3b80' } }, ...headingsWith('none') };
+      const places = { ...PLACES, heights: { ...PLACES.heights, title1: 41, text1: 57 } };
+      const block = saying(await slideOf(look, changes, places), words);
+      const { x, y, w } = makeFixtureDoc().blocks.find((each) => each.id === id)!;
+      expect(block.place).toEqual([x, y, w, height].map((units) => inches(units / 10)));
+      expect(colorIn(block.element.getElementsByTagName('p:spPr')[0]!)).toBe(look && level === 'title' ? '8F934D' : 'FFF59D');
+      const without = saying(await slideOf(look, headingsWith('none'), places), words);
+      expect(without.element.getElementsByTagName('p:spPr')[0]!.getElementsByTagName('a:solidFill')).toHaveLength(0);
+    });
+  });
+
+  it.each([['box', false], ['box', true], ['left', true], ['none', true]] as const)('the color of a style covers the tint of its headings (%s, filled: %s)', async (border, fill) => {
+    const { styles } = makeFixtureDoc();
+    const changes = { styles: { ...styles, heading: { ...styles.heading, highlight: '#fff59d' } }, headingStyle: { border, align: 'left' as const, fill } };
+    const fillOf = ({ element }: SlideObject) => [...element.getElementsByTagName('p:spPr')[0]!.children].find(({ nodeName }) => nodeName === 'a:solidFill');
+    const methods = saying(await slideOf(look, changes), 'Methods');
+    expect([colorIn(fillOf(methods)!), fillOf(methods)!.getElementsByTagName('a:alpha').length], 'the color, all of it').toEqual(['FFF59D', 0]);
+
+    const wide = await slideOf(look, changes, { ...PLACES, wordsWidth: { head1: 200 } });
+    const words = saying(wide, 'Methods');
+    expect([colorIn(fillOf(wide[wide.indexOf(words) - 1]!)!), fillOf(words)], 'a word that sticks out of its block has it as far as the block goes').toEqual(['FFF59D', undefined]);
+  });
+
+  describe('the names', () => {
+    const boldIn = (block: SlideObject) => [...block.element.getElementsByTagName('a:r')].map((run) => [wordsIn(run), run.getElementsByTagName('a:rPr')[0]!.getAttribute('b') === '1']);
+
+    it.each([[400, false], [600, true], [700, true]] as const)('are as heavy as their style says: %d', async (weight, isBold) => {
+      const { styles } = makeFixtureDoc();
+      const names = saying(await slideOf(look, { styles: { ...styles, authors: { ...styles.authors, weight } } }), 'John Smith');
+      const words = boldIn(names).filter(([text]) => !/^[\d,†*]+$/.test(text as string));
+      expect(words.map(([text]) => text)).toEqual(['John Smith', ', Jane Doe', 'Acme State University, Dept. of Cat Studies', ' · ', 'Sample Research Institute', '†Corresponding author']);
+      expect(new Set(words.map(([, bold]) => bold))).toEqual(new Set([isBold]));
+    });
+
+    it('leave the numbers of the institutions out while nobody is named', async () => {
+      const { styles } = makeFixtureDoc();
+      const names = saying(await slideOf(look, { authors: [], styles: { ...styles, authors: { ...styles.authors, weight: 700, lineHeight: 1.5 } } }), 'Acme State University');
+      expect(boldIn(names)).toEqual([['Acme State University, Dept. of Cat Studies', false], [' · ', false], ['Sample Research Institute', false]]);
+      expect(settings(names, 'a:spcPct', 'val'), 'in lines 1.15 letters apart').toEqual(['95800']);
+    });
+  });
+
+  it.each([['the names', 'authors1', 'John Smith'], ['the references', 'refs1', 'References']])('%s turn with their block, around its middle', async (_what, id, words) => {
+    const blocks = makeFixtureDoc().blocks.map((block) => (block.id === id ? { ...block, rotation: 90 } : block));
+    const { x, y, w } = blocks.find((block) => block.id === id)!;
+    const turned = saying(await slideOf(look, { blocks }, { ...PLACES, heights: { [id]: 17 } }), words);
+    expect(settings(turned, 'a:xfrm', 'rot')).toEqual([`${90 * 60_000}`]);
+    expect(turned.place).toEqual([x, y, w, 17].map((units) => inches(units / 10)));
+  });
+
   describe('the references', () => {
     const [article] = makeFixtureDoc().references;
     const entriesOf = async (...args: Parameters<typeof slideOf>) => {
@@ -195,6 +294,19 @@ describe.each(BOTH)('%s', (_which, look) => {
       const { text } = await linesOf('<ol><li>Aa<ol><li>Bb</li></ol>more</li><li>Cc</li></ol>Dd');
       const depths = [...text.element.getElementsByTagName('a:p')].map((line) => [wordsIn(line), Number(line.getElementsByTagName('a:pPr')[0]!.getAttribute('lvl') ?? 0)]);
       expect(depths, 'also words that go on: as deep as the item itself, they would start its list again').toEqual([['Aa', 0], ['Bb', 1], ['more', 1], ['Cc', 0], ['Dd', 0]]);
+    });
+
+    it('ten lists deep stays within the nine depths that PowerPoint has, and its words as far in as on the sheet', async () => {
+      const { lines, text } = await linesOf(`${'<ul><li>Aa'.repeat(10)}${'</li></ul>'.repeat(10)}`);
+      expect(settings(text, 'a:pPr', 'lvl')).toEqual([null, '1', '2', '3', '4', '5', '6', '7', '8']);
+      expect(lines.at(-1)).toEqual(['▪', 120, 108, 'Aa']);
+    });
+
+    it.each([
+      ['above ten numbers', `Aa\tBb<ol>${'<li>Cc</li>'.repeat(10)}</ol>`, ['', 6, 6, 'Aa\tBb']],
+      ['below an inner list', '<ul><li>Aa<ul><li>Bb</li></ul>Cc\tDd</li></ul>', ['', 12, 12, 'Cc\tDd']],
+    ])('leaves a line with a tab %s where the line begins without it', async (_where, content, expected) => {
+      expect((await linesOf(content)).lines).toContainEqual(expected);
     });
 
     it('has no line for an item that holds nothing but another list', async () => {
@@ -400,6 +512,16 @@ describe.each(BOTH)('%s', (_which, look) => {
         expect(slide.flatMap((object) => settings(object, 'a:gd', 'fmla')).filter((corner) => !/^val \d+$/.test(corner!))).toEqual([]);
       },
     );
+
+    it.each([['box', 2], ['box', 3], ['left', 1.5], ['left', 2]] as const)(
+      'keeps a height above zero in each of its parts where its block is flatter than the frame, and nobody could measure the sheet: %s, %s tall',
+      async (border, h) => {
+        const blocks = makeFixtureDoc().blocks.map((block) => (block.id === 'head1' ? { ...block, h } : block));
+        const slide = await slideOf(look, { ...headingsWith(border), blocks }, null);
+        const words = saying(slide, 'Methods');
+        expect([words, slide[slide.indexOf(words) + 1]!].filter(({ place: [, , , height] }) => height <= 0).map(({ name }) => name)).toEqual([]);
+      },
+    );
   });
 
   describe('a figure or a table', () => {
@@ -463,6 +585,24 @@ describe.each(BOTH)('%s', (_which, look) => {
       expect(settings(table, 'a:spcPct', 'val'), 'lines 1.5 times the letters apart').toEqual(['125000']);
     });
 
+    it('as a table has the pale tint of its first row, a 25th of the accent color', async () => {
+      const table = saying(await slideOf(look, { blocks }, places), 'Cats & kittens');
+      const tints = [...table.element.getElementsByTagName('a:tcPr')].map((cell) => [...cell.children].find(({ nodeName }) => nodeName === 'a:solidFill')).map((fill) => fill && colorIn(fill));
+      expect(tints).toEqual(['FAF9FE', 'FAF9FE', undefined, undefined]);
+    });
+
+    it('that still waits for its picture has its caption', async () => {
+      const waiting = blocks.map((block) => (block.id === 'img1' ? { ...block, imageSrc: null, note: '' } : block));
+      const slide = await slideOf(look, { blocks: waiting }, places);
+      expect(saying(slide, 'Nap duration').words).toBe('Figure 1. Nap duration by whisker length');
+      expect(saying(slide, 'Nap duration').place).toEqual(shown(1, PICTURE.caption));
+    });
+
+    it('that is empty writes nothing', async () => {
+      const empty = blocks.map((block) => (block.id === 'img1' ? { ...block, imageSrc: null, note: '', caption: '' } : block));
+      expect((await slideOf(look, { blocks: empty }, places)).filter(({ words }) => words.includes('Figure'))).toEqual([]);
+    });
+
     /** Lines of 1.5 units, 1 unit and 0.8 units; a unit is 7.2 points. The thin ones show a third of their color, #6b7280 on white. */
     it.each([
       ['apa', [10.8, 7.2, 10.8], ['1A1A26']],
@@ -481,6 +621,19 @@ describe.each(BOTH)('%s', (_which, look) => {
       const slide = await slideOf(look, { blocks: narrow });
       expect(slide.filter(({ place: [, , width, height] }) => width <= 0 || height < 0).map(({ name }) => name)).toEqual([]);
     });
+  });
+
+  it('has whole numbers for a block that stands or reaches more than 100 inches away, still off the slide', async () => {
+    const far = makeFixtureDoc().blocks.map((block) => (block.id === 'text1' ? { ...block, x: 1005, w: 1005 } : block));
+    const { place } = saying(await slideOf(look, { blocks: far }), 'We measured');
+    expect(place.filter((length) => !Number.isInteger(length))).toEqual([]);
+    expect(place[0]).toBeGreaterThan(inches(56));
+  });
+
+  it('has a number of its own for every object on the slide', async () => {
+    const numbers = (await slideOf(look)).flatMap(({ element }) => [...element.getElementsByTagName('p:cNvPr')].map((each) => each.getAttribute('id')));
+    expect(numbers.length).toBeGreaterThan(8);
+    expect(numbers.filter((number, i) => number === '1' || numbers.indexOf(number) !== i), 'the slide itself is number 1').toEqual([]);
   });
 
   describe('a poster larger than 56 inches, which PowerPoint takes at half size', () => {

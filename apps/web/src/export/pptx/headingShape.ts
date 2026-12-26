@@ -5,16 +5,26 @@
 import type PptxGenJS from 'pptxgenjs';
 import type { Block } from '@postr/shared';
 import { unitsToInches } from '../units';
+import { colorOnPaper } from '../richText';
 import { hex, inset, normalizeRotation, orEmptyRun, pt, rect, styleOptions, wordsInOneGo, type Ctx } from './shapeKit';
+
+/** The poster's color under the pale tint of its headings (`bg` in poster/blocks.tsx). A see-through color lies on that. */
+function paperOf(ctx: Ctx): string {
+  const { border, fill } = ctx.doc.headingStyle;
+  const { bg, accent } = ctx.doc.palette;
+  const tint = (fill || border === 'box') && colorOnPaper(`${ctx.colors.headingLine ?? accent}${fill ? '15' : '08'}`, bg);
+  return tint ? `#${tint}` : bg;
+}
 
 /** As tall as the sheet draws the heading, whose block is often taller, and with the frame of the poster's heading style. */
 export function addHeading(slide: PptxGenJS.Slide, b: Block, ctx: Ctx): void {
   const st = ctx.doc.styles.heading;
   const accent = hex(ctx.doc.palette.accent, '0F4C75');
-  const words = withNumber(orEmptyRun(wordsInOneGo(b.content, st.size, ctx).runs), b, ctx);
+  const paper = paperOf(ctx);
+  const words = withNumber(orEmptyRun(wordsInOneGo(b.content, st.size, ctx, paper).runs), b, ctx);
   addInFrame(slide, b, words, {
     ...rect(b, ctx.scale),
-    ...styleOptions({ ...st, color: ctx.colors.headingWords ?? st.color }, ctx, accent),
+    ...styleOptions({ ...st, color: ctx.colors.headingWords ?? st.color }, ctx, accent, paper),
     align: ctx.doc.headingStyle.align === 'center' ? 'center' : 'left',
     valign: 'top',
     rotate: normalizeRotation(b.rotation),
@@ -39,13 +49,15 @@ function withNumber(words: PptxGenJS.TextProps[], b: Block, ctx: Ctx): PptxGenJS
  * The words with the line, bar, box or tint around them, as thick, as pale and as far from the words as on the sheet
  * (headingBorderStyle in poster/blocks.tsx, one unit inside the block).
  */
-function addInFrame(slide: PptxGenJS.Slide, b: Block, words: PptxGenJS.TextProps[], opts: PptxGenJS.TextPropsOptions, ctx: Ctx): void {
+function addInFrame(slide: PptxGenJS.Slide, b: Block, words: PptxGenJS.TextProps[], options: PptxGenJS.TextPropsOptions, ctx: Ctx): void {
   const { border, fill } = ctx.doc.headingStyle;
+  /** `mark`: the color that the style of all headings has behind its words. It covers the tint. */
+  const { fill: mark, ...opts } = options;
   const color = hex(ctx.colors.headingLine, hex(ctx.doc.palette.accent, '0F4C75'));
   const height = ctx.places.heights[b.id] ?? b.h;
   /**
    * A part of the heading, in poster units from the corner of its block. It turns with the block, around the block's
-   * middle. In a block narrower than its own frame it stays one unit wide: the format forbids a width below zero.
+   * middle. In a block smaller than its own frame it stays one unit wide, and tall: the format forbids sizes below zero.
    */
   const part = (x: number, y: number, width: number, h: number) => {
     const w = Math.max(1, width);
@@ -79,9 +91,9 @@ function addInFrame(slide: PptxGenJS.Slide, b: Block, words: PptxGenJS.TextProps
     const corner = 3;
     const keptClear = corner * (1 - Math.SQRT1_2);
     const box = {
-      ...part(1.5, 1.5, b.w - 3, height - 3),
+      ...part(1.5, 1.5, b.w - 3, Math.max(1, height - 3)),
       rectRadius: rect({ x: 0, y: 0, w: corner, h: corner }, ctx.scale).w,
-      fill: { color, transparency: fill ? 92 : 97 },
+      fill: mark ?? { color, transparency: fill ? 92 : 97 },
       line: { color, width: pt(1, ctx.scale), transparency: 80 },
     };
     if (sticksOut) {
@@ -91,11 +103,11 @@ function addInFrame(slide: PptxGenJS.Slide, b: Block, words: PptxGenJS.TextProps
     return;
   }
 
-  const tint = fill && { fill: { color, transparency: 92 } };
+  const tint = mark ? { fill: mark } : fill && { fill: { color, transparency: 92 } };
   if (sticksOut && tint) slide.addShape('rect', { ...part(0, 0, b.w, height), ...tint });
   slide.addText(words, { ...frame, ...(!sticksOut && tint) });
   if (border === 'left') {
-    slide.addShape('rect', { ...part(1, 1, 3, height - 2), fill: { color } });
+    slide.addShape('rect', { ...part(1, 1, 3, Math.max(1, height - 2)), fill: { color } });
   } else if (border === 'bottom' || border === 'thick') {
     const looksLine = ctx.colors.headingLine;
     if (looksLine && !b.rotation) return; // the look draws its line in this one's place

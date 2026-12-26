@@ -192,9 +192,8 @@ async function scriptOffset(frame, marker, tag, rootSel) {
 
 /**
  * The runs of the slide paragraph holding `marker` in the PowerPoint file:
- * each run's text and its rPr baseline (pptxgenjs writes superscript as
- * 30000 and subscript as -40000, node_modules/pptxgenjs/dist/pptxgen.es.js;
- * none: null).
+ * each run's text and its rPr baseline (superscript 30000, subscript -20000
+ * as finishFile.ts sets it, pptxgenjs's own -40000 before; none: null).
  */
 export function pptxRunsWith(bytes, marker) {
   const files = unzipSync(new Uint8Array(bytes));

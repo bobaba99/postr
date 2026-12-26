@@ -66,6 +66,7 @@ for one with Glow up.
 - The LaTeX files, an export that is hidden, still read lists the old way (`parseRichText`).
 - Two numbered lists directly one after the other: PowerPoint's format goes on counting, so the second one needs a first
   number of its own.
+- A list that begins at 0 begins at 1 in the file: PowerPoint's format counts from 1 on.
 - LibreOffice writes the first number of a list that begins at 5 beside each of its items (MEASURED). PowerPoint's
   documentation counts on from there; PowerPoint itself: UNVERIFIED.
 

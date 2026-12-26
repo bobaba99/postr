@@ -71,11 +71,10 @@ and gave the text what remains of the height: in the layout "Billboard", 0.58 of
 
 **Same cause elsewhere:** what remains after a subtraction fell below zero in three more places, all fixed here:
 
-- The frame of a heading takes 2 or 3 units of its width. In a block of 1 or 2 units, which an imported PowerPoint file
-  can bring, the frame got a width of up to 0.2 inches below zero. It keeps one unit now.
+- The frame of a heading takes 2 or 3 units of its width and of its height. In a block of 1 or 2 units, which an imported
+  PowerPoint file can bring, the frame got a side of up to 0.2 inches below zero. It keeps one unit now.
 - A wide picture can be dragged so small that no height is left. The sheet shows nothing of it, and the file had it 1 by
   1 inch large, or 0.001 inches below zero in width. It has a side of 0.001 inches now.
-
 - A turned figure with its caption at the side, in a block narrower than the gap between the two: the gap takes a tenth
   of such a block at most.
 
@@ -89,6 +88,7 @@ makes them smaller along the side that is short of room. At the sizes on the lis
 **Guarded by:** `lie on the slide with all their boxes, each with a width and a height: %s` and
 `are made smaller only along the side that is short of room: %s` in `apps/web/src/export/__tests__/pptxMasters.test.ts`;
 `keeps a width above zero in each of its parts where its block is narrower than the frame: %s, %s wide`,
+`keeps a height above zero in each of its parts where its block is flatter than the frame, and nobody could measure the sheet: %s, %s tall`,
 `a picture that %s on the sheet is so in the file too` and
 `that somebody turned, in a block narrower than the gap beside its caption, keeps a width above zero` in
 `pptxAsOnSheet.test.ts`.

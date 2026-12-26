@@ -180,7 +180,7 @@ describe('exportPosterPptx — refusal beyond 112 in', () => {
 });
 
 describe('the words of a text', () => {
-  const runsOf = (html: string) => shownWords(linesAsShown(html), 2, 1).runs;
+  const runsOf = (html: string) => shownWords(linesAsShown(html), { size: 2, scale: 1, paper: '#ffffff' }).runs;
 
   it('keep their styles', () => {
     const runs = runsOf('<b>b</b><i>i</i><u>u</u><s>s</s>');
