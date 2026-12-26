@@ -44,6 +44,9 @@ const sheet = () => document.querySelector<HTMLElement>('#poster-canvas')!;
 const layer = () => sheet().querySelector('[data-postr-look]');
 const pieces = () => [...new Set([...(layer()?.querySelectorAll('[data-piece]') ?? [])].map((group) => group.getAttribute('data-piece')))];
 const panel = () => document.querySelector('#postr-glow-up-panel');
+/** The strongest layer of the light behind these words: how far it reaches, times how much of its color it has. 0 without light. */
+const lightOf = ({ style }: HTMLElement) =>
+  Math.max(0, ...[...style.textShadow.matchAll(/([\d.]+)px rgba\([^)]*,\s*([\d.]+)\)/g)].map(([, reach, share]) => Number(reach) * Number(share)));
 const drawingOnSheet = () => layer()?.querySelector('[data-piece="drawing"]')?.innerHTML;
 
 async function open(opened: PosterDoc) {
@@ -87,10 +90,21 @@ describe('the Glow up tab', () => {
   it('stands right above Export, and its words alone glow, in front or not', async () => {
     await open(poster('Cats and keyboards'));
     expect(tabNames()).toEqual(['layout', 'style', 'authors', 'insert', 'edit block', 'references', 'figure', 'issues', 'versions', 'glow up', 'export']);
-    const glowing = () => [...document.querySelectorAll<HTMLElement>('[data-postr-tab]')].filter(({ style }) => style.textShadow).map((each) => each.textContent);
+    const glowing = () => [...document.querySelectorAll<HTMLElement>('[data-postr-tab]')].filter((each) => lightOf(each) > 0).map((each) => each.textContent);
     expect(glowing()).toEqual(['glow up']);
     await openGlowUp();
     expect(glowing()).toEqual(['glow up']);
+  });
+
+  it('has the same light over its panel, which stands still and is not cut off', async () => {
+    await open(poster('Cats and keyboards'));
+    await openGlowUp();
+    const name = [...document.querySelectorAll<HTMLElement>('[data-postr-tab]')].find((each) => each.textContent === 'glow up')!;
+    const title = [...panel()!.querySelectorAll<HTMLElement>('h2')].find((each) => each.textContent === 'Glow up')!;
+    expect(lightOf(name)).toBeGreaterThan(5);
+    expect(title.style.textShadow).toBe(name.style.textShadow);
+    for (const { className, style } of [name, title]) expect([className, style.animation, style.animationName]).toEqual(['', '', '']);
+    expect(name.style.overflow, 'the other tabs cut off what reaches over their edge').toBe('visible');
   });
 
   it('opens its panel and changes nothing on the poster', async () => {

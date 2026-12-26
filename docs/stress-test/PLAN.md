@@ -103,6 +103,9 @@ Not started, moved to Later with the MVP build list's remaining lines (`docs/lau
 
 ### Later
 
+- The sidebar's tabs: a screen reader does not hear which one is open, and
+  after a click on a tab the arrow keys and Backspace still act on the picked
+  block (INSPECTED, review of the Glow up tab, 2026-12-25; all eleven tabs).
 - Where keyboard focus goes after ⌘/ hides the sidebar: typing can edit a
   hidden field (MEASURED in fix 03, record 03 section 10).
 - Whether read-only viewers of a shared poster should see the rulers and the
