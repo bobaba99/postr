@@ -47,6 +47,8 @@ async function useThePanel(page, random) {
 const pointOnPiece = (page, random) => page.evaluate(([which, across, down]) => {
   const shapes = [...document.querySelectorAll('.postr-glow-shape[data-piece]')];
   const pieces = [...new Set(shapes.map((shape) => shape.dataset.piece))];
+  // A plain poster: the panel can be open before the first look, and after "Original".
+  if (pieces.length === 0) return null;
   const piece = pieces[Math.floor(which * pieces.length)];
   const boxes = shapes.filter((shape) => shape.dataset.piece === piece).map((shape) => shape.getBoundingClientRect());
   for (let n = 0; n < 400; n += 1) {

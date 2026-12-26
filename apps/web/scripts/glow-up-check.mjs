@@ -287,7 +287,7 @@ async function checkControls(h, assets, poster) {
 }
 
 /** The heights of a laptop's window, down to a very low one. */
-const HEIGHTS = [900, 720, 600, 540];
+const HEIGHTS = [900, 720, 600, 540, 500];
 
 async function checkTab(h, assets, poster) {
   const { context, page } = await open(h, poster, assets);
@@ -316,7 +316,8 @@ async function checkTab(h, assets, poster) {
       await page.setViewportSize({ width: 1440, height });
       await sleep(250);
       const last = (await readTabs()).at(-1);
-      if (last.bottom > height) see('TAB', `a window of ${height} px ends above the end of ${last.name} (${Math.round(last.bottom)})`);
+      // Rows that give way to a low window can end a hundredth of a pixel past its edge.
+      if (Math.round(last.bottom) > height) see('TAB', `a window of ${height} px ends above the end of ${last.name} (${last.bottom})`);
     }
   } finally {
     await context.close().catch(() => {});

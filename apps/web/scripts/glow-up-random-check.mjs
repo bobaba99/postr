@@ -27,6 +27,7 @@ import { clickAnything } from './lib/glowUpRandom.mjs';
 import { compareInk, inkOf, layerOf, markupOf, pagesAtOnce, settled, SLOW, TOO_BUSY } from './lib/glowUpRead.mjs';
 import { POSTERS, prepAssets } from './lib/printPathPosters.mjs';
 import { compareSheets, readSheet } from './lib/printPathRead.mjs';
+import { isSameDrawing } from './lib/sameDrawing.mjs';
 
 const PORT = 5902;
 const SHEET = '#poster-canvas';
@@ -91,7 +92,7 @@ async function checkReload(context, page, see) {
   await second.goto(page.url());
   await second.waitForSelector(seen ? `${SHEET} [data-postr-look] [data-piece]` : `${SHEET} [data-block-id]`, { state: 'attached' });
   await settled(second);
-  if ((await layerOf(second, SHEET)) !== seen) see('RELOAD', 'the drawing is another one');
+  if (!isSameDrawing(await layerOf(second, SHEET), seen)) see('RELOAD', 'the drawing is another one');
   await second.close();
 }
 
